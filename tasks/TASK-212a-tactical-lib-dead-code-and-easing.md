@@ -14,7 +14,6 @@
   - `absent: src/lib/tactical/__tests__/initial-mapping.test.ts`
   - `absent: src/lib/tactical/__tests__/image-utils.test.ts`
   - `rg: toViewPos|toActualPos|\bgetBenchPos\b|generateInitialMapping|resizeAndCropImageToBlob`
-  - `rg(src/lib/tactical/effect-geometry.ts): function applyEasing`
 
 ## 1. Architectural Invariants & Design Decisions
 - **Invariants (壊してはいけない前提条件)**:
