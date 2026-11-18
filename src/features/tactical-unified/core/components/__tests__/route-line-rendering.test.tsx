@@ -3,13 +3,13 @@ import type Konva from 'konva';
 import React from 'react';
 import { Layer, Stage } from 'react-konva';
 import { describe, expect, it, vi } from 'vitest';
+import { ArrowObject } from '@/features/tactical-unified/objects/arrow';
 import { TacticalStoreProvider } from '@/features/tactical-unified/stores/tactical-store-provider';
 import { compileArrows } from '@/lib/tactical/compiler/compile-arrows';
 import type { StageViewport } from '@/lib/tactical/engine/coordinates';
 import type { EvaluatedTimelineFrame } from '@/lib/tactical/engine/timeline-evaluator';
 import { toScreenNormPoint } from '@/lib/types/tactical/branded';
 import type { DomainArrowAnnotation } from '@/lib/types/tactical/domain-entities';
-import { ArrowObject } from '../annotations/ArrowObject';
 
 const VIEWPORT: StageViewport = {
   width: 1200,

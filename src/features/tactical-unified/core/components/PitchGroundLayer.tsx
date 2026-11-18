@@ -5,6 +5,7 @@ import type React from 'react';
 import type { ReactNode } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Group, Layer } from 'react-konva';
+import { ArrowObject } from '@/features/tactical-unified/objects/arrow';
 import {
   selectDomainActivePhaseAspectRatio,
   selectDomainActiveSlide,
@@ -27,7 +28,6 @@ import {
   resolvePitchGroupTransform,
 } from '../utils/canvas-coordinates';
 import type { CanvasNodesRegistry } from '../utils/canvas-registry';
-import { ArrowObject } from './annotations/ArrowObject';
 import { PlayerConnectLines } from './PlayerConnectLines';
 import { PitchGroundGhosts } from './pitch-ground-ghosts';
 import {

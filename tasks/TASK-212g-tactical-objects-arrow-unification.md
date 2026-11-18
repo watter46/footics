@@ -1,6 +1,6 @@
 # TASK-212g: 矢印オブジェクト (`annotations/` 残存7ファイル) の `objects/arrow/` 統合
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): unify arrow components under objects/arrow and remove annotations dir`
 - **Execution Waves**:
   - Wave 1: Phase 1

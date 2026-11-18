@@ -3,7 +3,7 @@ import type Konva from 'konva';
 import React from 'react';
 import { Layer, Stage } from 'react-konva';
 import { describe, expect, it, vi } from 'vitest';
-import { ArrowObject } from '@/features/tactical-unified/core/components/annotations/ArrowObject';
+import { ArrowObject } from '@/features/tactical-unified/objects/arrow';
 import {
   TacticalStoreProvider,
   useSessionStore,
