@@ -29,7 +29,6 @@ export {
   normToScreen,
   pitchToScreen,
   screenToPitch,
-  unprojectScreenYToCssRotateX,
 } from './canvas-screen-coordinates';
 
 export interface PitchTransformState {
@@ -190,11 +189,3 @@ export function clampNormPoint(pos: Point2D, min = 0, max = 100): Point2D {
     y: clampNorm(pos.y, min, max),
   };
 }
-
-export {
-  type CameraState,
-  DEFAULT_CAMERA_STATE,
-  type ScreenProjectedPoint,
-  screenToWorld,
-  worldToScreen,
-} from './matrix-coordinates';

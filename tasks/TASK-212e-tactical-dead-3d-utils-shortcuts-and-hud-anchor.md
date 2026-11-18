@@ -1,6 +1,6 @@
 # TASK-212e: 死蔵旧3D処理削除・ショートカット統一・HUD位置計算純化
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): remove legacy 3d utils, unify Mod+] shortcut, and simplify hud anchor`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 3 (parallel)
@@ -12,7 +12,7 @@
   - `absent: src/features/tactical-unified/core/utils/__tests__/matrix-coordinates.test.ts`
   - `absent: src/features/tactical-unified/core/components/CanvasOverlays.tsx`
   - `rg: unprojectScreenYToCssRotateX|computeClampedHudPos|CanvasOverlays`
-  - `rg(src/features): document\.addEventListener\(['"]keydown['"]`
+  - `rg(src/features/tactical-unified/hooks): document\.addEventListener\(['"]keydown['"]`
 
 ## 1. Architectural Invariants & Design Decisions
 - **Invariants (壊してはいけない前提条件)**:

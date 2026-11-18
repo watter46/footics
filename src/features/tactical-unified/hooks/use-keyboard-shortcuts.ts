@@ -3,7 +3,6 @@
  * Keyboard shortcuts: Delete, Escape, Backspace, Copy (Mod+C), Paste (Mod+V), Duplicate (Mod+D), Tool switching, Tab (Workspace Mode), Space (Playback), Undo/Redo
  */
 
-import { useEffect } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { getToolShortcutMap } from '@/features/tactical-unified/core/components/toolbar';
 import type { SelectedObject } from '@/features/tactical-unified/core/types';
@@ -190,24 +189,21 @@ export function useKeyboardShortcuts() {
   );
 
   // Right panel toggle: Mod+] (Ctrl+] / Cmd+])
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+  useHotkeys(
+    ['mod+]', 'meta+]', 'ctrl+bracketright', 'meta+bracketright'],
+    (e) => {
       if (isInputFocused()) return;
-      if (e.key === ']' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        const session = sessionStore.getState();
-        const nextOpen = !session.panels.isRightPanelOpen;
-        session.setRightPanelOpen(nextOpen);
-        if (!nextOpen) {
-          (document.activeElement as HTMLElement)?.blur();
-        }
+      e.preventDefault();
+      const session = sessionStore.getState();
+      const nextOpen = !session.panels.isRightPanelOpen;
+      session.setRightPanelOpen(nextOpen);
+      if (!nextOpen) {
+        (document.activeElement as HTMLElement)?.blur();
       }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [sessionStore]);
+    },
+    { enableOnFormTags: false },
+    [sessionStore],
+  );
 
   // Tools: registered shortcuts
   const shortcutMap = getToolShortcutMap();

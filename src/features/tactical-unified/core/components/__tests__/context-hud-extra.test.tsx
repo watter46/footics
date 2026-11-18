@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
 import type React from 'react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -25,6 +25,7 @@ import {
   registerHudTargetResolver,
   resolveHudTarget,
 } from '../hud/hud-targets';
+import { useHudPosition } from '../hud/use-hud-position';
 
 function createTestStores() {
   const project = createDefaultTacticalProject();
@@ -129,7 +130,7 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
 
     const toolbar = container.querySelector('[role="toolbar"]') as HTMLElement;
     expect(toolbar).not.toBeNull();
-    // computeClampedHudPos: targetX 500 -> clampedX 500
+    // resolveExtraTarget: targetX 500
     expect(toolbar.style.left).toBe('500px');
   });
 
@@ -220,6 +221,51 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
       const hudItem = screen.getByTestId('custom-item-hud');
       expect(hudItem).toBeDefined();
       expect(hudItem.textContent).toBe('Item: c1');
+    });
+  });
+
+  describe('useHudPosition', () => {
+    it('画面端に近い座標でもクランプせず生の targetX, targetY, targetHeight を返し、上端近傍のみ isBelow: true となること', () => {
+      const stores = createTestStores();
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <TacticalStoreProvider stores={stores}>
+          {children}
+        </TacticalStoreProvider>
+      );
+
+      const { result: nearEdgeResult } = renderHook(
+        () =>
+          useHudPosition({
+            selected: { id: 'p1', kind: 'player' },
+            stageSize: { width: 800, height: 600 },
+            resolveExtraTarget: () => ({ x: 10, y: 50, height: 24 }),
+          }),
+        { wrapper },
+      );
+
+      expect(nearEdgeResult.current).toEqual({
+        targetX: 10,
+        targetY: 50,
+        targetHeight: 24,
+        isBelow: true,
+      });
+
+      const { result: centerResult } = renderHook(
+        () =>
+          useHudPosition({
+            selected: { id: 'p1', kind: 'player' },
+            stageSize: { width: 800, height: 600 },
+            resolveExtraTarget: () => ({ x: 790, y: 200, height: 24 }),
+          }),
+        { wrapper },
+      );
+
+      expect(centerResult.current).toEqual({
+        targetX: 790,
+        targetY: 200,
+        targetHeight: 24,
+        isBelow: false,
+      });
     });
   });
 });

@@ -11,10 +11,6 @@ export {
   BillboardObjectLayer,
   type BillboardObjectLayerProps,
 } from './components/BillboardObjectLayer';
-export {
-  CanvasOverlays,
-  type CanvasOverlaysProps,
-} from './components/CanvasOverlays';
 export { CanvasStageContainer } from './components/CanvasStageContainer';
 export {
   CanvasToast,
@@ -111,7 +107,6 @@ export {
   pxToNorm,
   screenToPitch,
   stageToPitch,
-  unprojectScreenYToCssRotateX,
 } from './utils/canvas-coordinates';
 export {
   applyPitchTransformToGroups,
@@ -137,22 +132,6 @@ export {
   isPointInPolygon,
   resolveBoundaryBoxPixelRect,
 } from './utils/geometry';
-export {
-  buildMVPMatrix,
-  type CameraParams,
-  type CameraState,
-  DEFAULT_CAMERA_STATE,
-  DEFAULT_FAR,
-  DEFAULT_FOV,
-  DEFAULT_NEAR,
-  type NormPoint,
-  type ProjectedPoint,
-  projectPitchToScreen,
-  type ScreenProjectedPoint,
-  screenToWorld,
-  unprojectScreenToPitch,
-  worldToScreen,
-} from './utils/matrix-coordinates';
 export {
   calculateVirtualCanvasRect,
   type VirtualCanvasRect,

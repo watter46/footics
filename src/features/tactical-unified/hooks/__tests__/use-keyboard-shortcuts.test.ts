@@ -825,4 +825,54 @@ describe('useKeyboardShortcuts', () => {
 
     expect(sessionStore.getState().workspaceMode).toBe('board');
   });
+
+  it('Ctrl+] / Meta+] 押下で isRightPanelOpen がトグルされる', () => {
+    const { sessionStore, wrapper } = createKeyboardHarness();
+    renderHook(() => useKeyboardShortcuts(), { wrapper });
+    const initial = sessionStore.getState().panels.isRightPanelOpen;
+
+    act(() => {
+      fireEvent.keyDown(document, {
+        key: ']',
+        code: 'BracketRight',
+        ctrlKey: true,
+      });
+    });
+
+    expect(sessionStore.getState().panels.isRightPanelOpen).toBe(!initial);
+
+    act(() => {
+      fireEvent.keyDown(document, {
+        key: ']',
+        code: 'BracketRight',
+        metaKey: true,
+      });
+    });
+
+    expect(sessionStore.getState().panels.isRightPanelOpen).toBe(initial);
+  });
+
+  it('<input> フォーカス中は Ctrl+] を押下しても isRightPanelOpen が変化しない', () => {
+    const { sessionStore, wrapper } = createKeyboardHarness();
+    renderHook(() => useKeyboardShortcuts(), { wrapper });
+    const initial = sessionStore.getState().panels.isRightPanelOpen;
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+
+    try {
+      act(() => {
+        fireEvent.keyDown(input, {
+          key: ']',
+          code: 'BracketRight',
+          ctrlKey: true,
+        });
+      });
+
+      expect(sessionStore.getState().panels.isRightPanelOpen).toBe(initial);
+    } finally {
+      document.body.removeChild(input);
+    }
+  });
 });

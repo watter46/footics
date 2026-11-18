@@ -168,36 +168,3 @@ export function getPitchAndNormPos(
   };
   return { pitchPos, normPos };
 }
-
-/**
- * CSS 3D rotateX + perspective による Y座標の歪みを逆変換し、
- * チルト前のステージ中心基準のローカル Y 座標（pitchLocalY）を算出する。
- *
- * @param screenY スクリーン上のポインタ Y 座標 (px)
- * @param stageCenterY ステージ/コンテナの幾何学中心 Y 座標 (px)
- * @param tiltDeg CSS rotateX チルト角度 (度)
- * @param perspective CSS perspective 値 (px, デフォルト 1200)
- * @returns チルト前のローカル Y 座標 (px)、地平線より上で交点が存在しない場合は null
- */
-export function unprojectScreenYToCssRotateX(
-  screenY: number,
-  stageCenterY: number,
-  tiltDeg: number,
-  perspective: number = DEFAULT_PITCH_PERSPECTIVE,
-): number | null {
-  const dy = screenY - stageCenterY;
-  if (tiltDeg === 0) {
-    return dy;
-  }
-
-  const theta = (tiltDeg * Math.PI) / 180;
-  const cosTheta = Math.cos(theta);
-  const sinTheta = Math.sin(theta);
-
-  const denom = perspective * cosTheta + dy * sinTheta;
-  if (denom <= 0) {
-    return null;
-  }
-
-  return (dy * perspective) / denom;
-}

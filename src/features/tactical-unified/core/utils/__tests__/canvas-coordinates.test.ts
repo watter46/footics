@@ -13,7 +13,6 @@ import {
   pxToNorm,
   screenToPitch,
   stageToPitch,
-  unprojectScreenYToCssRotateX,
 } from '../canvas-coordinates';
 import { calculatePitchTransform } from '../canvas-pitch-transform-helper';
 
@@ -229,69 +228,5 @@ describe('stageToPitch & pitchToStage & getStagePitchAndNormPos', () => {
         res.pitchPos.y <= pitchRect.height + 0.5;
       expect(isInsidePitch).toBe(true);
     }
-  });
-});
-
-describe('unprojectScreenYToCssRotateX', () => {
-  const stageCenterY = 300;
-  const perspective = 1200;
-
-  it('tiltDeg = 0 の場合は screenY - stageCenterY をそのまま返す', () => {
-    expect(unprojectScreenYToCssRotateX(300, stageCenterY, 0)).toBe(0);
-    expect(unprojectScreenYToCssRotateX(450, stageCenterY, 0)).toBe(150);
-    expect(unprojectScreenYToCssRotateX(120, stageCenterY, 0)).toBe(-180);
-  });
-
-  it('tiltDeg = 30° および 60° で正変換（CSS rotateX + perspective）とのラウンドトリップが一致する', () => {
-    for (const tilt of [30, 60]) {
-      const theta = (tilt * Math.PI) / 180;
-      const cosTheta = Math.cos(theta);
-      const sinTheta = Math.sin(theta);
-      for (const localY of [-200, -100, 0, 100, 200]) {
-        const y3d = localY * cosTheta;
-        const z3d = localY * sinTheta;
-        const scale = perspective / (perspective - z3d);
-        const screenY = stageCenterY + y3d * scale;
-        const unprojected = unprojectScreenYToCssRotateX(
-          screenY,
-          stageCenterY,
-          tilt,
-          perspective,
-        );
-        expect(unprojected).not.toBeNull();
-        if (unprojected !== null) {
-          expect(unprojected).toBeCloseTo(localY, 4);
-        }
-      }
-    }
-  });
-
-  it('地平線以上の座標では null を返す', () => {
-    const tilt = 60;
-    const horizonDy = -perspective / Math.tan((tilt * Math.PI) / 180);
-    expect(
-      unprojectScreenYToCssRotateX(
-        stageCenterY + horizonDy - 50,
-        stageCenterY,
-        tilt,
-        perspective,
-      ),
-    ).toBeNull();
-    expect(
-      unprojectScreenYToCssRotateX(
-        stageCenterY + horizonDy,
-        stageCenterY,
-        tilt,
-        perspective,
-      ),
-    ).toBeNull();
-    expect(
-      unprojectScreenYToCssRotateX(
-        stageCenterY + horizonDy + 50,
-        stageCenterY,
-        tilt,
-        perspective,
-      ),
-    ).not.toBeNull();
   });
 });

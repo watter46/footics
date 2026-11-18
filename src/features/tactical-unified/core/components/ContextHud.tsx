@@ -109,9 +109,9 @@ export function ContextHud({
 
   useEffect(() => {
     if (!position) return;
-    const tx = position.targetX ?? position.clampedX;
-    const ty = position.targetY ?? position.clampedY;
-    const th = position.targetHeight ?? 30;
+    const tx = position.targetX;
+    const ty = position.targetY;
+    const th = position.targetHeight;
     setReference({
       getBoundingClientRect() {
         return {
@@ -130,8 +130,6 @@ export function ContextHud({
     position?.targetX,
     position?.targetY,
     position?.targetHeight,
-    position?.clampedX,
-    position?.clampedY,
     setReference,
   ]);
 
@@ -146,8 +144,8 @@ export function ContextHud({
     return null;
   }
 
-  const resolvedLeft = x ? Math.round(x) : position.clampedX;
-  const resolvedTop = y ? Math.round(y) : position.clampedY;
+  const resolvedLeft = x ? Math.round(x) : position.targetX;
+  const resolvedTop = y ? Math.round(y) : position.targetY;
   const isBelow = placement.startsWith('bottom') || (!x && position.isBelow);
 
   return (

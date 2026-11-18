@@ -17,7 +17,6 @@ import {
   HUD_CONTENT_RENDERERS,
 } from '../core/components/ContextHud';
 import { resolveHudTarget } from '../core/components/hud/hud-targets';
-import { computeClampedHudPos } from '../core/components/hud/use-hud-position';
 import {
   type ArrowNodeEntry,
   type CanvasNodesRegistry,
@@ -296,26 +295,6 @@ describe('Context HUD Positioning and Target Resolution', () => {
         y: 416, // 400 + 32 / 2 (中心Y)
         height: 32,
       });
-    });
-  });
-
-  describe('computeClampedHudPos', () => {
-    it('外接矩形を基準に上部へ十分なマージンを持って配置される', () => {
-      // 画面中央付近のオブジェクト (中心Y: 400, 高さ: 100 -> targetTop: 350, targetBottom: 450)
-      const pos = computeClampedHudPos(500, 400, 100, stageSize);
-
-      expect(pos.isBelow).toBe(false);
-      // targetTop (350) - MARGIN (32) = 318
-      expect(pos.clampedY).toBe(318);
-    });
-
-    it('画面上部に近くて上部スペースが不足する場合、下部に退避配置される', () => {
-      // 上端近く (中心Y: 50, 高さ: 60 -> targetTop: 20, targetBottom: 80)
-      const pos = computeClampedHudPos(500, 50, 60, stageSize);
-
-      expect(pos.isBelow).toBe(true);
-      // targetBottom (80) + MARGIN (32) = 112
-      expect(pos.clampedY).toBe(112);
     });
   });
 

@@ -24,34 +24,10 @@ export interface UseHudPositionProps {
 }
 
 export interface HudPosition {
-  clampedX: number;
-  clampedY: number;
+  targetX: number;
+  targetY: number;
+  targetHeight: number;
   isBelow: boolean;
-  targetX?: number;
-  targetY?: number;
-  targetHeight?: number;
-}
-
-export function computeClampedHudPos(
-  targetX: number,
-  targetY: number,
-  targetHeight: number,
-  stageSize: { width: number; height: number },
-): HudPosition {
-  const clampedX = Math.max(160, Math.min(stageSize.width - 160, targetX));
-  const MARGIN = 32;
-  const HUD_HEIGHT = 44;
-  const PADDING = 10;
-
-  const targetTop = targetY - targetHeight / 2;
-  const targetBottom = targetY + targetHeight / 2;
-
-  const isBelow = targetTop - MARGIN - HUD_HEIGHT < PADDING;
-  const clampedY = isBelow
-    ? Math.min(stageSize.height - HUD_HEIGHT - PADDING, targetBottom + MARGIN)
-    : Math.max(HUD_HEIGHT + PADDING, targetTop - MARGIN);
-
-  return { clampedX, clampedY, isBelow, targetX, targetY, targetHeight };
 }
 
 export function useHudPosition({
@@ -91,5 +67,10 @@ export function useHudPosition({
 
   if (!target) return null;
 
-  return computeClampedHudPos(target.x, target.y, target.height, stageSize);
+  return {
+    targetX: target.x,
+    targetY: target.y,
+    targetHeight: target.height,
+    isBelow: target.y - target.height / 2 < 86,
+  };
 }
