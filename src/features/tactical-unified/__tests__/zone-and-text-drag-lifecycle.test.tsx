@@ -4,8 +4,10 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import { createRef } from 'react';
 import { Layer, Stage } from 'react-konva';
 import { describe, expect, it, vi } from 'vitest';
-import { ZonePolygonNode } from '@/features/tactical-unified/core/components/zones/ZonePolygonNode';
-import { ZoneShapeNode } from '@/features/tactical-unified/core/components/zones/ZoneShapeNode';
+import {
+  ZonePolygonNode,
+  ZoneShapeNode,
+} from '@/features/tactical-unified/objects/zone';
 import {
   TacticalStoreProvider,
   useSessionStore,

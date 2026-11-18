@@ -9,7 +9,7 @@ import type {
   DomainZoneAnnotation,
   PolygonZone,
 } from '@/lib/types/tactical/domain-entities';
-import { pxToNormX, pxToNormY } from './zone-geometry';
+import { pxToNormX, pxToNormY } from '../zone-geometry';
 
 export interface VertexPair {
   normX: number;

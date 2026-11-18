@@ -7,7 +7,7 @@ import type {
   DomainZoneAnnotation,
   PolygonZone,
 } from '@/lib/types/tactical/domain-entities';
-import { normX, normY } from './zone-geometry';
+import { normX, normY } from '../zone-geometry';
 
 export interface UseZonePolygonParams {
   zone: PolygonZone;

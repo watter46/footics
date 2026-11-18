@@ -3,9 +3,11 @@ import Konva from 'konva';
 import React from 'react';
 import { Layer, Stage } from 'react-konva';
 import { describe, expect, it, vi } from 'vitest';
-import { ZonePolygonNode } from '@/features/tactical-unified/core/components/zones/ZonePolygonNode';
-import { ZoneShapeNode } from '@/features/tactical-unified/core/components/zones/ZoneShapeNode';
-import { computeTransformedZonePatch } from '@/features/tactical-unified/core/components/zones/zone-geometry';
+import {
+  computeTransformedZonePatch,
+  ZonePolygonNode,
+  ZoneShapeNode,
+} from '@/features/tactical-unified/objects/zone';
 import { TacticalStoreProvider } from '@/features/tactical-unified/stores/tactical-store-provider';
 import type { ResolvedZonePrimitive } from '@/lib/tactical/compiler/scene-graph-dto';
 import {

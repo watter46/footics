@@ -1,6 +1,6 @@
 # TASK-212h: ゾーンオブジェクト (`core/components/zones/`) の `objects/zone/` 統合
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): unify zone components and hooks under objects/zone`
 - **Execution Waves**:
   - Wave 1: Phase 1

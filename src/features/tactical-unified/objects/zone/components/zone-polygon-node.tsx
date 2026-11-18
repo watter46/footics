@@ -7,8 +7,8 @@ import { useObjectDragLifecycle } from '@/features/tactical-unified/core/hooks/u
 import type { CanvasNodesRegistry } from '@/features/tactical-unified/core/utils/canvas-registry';
 import type { ResolvedZonePrimitive } from '@/lib/tactical/compiler/scene-graph-dto';
 import type { DomainZoneAnnotation } from '@/lib/types/tactical/domain-entities';
-import { useZonePolygon } from './use-zone-polygon';
-import { ZonePolygonHandles } from './ZonePolygonHandles';
+import { useZonePolygon } from '../hooks/use-zone-polygon';
+import { ZonePolygonHandles } from './zone-polygon-handles';
 
 export interface ZoneNodeProps {
   zone: DomainZoneAnnotation;

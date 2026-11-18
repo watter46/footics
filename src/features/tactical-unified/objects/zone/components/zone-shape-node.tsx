@@ -2,8 +2,8 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import React from 'react';
 import { Ellipse, Group, Rect, Transformer } from 'react-konva';
 import { useObjectDragLifecycle } from '@/features/tactical-unified/core/hooks/use-object-drag-lifecycle';
-import { useZoneShape } from './use-zone-shape';
-import type { ZoneNodeProps } from './ZonePolygonNode';
+import { useZoneShape } from '../hooks/use-zone-shape';
+import type { ZoneNodeProps } from './zone-polygon-node';
 
 export const ZoneShapeNode = React.memo(function ZoneShapeNode(
   props: ZoneNodeProps,

@@ -10,7 +10,7 @@ import {
   computeZoneShapeMetrics,
   pxToNormX,
   pxToNormY,
-} from './zone-geometry';
+} from '../zone-geometry';
 
 export interface UseZoneShapeParams {
   zone: DomainZoneAnnotation;

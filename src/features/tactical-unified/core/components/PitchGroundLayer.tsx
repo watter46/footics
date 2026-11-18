@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Group, Layer } from 'react-konva';
 import { ArrowObject } from '@/features/tactical-unified/objects/arrow';
+import { ZoneObject } from '@/features/tactical-unified/objects/zone';
 import {
   selectDomainActivePhaseAspectRatio,
   selectDomainActiveSlide,
@@ -35,7 +36,6 @@ import {
   sortBySelectedIds,
 } from './pitch-ground-helpers';
 import { TrajectoryEffectLine } from './trajectory-effect-line';
-import { ZoneObject } from './zones/ZoneObject';
 
 export interface PitchGroundLayerProps {
   stageSize: { width: number; height: number };
