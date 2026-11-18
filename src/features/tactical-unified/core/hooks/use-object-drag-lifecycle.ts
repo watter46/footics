@@ -8,7 +8,7 @@ export interface UseObjectDragLifecycleOptions {
     isShift: boolean,
     e: KonvaEventObject<DragEvent>,
   ) => void;
-  readonly reopenHudOnEnd?: boolean;
+  readonly reopenObjectOptionsOnEnd?: boolean;
   readonly cancelBubble?: boolean;
 }
 
@@ -35,12 +35,14 @@ export function useObjectDragLifecycle(
   const {
     isSelected,
     onSelect,
-    reopenHudOnEnd = false,
+    reopenObjectOptionsOnEnd = false,
     cancelBubble = true,
   } = options;
 
   const setSessionIsDragging = useSessionStore((s) => s.setIsDragging);
-  const setIsHudOpen = useSessionStore((s) => s.setIsHudOpen);
+  const setIsObjectOptionsOpen = useSessionStore(
+    (s) => s.setIsObjectOptionsOpen,
+  );
   const [isDragging, setIsDragging] = useState(false);
 
   const beginDrag = useCallback(
@@ -49,7 +51,7 @@ export function useObjectDragLifecycle(
         e.cancelBubble = true;
       }
       setSessionIsDragging(true);
-      setIsHudOpen(false);
+      setIsObjectOptionsOpen(false);
       setIsDragging(true);
 
       if (!isSelected && onSelect) {
@@ -57,16 +59,22 @@ export function useObjectDragLifecycle(
         onSelect(isShift, e);
       }
     },
-    [cancelBubble, isSelected, onSelect, setIsHudOpen, setSessionIsDragging],
+    [
+      cancelBubble,
+      isSelected,
+      onSelect,
+      setIsObjectOptionsOpen,
+      setSessionIsDragging,
+    ],
   );
 
   const endDrag = useCallback(() => {
     setSessionIsDragging(false);
     setIsDragging(false);
-    if (reopenHudOnEnd) {
-      setIsHudOpen(true);
+    if (reopenObjectOptionsOnEnd) {
+      setIsObjectOptionsOpen(true);
     }
-  }, [reopenHudOnEnd, setIsHudOpen, setSessionIsDragging]);
+  }, [reopenObjectOptionsOnEnd, setIsObjectOptionsOpen, setSessionIsDragging]);
 
   return {
     isDragging,

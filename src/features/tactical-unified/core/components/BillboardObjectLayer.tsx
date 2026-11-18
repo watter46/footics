@@ -62,7 +62,9 @@ export const BillboardObjectLayer = memo(function BillboardObjectLayer({
   const teamVisibility = useSessionStore((s) => s.teamVisibility);
   const selectObject = useSessionStore((s) => s.selectObject);
   const setIsDragging = useSessionStore((s) => s.setIsDragging);
-  const setIsHudOpen = useSessionStore((s) => s.setIsHudOpen);
+  const setIsObjectOptionsOpen = useSessionStore(
+    (s) => s.setIsObjectOptionsOpen,
+  );
   const setConnectingPlayerId = useSessionStore((s) => s.setConnectingPlayerId);
 
   const activeSlide = useDocumentStore((s) =>
@@ -164,7 +166,7 @@ export const BillboardObjectLayer = memo(function BillboardObjectLayer({
       updateMarker,
       updateMarkers,
       setIsDragging,
-      setIsHudOpen,
+      setIsObjectOptionsOpen,
       capabilities,
       moveMarkerToBench,
       nodesRegistryRef,
@@ -194,7 +196,7 @@ export const BillboardObjectLayer = memo(function BillboardObjectLayer({
         }
       }
       selectObject({ id: markerId, kind: 'player' }, isShift);
-      setIsHudOpen(true);
+      setIsObjectOptionsOpen(true);
     },
     [
       connectingPlayerId,
@@ -204,7 +206,7 @@ export const BillboardObjectLayer = memo(function BillboardObjectLayer({
       activeSlideId,
       setConnectingPlayerId,
       selectObject,
-      setIsHudOpen,
+      setIsObjectOptionsOpen,
     ],
   );
 
@@ -215,9 +217,9 @@ export const BillboardObjectLayer = memo(function BillboardObjectLayer({
         { id, kind: 'text' },
         (e.evt as MouseEvent)?.shiftKey ?? false,
       );
-      setIsHudOpen(true);
+      setIsObjectOptionsOpen(true);
     },
-    [selectObject, setIsHudOpen],
+    [selectObject, setIsObjectOptionsOpen],
   );
 
   const handleUpdateVisionCone = useCallback(
@@ -237,13 +239,12 @@ export const BillboardObjectLayer = memo(function BillboardObjectLayer({
   );
 
   const handleUpdateText = useCallback(
-    (id: string, patch: Partial<DomainTextAnnotation>) => {
+    (id: string, patch: Partial<DomainTextAnnotation>) =>
       dispatchSlide(activePhaseId, activeSlideId, {
         type: 'UPDATE_TEXT',
         id,
         patch,
-      });
-    },
+      }),
     [dispatchSlide, activePhaseId, activeSlideId],
   );
 

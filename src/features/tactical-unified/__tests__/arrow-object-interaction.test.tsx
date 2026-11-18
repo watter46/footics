@@ -296,17 +296,17 @@ describe('ArrowObject interaction', () => {
     );
   });
 
-  it('case 5: transitions isDragging and isHudOpen and calls onSelect when dragging unselected ArrowObject body', () => {
+  it('case 5: transitions isDragging and isObjectOptionsOpen and calls onSelect when dragging unselected ArrowObject body', () => {
     const stageRef = React.createRef<Konva.Stage>();
     const arrow = makeArrow();
     const resolvedArrow = makeResolvedCurvedArrow();
     const onSelect = vi.fn();
-    let latestState = { isDragging: false, isHudOpen: true };
+    let latestState = { isDragging: false, isObjectOptionsOpen: true };
 
     function SessionObserver() {
       const isDragging = useSessionStore((s) => s.isDragging);
-      const isHudOpen = useSessionStore((s) => s.isHudOpen);
-      latestState = { isDragging, isHudOpen };
+      const isObjectOptionsOpen = useSessionStore((s) => s.isObjectOptionsOpen);
+      latestState = { isDragging, isObjectOptionsOpen };
       return null;
     }
 
@@ -342,7 +342,7 @@ describe('ArrowObject interaction', () => {
     });
 
     expect(latestState.isDragging).toBe(true);
-    expect(latestState.isHudOpen).toBe(false);
+    expect(latestState.isObjectOptionsOpen).toBe(false);
     expect(onSelect).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -351,6 +351,6 @@ describe('ArrowObject interaction', () => {
     });
 
     expect(latestState.isDragging).toBe(false);
-    expect(latestState.isHudOpen).toBe(false);
+    expect(latestState.isObjectOptionsOpen).toBe(false);
   });
 });

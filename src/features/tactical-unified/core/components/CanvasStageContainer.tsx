@@ -28,7 +28,7 @@ import {
 } from '../utils/canvas-registry';
 import { BoundaryBoxOverlay } from './BoundaryBoxOverlay';
 import { CanvasStage, type CanvasStageInteraction } from './canvas-stage';
-import { HtmlHudOverlay } from './HtmlHudOverlay';
+import { HtmlObjectOptionsOverlay } from './html-object-options-overlay';
 
 export interface CanvasStageContainerProps extends CanvasStageProps {
   ref?: React.Ref<CanvasCoreHandle>;
@@ -57,7 +57,9 @@ export function CanvasStageContainer({
   const activeSlideId = useSessionStore((s) => s.activeSlideId);
   const clearSelection = useSessionStore((s) => s.clearSelection);
   const setIsDragging = useSessionStore((s) => s.setIsDragging);
-  const setIsHudOpen = useSessionStore((s) => s.setIsHudOpen);
+  const setIsObjectOptionsOpen = useSessionStore(
+    (s) => s.setIsObjectOptionsOpen,
+  );
 
   const activeSlide = useDocumentStore((s) =>
     selectDomainActiveSlide(s.project, activePhaseId, activeSlideId),
@@ -143,7 +145,7 @@ export function CanvasStageContainer({
         onWheel: handleWheel,
         onDragStart: () => {
           setIsDragging(true);
-          setIsHudOpen(false);
+          setIsObjectOptionsOpen(false);
         },
         onDragEnd: () => {
           setIsDragging(false);
@@ -161,7 +163,7 @@ export function CanvasStageContainer({
       handlePointerUp,
       handleWheel,
       setIsDragging,
-      setIsHudOpen,
+      setIsObjectOptionsOpen,
       activePolygonId,
       mousePreviewPos,
       selectionBox,
@@ -193,7 +195,7 @@ export function CanvasStageContainer({
         cleanRender={cleanRender}
         interaction={stageInteraction}
       >
-        <HtmlHudOverlay
+        <HtmlObjectOptionsOverlay
           stageSize={containerSize}
           pitchRect={vRect}
           editingText={editingText}

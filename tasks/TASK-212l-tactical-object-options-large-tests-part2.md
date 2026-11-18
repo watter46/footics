@@ -1,6 +1,6 @@
 # TASK-212l: ObjectOptions 命名統一 (Part 4: 大型テスト後半3件と旧ファイル削除)
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): finish ObjectOptions migration across remaining large tests and delete legacy ContextHud`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 2 (parallel)

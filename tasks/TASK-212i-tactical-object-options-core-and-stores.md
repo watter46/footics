@@ -1,6 +1,6 @@
 # TASK-212i: ObjectOptions 命名統一 (Part 1: Coreコンポーネント・Store・ドラッグ基盤)
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): rename ContextHud/HtmlHudOverlay/isHudOpen to ObjectOptions in core and stores`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 2 (parallel)
@@ -23,8 +23,8 @@
 
 ### Phase 1: `ObjectOptions`・`HtmlObjectOptionsOverlay` 新設と Core 境界切替
 - **Target Files**:
-  - `[ADD]` `src/features/tactical-unified/core/components/ObjectOptions.tsx` (~183 lines)
-  - `[ADD]` `src/features/tactical-unified/core/components/HtmlObjectOptionsOverlay.tsx` (~82 lines)
+  - `[ADD]` `src/features/tactical-unified/core/components/object-options.tsx` (~183 lines)
+  - `[ADD]` `src/features/tactical-unified/core/components/html-object-options-overlay.tsx` (~82 lines)
   - `[MODIFY]` `src/features/tactical-unified/core/index.ts` (L26-L48, ObjectOptions / HtmlObjectOptionsOverlay 公開)
   - `[MODIFY]` `src/features/tactical-unified/core/components/CanvasStageContainer.tsx` (L31, L60, L146, L164, L196)
 - **Reference Files (Read-Only)**:
@@ -45,7 +45,7 @@
   - `src/features/tactical-unified/core/components/__tests__/canvas-stage-container.test.tsx`（実 StoreProvider 接続）:
     - `case 1`: `CanvasStageContainer` が `HtmlObjectOptionsOverlay` を含めて正常にマウントされること。
 - **Verification**:
-  - `bun run ai:check src/features/tactical-unified/core/components/ObjectOptions.tsx src/features/tactical-unified/core/components/HtmlObjectOptionsOverlay.tsx src/features/tactical-unified/core/index.ts src/features/tactical-unified/core/components/CanvasStageContainer.tsx`
+  - `bun run ai:check src/features/tactical-unified/core/components/object-options.tsx src/features/tactical-unified/core/components/html-object-options-overlay.tsx src/features/tactical-unified/core/index.ts src/features/tactical-unified/core/components/CanvasStageContainer.tsx`
 
 ### Phase 2: Session Store の `isObjectOptionsOpen` 完全置換
 - **Target Files**:

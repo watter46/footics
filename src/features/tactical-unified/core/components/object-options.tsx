@@ -23,7 +23,7 @@ import {
   ZoneHud,
 } from './hud';
 
-export interface ContextHudProps {
+export interface ObjectOptionsProps {
   stageSize: { width: number; height: number };
   pitchRect?: { x: number; y: number; width: number; height: number };
   nodesRegistryRef?: React.MutableRefObject<unknown>;
@@ -36,7 +36,7 @@ export interface ContextHudProps {
 
 export type HudContentRenderer = (selected: SelectedObject) => React.ReactNode;
 
-export const HUD_CONTENT_RENDERERS = new Map<
+export const OBJECT_OPTIONS_RENDERERS = new Map<
   SelectedObjectKind,
   HudContentRenderer
 >([
@@ -57,23 +57,23 @@ export const HUD_CONTENT_RENDERERS = new Map<
   ],
 ]);
 
-export function registerHudContentRenderer(
+export function registerObjectOptionsRenderer(
   kind: SelectedObjectKind,
   renderer: HudContentRenderer,
 ): void {
-  HUD_CONTENT_RENDERERS.set(kind, renderer);
+  OBJECT_OPTIONS_RENDERERS.set(kind, renderer);
 }
 
-export function ContextHud({
+export function ObjectOptions({
   stageSize,
   pitchRect,
   nodesRegistryRef,
   renderExtraHud,
   resolveExtraTarget,
-}: ContextHudProps) {
+}: ObjectOptionsProps) {
   const selectedObjects = useSessionStore((s) => s.selectedObjects);
   const activeTool = useSessionStore((s) => s.activeTool);
-  const isHudOpen = useSessionStore((s) => s.isHudOpen);
+  const isObjectOptionsOpen = useSessionStore((s) => s.isObjectOptionsOpen);
   const isDragging = useSessionStore((s) => s.isDragging);
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
   const activeSlideId = useSessionStore((s) => s.activeSlideId);
@@ -140,7 +140,7 @@ export function ContextHud({
     !selected ||
     isBenchPlayer ||
     activeTool === 'eraser' ||
-    !isHudOpen ||
+    !isObjectOptionsOpen ||
     !position
   ) {
     return null;
@@ -175,7 +175,7 @@ export function ContextHud({
         variant="floating"
         className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-white"
       >
-        {HUD_CONTENT_RENDERERS.get(selected.kind)?.(selected)}
+        {OBJECT_OPTIONS_RENDERERS.get(selected.kind)?.(selected)}
         {renderExtraHud?.(selected)}
       </FloatingSurface>
     </div>

@@ -2,8 +2,8 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import React, { Profiler, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useTacticalAnimation } from '@/features/tactical-unified/hooks/use-tactical-animation';
+import { LayoutPreviewPanel } from '@/features/tactical-unified/panels/layout-preview/layout-preview-panel';
 import { CameraControlPanel } from '@/features/tactical-unified/panels/right-panel/camera-control-panel';
-import { TacticalSplitPreviewPanel } from '@/features/tactical-unified/panels/split-preview/tactical-split-preview-panel';
 import { DirectorCameraTimeline } from '@/features/tactical-unified/panels/timeline/director-camera-timeline';
 import { PlaybackControls } from '@/features/tactical-unified/panels/timeline/playback-controls';
 import { createDocumentStore } from '@/features/tactical-unified/stores/document-store';
@@ -214,7 +214,7 @@ describe('board-playback-performance', () => {
     rafSpy.mockRestore();
   });
 
-  it('case 4: director モードで startPlayback() 後に setTimeMs を 5 回連続実行しても CameraControlPanel・DirectorCameraTimeline・TacticalSplitPreviewPanel が再レンダーされず DOM が更新される', async () => {
+  it('case 4: director モードで startPlayback() 後に setTimeMs を 5 回連続実行しても CameraControlPanel・DirectorCameraTimeline・LayoutPreviewPanel が再レンダーされず DOM が更新される', async () => {
     const project = createTestProject();
     for (const slide of project.phases[0].slides) {
       slide.ball.visible = false;
@@ -256,12 +256,12 @@ describe('board-playback-performance', () => {
           <DirectorCameraTimeline />
         </Profiler>
         <Profiler
-          id="split-preview"
+          id="layout-preview"
           onRender={() => {
             splitPreviewRenders += 1;
           }}
         >
-          <TacticalSplitPreviewPanel />
+          <LayoutPreviewPanel />
         </Profiler>
       </TacticalStoreProvider>,
     );

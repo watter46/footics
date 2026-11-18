@@ -47,7 +47,7 @@ export interface PanelState {
   inspectorOpen: boolean;
   rightPanelTab: RightPanelTab;
   isRightPanelOpen: boolean;
-  splitPreviewOpen?: boolean;
+  layoutPreviewOpen?: boolean;
   exportModalOpen: boolean;
   projectManagerModalOpen: boolean;
 }
@@ -69,7 +69,7 @@ export interface SessionUiState {
   readonly connectingPlayerId: string | null;
   readonly activeMarkerOptionTab: MarkerOptionTab | null;
   readonly isDragging: boolean;
-  readonly isHudOpen: boolean;
+  readonly isObjectOptionsOpen: boolean;
   readonly color: string;
   readonly strokeWidth: number;
   readonly fontSize: number;
@@ -94,7 +94,7 @@ export const DEFAULT_SESSION_UI_STATE: SessionUiState = {
   connectingPlayerId: null,
   activeMarkerOptionTab: null,
   isDragging: false,
-  isHudOpen: true,
+  isObjectOptionsOpen: true,
   color: '#ffffff',
   strokeWidth: 2,
   fontSize: 14,
@@ -107,7 +107,7 @@ export const DEFAULT_SESSION_UI_STATE: SessionUiState = {
     inspectorOpen: true,
     rightPanelTab: 'formation',
     isRightPanelOpen: false,
-    splitPreviewOpen: false,
+    layoutPreviewOpen: false,
     exportModalOpen: false,
     projectManagerModalOpen: false,
   },

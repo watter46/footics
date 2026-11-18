@@ -33,7 +33,9 @@ export function PlayerVisionConeHandles({
   onUpdateVisionCone,
 }: PlayerVisionConeHandlesProps) {
   const setIsDragging = useSessionStore((s) => s.setIsDragging);
-  const setIsHudOpen = useSessionStore((s) => s.setIsHudOpen);
+  const setIsObjectOptionsOpen = useSessionStore(
+    (s) => s.setIsObjectOptionsOpen,
+  );
 
   const dirDragStateRef = useRef<{ angleRad: number; radius: number } | null>(
     null,
@@ -167,7 +169,7 @@ export function PlayerVisionConeHandles({
         onDragStart={(e) => {
           e.cancelBubble = true;
           setIsDragging(true);
-          setIsHudOpen(false);
+          setIsObjectOptionsOpen(false);
         }}
         onDragMove={(e) => {
           e.cancelBubble = true;
@@ -189,7 +191,7 @@ export function PlayerVisionConeHandles({
         onDragEnd={(e) => {
           e.cancelBubble = true;
           setIsDragging(false);
-          setIsHudOpen(true);
+          setIsObjectOptionsOpen(true);
           if (dirDragStateRef.current) {
             onUpdateVisionCone(dirDragStateRef.current);
             dirDragStateRef.current = null;
@@ -216,7 +218,7 @@ export function PlayerVisionConeHandles({
         onDragStart={(e) => {
           e.cancelBubble = true;
           setIsDragging(true);
-          setIsHudOpen(false);
+          setIsObjectOptionsOpen(false);
         }}
         onDragMove={(e) => {
           e.cancelBubble = true;
@@ -227,7 +229,7 @@ export function PlayerVisionConeHandles({
         onDragEnd={(e) => {
           e.cancelBubble = true;
           setIsDragging(false);
-          setIsHudOpen(true);
+          setIsObjectOptionsOpen(true);
           if (spreadDragStateRef.current !== null) {
             onUpdateVisionCone({ spreadRad: spreadDragStateRef.current });
             spreadDragStateRef.current = null;
@@ -254,7 +256,7 @@ export function PlayerVisionConeHandles({
         onDragStart={(e) => {
           e.cancelBubble = true;
           setIsDragging(true);
-          setIsHudOpen(false);
+          setIsObjectOptionsOpen(false);
         }}
         onDragMove={(e) => {
           e.cancelBubble = true;
@@ -265,7 +267,7 @@ export function PlayerVisionConeHandles({
         onDragEnd={(e) => {
           e.cancelBubble = true;
           setIsDragging(false);
-          setIsHudOpen(true);
+          setIsObjectOptionsOpen(true);
           if (spreadDragStateRef.current !== null) {
             onUpdateVisionCone({ spreadRad: spreadDragStateRef.current });
             spreadDragStateRef.current = null;

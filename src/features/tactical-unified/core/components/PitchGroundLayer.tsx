@@ -62,7 +62,9 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
   const activeTool = useSessionStore((s) => s.activeTool);
   const teamVisibility = useSessionStore((s) => s.teamVisibility);
   const selectObject = useSessionStore((s) => s.selectObject);
-  const setIsHudOpen = useSessionStore((s) => s.setIsHudOpen);
+  const setIsObjectOptionsOpen = useSessionStore(
+    (s) => s.setIsObjectOptionsOpen,
+  );
 
   const activeSlide = useDocumentStore((s) =>
     selectDomainActiveSlide(s.project, activePhaseId, activeSlideId),
@@ -155,21 +157,31 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
   const handleSelectConnectLine = useCallback(
     (id: string, parentPlayerId: string) => {
       selectObject({ id, kind: 'connect-line', parentPlayerId });
-      setIsHudOpen(true);
+      setIsObjectOptionsOpen(true);
     },
-    [selectObject, setIsHudOpen],
+    [selectObject, setIsObjectOptionsOpen],
   );
 
   const zoneSelectHandlers = useMemo(
     () =>
-      buildSelectHandlerMap(sortedZones, 'zone', selectObject, setIsHudOpen),
-    [sortedZones, selectObject, setIsHudOpen],
+      buildSelectHandlerMap(
+        sortedZones,
+        'zone',
+        selectObject,
+        setIsObjectOptionsOpen,
+      ),
+    [sortedZones, selectObject, setIsObjectOptionsOpen],
   );
 
   const arrowSelectHandlers = useMemo(
     () =>
-      buildSelectHandlerMap(sortedArrows, 'arrow', selectObject, setIsHudOpen),
-    [sortedArrows, selectObject, setIsHudOpen],
+      buildSelectHandlerMap(
+        sortedArrows,
+        'arrow',
+        selectObject,
+        setIsObjectOptionsOpen,
+      ),
+    [sortedArrows, selectObject, setIsObjectOptionsOpen],
   );
 
   return (
@@ -180,7 +192,6 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
         scaleX={groupTransform.scaleX}
         scaleY={groupTransform.scaleY}
       >
-        {/* ゾーンオブジェクト群 */}
         {sortedZones.map((resolvedZone) => {
           const zone = activeSlide?.zones.find((z) => z.id === resolvedZone.id);
           const onSelect = zoneSelectHandlers.get(resolvedZone.id);
@@ -202,7 +213,6 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
           );
         })}
 
-        {/* 矢印オブジェクト群 */}
         {sortedArrows.map((resolvedArrow) => {
           const arrow = activeSlide?.arrows.find(
             (a) => a.id === resolvedArrow.id,
@@ -224,7 +234,6 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
           );
         })}
 
-        {/* 選手間コネクトライン */}
         <PlayerConnectLines
           selectedIds={cleanRender ? [] : selectedIds}
           isInteractive={!cleanRender && isInteractive}
@@ -233,7 +242,6 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
           resolvedConnectLines={sceneGraph.connectLines}
         />
 
-        {/* ── 6. ゴースト & 移動軌道 (Ghost & Trajectories) ── */}
         {sceneGraph.trajectories.map((traj) => {
           if (!traj.visible) return null;
           const isSelected = selectedIds.includes(traj.playerId);
@@ -246,9 +254,8 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
             cleanRender &&
             isSelected &&
             targetObj?.trajectoryEffect?.enabled !== true
-          ) {
+          )
             return null;
-          }
           const prevObj =
             traj.playerId === 'ball'
               ? prevSlide?.ball
@@ -258,11 +265,7 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
                 toScreenNormPoint(prevObj.x, prevObj.y),
                 pitchStageSize,
               )
-            : {
-                x: traj.flatPointsPx[0] ?? 0,
-                y: traj.flatPointsPx[1] ?? 0,
-              };
-          const trajectory = targetObj?.trajectory;
+            : { x: traj.flatPointsPx[0] ?? 0, y: traj.flatPointsPx[1] ?? 0 };
           return (
             <TrajectoryEffectLine
               key={`traj-dto-${traj.playerId}`}
@@ -271,7 +274,7 @@ export const PitchGroundLayer = memo(function PitchGroundLayer({
               color={traj.color}
               dashArrayPx={traj.dashArrayPx}
               startPx={startPx}
-              trajectory={trajectory}
+              trajectory={targetObj?.trajectory}
               stageSize={pitchStageSize}
               nodesRegistryRef={nodesRegistryRef}
             />

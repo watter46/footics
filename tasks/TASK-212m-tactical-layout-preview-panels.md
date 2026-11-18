@@ -1,6 +1,6 @@
 # TASK-212m: レイアウトプレビュー (`layout-preview/`) 構築と Store/ページ更新
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): rename split-preview panels and store state to layout-preview`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 3 (parallel)

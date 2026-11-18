@@ -1,6 +1,6 @@
 # TASK-212n: レイアウトプレビューテスト移行と旧 split-preview 物理削除
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): migrate layout-preview tests and delete legacy split-preview directory`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 3 (parallel)

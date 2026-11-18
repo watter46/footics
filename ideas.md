@@ -17,10 +17,10 @@
 
 -- シーンショートカット
 
--- photo　塗無しをcolor内に移動 
-
-い
+-- photo　塗無しをcolor内に移動
 
 -- ux改善
 
 # リファクタリング後修正
+- リロードしたらnewproject扱いになる
+- ctrl+z/ctrl+shift+zで進む/戻るできる範囲を増やす 整理する

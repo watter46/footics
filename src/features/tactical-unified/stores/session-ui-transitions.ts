@@ -64,10 +64,10 @@ export function selectObjectTransition(
       selectedObjects: already
         ? s.selectedObjects.filter((o) => o.id !== obj.id)
         : [...s.selectedObjects, obj],
-      isHudOpen: true,
+      isObjectOptionsOpen: true,
     };
   }
-  return { selectedObjects: [obj], isHudOpen: true };
+  return { selectedObjects: [obj], isObjectOptionsOpen: true };
 }
 
 export function selectObjectsTransition(
@@ -85,18 +85,18 @@ export function selectObjectsTransition(
   return {
     selectedObjects: objects,
     activeMarkerOptionTab: single?.kind === 'player' ? 'vision' : null,
-    ...(single ? { isHudOpen: true } : {}),
+    ...(single ? { isObjectOptionsOpen: true } : {}),
   };
 }
 
-export function splitPreviewTransition(
+export function layoutPreviewTransition(
   panels: PanelState,
   open: boolean,
 ): Partial<SessionUiState> {
   return {
     panels: {
       ...panels,
-      splitPreviewOpen: open,
+      layoutPreviewOpen: open,
       ...(open ? { isRightPanelOpen: false } : {}),
     },
   };

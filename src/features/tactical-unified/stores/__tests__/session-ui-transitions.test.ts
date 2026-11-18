@@ -5,9 +5,9 @@ import {
 } from '../session-ui-state';
 import {
   CLEARED_SELECTION,
+  layoutPreviewTransition,
   selectObjectsTransition,
   selectObjectTransition,
-  splitPreviewTransition,
   transitionWorkspaceMode,
 } from '../session-ui-transitions';
 
@@ -65,13 +65,16 @@ describe('selectObjectTransition', () => {
     expect(patch).toEqual(CLEARED_SELECTION);
   });
 
-  it('単一選択は対象のみを選択し HUD を開く', () => {
+  it('単一選択は対象のみを選択し ObjectOptions を開く', () => {
     const patch = selectObjectTransition(
       { selectedObjects: [player] },
       arrow,
       false,
     );
-    expect(patch).toEqual({ selectedObjects: [arrow], isHudOpen: true });
+    expect(patch).toEqual({
+      selectedObjects: [arrow],
+      isObjectOptionsOpen: true,
+    });
   });
 
   it('複数選択モードでは未選択なら追加し、選択済みなら除外する', () => {
@@ -100,7 +103,7 @@ describe('selectObjectsTransition', () => {
     expect(patch).toEqual(CLEARED_SELECTION);
   });
 
-  it('選手1件の単一選択は視野角タブを開き HUD を開く', () => {
+  it('選手1件の単一選択は視野角タブを開き ObjectOptions を開く', () => {
     const patch = selectObjectsTransition(
       { selectedObjects: [] },
       [player],
@@ -108,7 +111,7 @@ describe('selectObjectsTransition', () => {
     );
     expect(patch.selectedObjects).toEqual([player]);
     expect(patch.activeMarkerOptionTab).toBe('vision');
-    expect(patch.isHudOpen).toBe(true);
+    expect(patch.isObjectOptionsOpen).toBe(true);
   });
 
   it('矢印1件の単一選択はマーカーオプションタブを null にする', () => {
@@ -130,17 +133,17 @@ describe('selectObjectsTransition', () => {
   });
 });
 
-describe('splitPreviewTransition', () => {
+describe('layoutPreviewTransition', () => {
   it('開くと右パネルを閉じ、閉じると右パネル状態を変更しない', () => {
     const panels = {
       ...DEFAULT_SESSION_UI_STATE.panels,
       isRightPanelOpen: true,
     };
-    const opened = splitPreviewTransition(panels, true);
-    expect(opened.panels?.splitPreviewOpen).toBe(true);
+    const opened = layoutPreviewTransition(panels, true);
+    expect(opened.panels?.layoutPreviewOpen).toBe(true);
     expect(opened.panels?.isRightPanelOpen).toBe(false);
-    const closed = splitPreviewTransition(panels, false);
-    expect(closed.panels?.splitPreviewOpen).toBe(false);
+    const closed = layoutPreviewTransition(panels, false);
+    expect(closed.panels?.layoutPreviewOpen).toBe(false);
     expect(closed.panels?.isRightPanelOpen).toBe(true);
   });
 });

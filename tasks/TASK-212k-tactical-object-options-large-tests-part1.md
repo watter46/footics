@@ -1,6 +1,6 @@
 # TASK-212k: ObjectOptions 命名統一 (Part 3: 大型テスト前半4件)
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): update first batch of large test suites to ObjectOptions naming`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 2, Phase 3, Phase 4 (parallel)

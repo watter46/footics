@@ -19,13 +19,6 @@ export {
   useCanvasToast,
 } from './components/CanvasToast';
 export {
-  ContextHud,
-  type ContextHudProps,
-  HUD_CONTENT_RENDERERS,
-  type HudContentRenderer,
-  registerHudContentRenderer,
-} from './components/ContextHud';
-export {
   CoreDrawingToolbar,
   type CoreDrawingToolbarProps,
 } from './components/CoreDrawingToolbar';
@@ -39,9 +32,9 @@ export {
   type CanvasStageViewProps,
 } from './components/canvas-stage';
 export {
-  HtmlHudOverlay,
-  type HtmlHudOverlayProps,
-} from './components/HtmlHudOverlay';
+  HtmlObjectOptionsOverlay,
+  type HtmlObjectOptionsOverlayProps,
+} from './components/html-object-options-overlay';
 export {
   ConnectLineHud,
   type ConnectLineHudProps,
@@ -53,6 +46,12 @@ export {
   InteractionPreviewLayer,
   type InteractionPreviewLayerProps,
 } from './components/InteractionPreviewLayer';
+export {
+  OBJECT_OPTIONS_RENDERERS,
+  ObjectOptions,
+  type ObjectOptionsProps,
+  registerObjectOptionsRenderer,
+} from './components/object-options';
 export {
   PitchGroundLayer,
   type PitchGroundLayerProps,

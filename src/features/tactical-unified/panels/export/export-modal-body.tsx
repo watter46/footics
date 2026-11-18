@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { usePlayerPhotoRegistry } from '@/features/tactical-unified/objects/player/hooks/use-player-photo-registry';
-import { buildPlayerPhotoRecord } from '@/features/tactical-unified/panels/split-preview/preview-player-photos';
+import { buildPlayerPhotoRecord } from '@/features/tactical-unified/panels/layout-preview/preview-player-photos';
 import { selectDomainActivePhase } from '@/features/tactical-unified/stores/domain-selectors';
 import {
   useDocumentStore,

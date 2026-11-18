@@ -34,7 +34,9 @@ export function useCanvasZoneRotation({
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
   const activeSlideId = useSessionStore((s) => s.activeSlideId);
   const setIsDragging = useSessionStore((s) => s.setIsDragging);
-  const setIsHudOpen = useSessionStore((s) => s.setIsHudOpen);
+  const setIsObjectOptionsOpen = useSessionStore(
+    (s) => s.setIsObjectOptionsOpen,
+  );
 
   const project = useDocumentStore((s) => s.project);
   const dispatchSlide = useDocumentStore((s) => s.dispatchSlide);
@@ -106,7 +108,7 @@ export function useCanvasZoneRotation({
         startMouseAngleRef.current = res.startMouseAngle;
         startShapeRotationRef.current = res.startShapeRotation;
         setIsDragging(true);
-        setIsHudOpen(false);
+        setIsObjectOptionsOpen(false);
         return true;
       }
       return false;
@@ -119,7 +121,7 @@ export function useCanvasZoneRotation({
       vRect.height,
       containerRef,
       setIsDragging,
-      setIsHudOpen,
+      setIsObjectOptionsOpen,
     ],
   );
 
@@ -203,7 +205,7 @@ export function useCanvasZoneRotation({
         });
       }
       setIsDragging(false);
-      setIsHudOpen(true);
+      setIsObjectOptionsOpen(true);
       updateRotateCursor(
         containerRef?.current ?? null,
         false,
@@ -219,7 +221,7 @@ export function useCanvasZoneRotation({
     activeSlideId,
     dispatchSlide,
     setIsDragging,
-    setIsHudOpen,
+    setIsObjectOptionsOpen,
   ]);
 
   return {

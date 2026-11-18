@@ -25,10 +25,10 @@ import {
 import { resolvePitchGroupTransform } from '../../utils/canvas-coordinates';
 import { getPointerCoordinates } from '../../utils/geometry';
 import { BillboardObjectLayer } from '../BillboardObjectLayer';
-import { ContextHud } from '../ContextHud';
 import { CoreDrawingToolbar } from '../CoreDrawingToolbar';
 import { MiniColorPicker } from '../hud/mini-color-picker';
 import { InteractionPreviewLayer } from '../InteractionPreviewLayer';
+import { ObjectOptions } from '../object-options';
 import { PitchGroundLayer } from '../PitchGroundLayer';
 import { PitchInlineTextEditor } from '../PitchInlineTextEditor';
 
@@ -216,10 +216,10 @@ function renderWithStore(ui: React.ReactElement): {
   return { documentStore, sessionStore, ...utils };
 }
 
-describe('ContextHud', () => {
+describe('ObjectOptions', () => {
   it('renders nothing when no object is selected or eraser is active', () => {
     const { container, sessionStore } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
     );
     expect(container.firstChild).toBeNull();
 
@@ -232,9 +232,9 @@ describe('ContextHud', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('矢印・ゾーン・マーカー単一選択時に直上に ContextHud が表示され、色・太さ変更が反映されること', () => {
+  it('矢印・ゾーン・マーカー単一選択時に直上に ObjectOptions が表示され、色・太さ変更が反映されること', () => {
     const { documentStore, sessionStore } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
     );
 
     // 1. Arrow selection
@@ -470,7 +470,7 @@ describe('MiniColorPicker', () => {
 describe('PlayerHud', () => {
   it('Web 2Dマーカー時にベンチ退避ボタンと削除ボタンが存在せず、選手情報変更ポップオーバーから背番号・選手名を更新できること', () => {
     const { documentStore, sessionStore } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
     );
 
     act(() => {
@@ -509,7 +509,7 @@ describe('PlayerHud', () => {
 
   it('Extension 3Dマーカー時に選手情報変更ポップオーバーから選手名を更新でき削除ボタンが表示されること', () => {
     const { documentStore, sessionStore } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
     );
 
     act(() => {
@@ -551,7 +551,7 @@ describe('PlayerHud', () => {
 
   it('PlayerHud と MiniColorPicker が新UIデザイントークン (L3 #222226, L1 #121214 入力欄) を適用していること', () => {
     const { sessionStore } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
     );
 
     act(() => {
@@ -573,7 +573,7 @@ describe('PlayerHud', () => {
 
   it('markerType="ring-fade" または "ring" のとき発光幅調整コントロールが表示され、glowBlur を調整できること', () => {
     const { documentStore, sessionStore } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
     );
 
     act(() => {

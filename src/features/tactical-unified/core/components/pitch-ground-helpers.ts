@@ -20,7 +20,7 @@ export function buildSelectHandlerMap<T extends { id: string }>(
     obj: { id: string; kind: 'zone' | 'arrow' },
     multi: boolean,
   ) => void,
-  setIsHudOpen: (open: boolean) => void,
+  setIsObjectOptionsOpen: (open: boolean) => void,
 ): Map<string, (e: KonvaClickEvent) => void> {
   const map = new Map<string, (e: KonvaClickEvent) => void>();
   for (const item of items) {
@@ -30,7 +30,7 @@ export function buildSelectHandlerMap<T extends { id: string }>(
         { id: item.id, kind },
         (e.evt as MouseEvent)?.shiftKey ?? false,
       );
-      setIsHudOpen(true);
+      setIsObjectOptionsOpen(true);
     });
   }
   return map;

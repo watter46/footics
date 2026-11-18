@@ -85,20 +85,23 @@ function createResolvedZone(id: string): ResolvedZonePrimitive {
 function SessionObserver({
   onSnapshot,
 }: {
-  onSnapshot: (s: { isDragging: boolean; isHudOpen: boolean }) => void;
+  onSnapshot: (s: {
+    isDragging: boolean;
+    isObjectOptionsOpen: boolean;
+  }) => void;
 }) {
   const isDragging = useSessionStore((s) => s.isDragging);
-  const isHudOpen = useSessionStore((s) => s.isHudOpen);
-  onSnapshot({ isDragging, isHudOpen });
+  const isObjectOptionsOpen = useSessionStore((s) => s.isObjectOptionsOpen);
+  onSnapshot({ isDragging, isObjectOptionsOpen });
   return null;
 }
 
 describe('zone drag lifecycle', () => {
-  it('case 1: ZoneShapeNode transitions isDragging, isHudOpen, onSelect, and updateZone on dragstart/dragend', () => {
+  it('case 1: ZoneShapeNode transitions isDragging, isObjectOptionsOpen, onSelect, and updateZone on dragstart/dragend', () => {
     const stageRef = createRef<Konva.Stage>();
     const onSelect = vi.fn();
     const updateZone = vi.fn();
-    let latestSession = { isDragging: false, isHudOpen: true };
+    let latestSession = { isDragging: false, isObjectOptionsOpen: true };
 
     render(
       <TacticalStoreProvider>
@@ -136,7 +139,7 @@ describe('zone drag lifecycle', () => {
     });
 
     expect(latestSession.isDragging).toBe(true);
-    expect(latestSession.isHudOpen).toBe(false);
+    expect(latestSession.isObjectOptionsOpen).toBe(false);
     expect(onSelect).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -150,15 +153,15 @@ describe('zone drag lifecycle', () => {
     });
 
     expect(latestSession.isDragging).toBe(false);
-    expect(latestSession.isHudOpen).toBe(true);
+    expect(latestSession.isObjectOptionsOpen).toBe(true);
     expect(updateZone).toHaveBeenCalledTimes(1);
   });
 
-  it('case 2: ZonePolygonNode transitions isDragging, isHudOpen, onSelect, and updateZone on dragstart/dragend', () => {
+  it('case 2: ZonePolygonNode transitions isDragging, isObjectOptionsOpen, onSelect, and updateZone on dragstart/dragend', () => {
     const stageRef = createRef<Konva.Stage>();
     const onSelect = vi.fn();
     const updateZone = vi.fn();
-    let latestSession = { isDragging: false, isHudOpen: true };
+    let latestSession = { isDragging: false, isObjectOptionsOpen: true };
 
     render(
       <TacticalStoreProvider>
@@ -196,7 +199,7 @@ describe('zone drag lifecycle', () => {
     });
 
     expect(latestSession.isDragging).toBe(true);
-    expect(latestSession.isHudOpen).toBe(false);
+    expect(latestSession.isObjectOptionsOpen).toBe(false);
     expect(onSelect).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -210,7 +213,7 @@ describe('zone drag lifecycle', () => {
     });
 
     expect(latestSession.isDragging).toBe(false);
-    expect(latestSession.isHudOpen).toBe(true);
+    expect(latestSession.isObjectOptionsOpen).toBe(true);
     expect(updateZone).toHaveBeenCalledTimes(1);
   });
 });

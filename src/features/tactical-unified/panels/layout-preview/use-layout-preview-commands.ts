@@ -6,17 +6,35 @@ import type {
 } from '@/lib/types/tactical/camera-config';
 import type { BoundaryBox } from '@/lib/types/tactical/pitch-config';
 
-interface UseSplitPreviewCommandsParams {
+export interface UseLayoutPreviewCommandsParams {
   targetPhaseId: string;
   activeSlideId?: string;
   activeSlidePitchTransform?: PitchTransform;
 }
 
-export function useSplitPreviewCommands({
+export interface LayoutPreviewCommandsResult {
+  updatePitchTransform: (
+    slideId: string,
+    transform: Partial<PitchTransform>,
+  ) => void;
+  updatePhaseBoundaryBox: (box: BoundaryBox) => void;
+  upsertGlobalCameraKeyframe: (
+    timeMs: number,
+    patch: Partial<Omit<GlobalCameraKeyframe, 'id'>>,
+    keyframeId?: string,
+  ) => void;
+  upsertActionCameraCue: (
+    startTimeMs: number,
+    patch: Partial<Omit<ActionCameraCue, 'id'>>,
+    cueId?: string,
+  ) => void;
+}
+
+export function useLayoutPreviewCommands({
   targetPhaseId,
   activeSlideId,
   activeSlidePitchTransform,
-}: UseSplitPreviewCommandsParams) {
+}: UseLayoutPreviewCommandsParams): LayoutPreviewCommandsResult {
   const dispatch = useDocumentStore((s) => s.dispatch);
   const dispatchSlide = useDocumentStore((s) => s.dispatchSlide);
 

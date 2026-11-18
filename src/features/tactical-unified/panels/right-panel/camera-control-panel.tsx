@@ -2,7 +2,7 @@
 
 import { RotateCcw } from 'lucide-react';
 import type React from 'react';
-import { SPLIT_CAMERA_PRESETS } from '@/features/tactical-unified/panels/split-preview/split-preview-camera-bar';
+import { LAYOUT_CAMERA_PRESETS } from '@/features/tactical-unified/panels/layout-preview/layout-preview-camera-bar';
 import {
   selectDomainActivePhase,
   selectDomainActiveSlide,
@@ -223,7 +223,7 @@ export function CameraControlPanel(): React.ReactElement {
           Camera Presets
         </span>
         <div className="grid grid-cols-2 gap-1.5">
-          {SPLIT_CAMERA_PRESETS.map((preset) => {
+          {LAYOUT_CAMERA_PRESETS.map((preset) => {
             const isActive = tilt === preset.tilt && yaw === preset.yaw;
             return (
               <button

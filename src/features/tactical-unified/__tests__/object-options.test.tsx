@@ -11,12 +11,12 @@ import type {
   DomainZoneAnnotation,
   PitchPlayer,
 } from '@/lib/types/tactical/domain-entities';
-import { BallHud } from '../components/hud/ball-hud';
-import {
-  ContextHud,
-  HUD_CONTENT_RENDERERS,
-} from '../core/components/ContextHud';
+import { BallHud } from '../core/components/hud';
 import { resolveHudTarget } from '../core/components/hud/hud-targets';
+import {
+  OBJECT_OPTIONS_RENDERERS,
+  ObjectOptions,
+} from '../core/components/object-options';
 import {
   type ArrowNodeEntry,
   type CanvasNodesRegistry,
@@ -298,9 +298,9 @@ describe('Context HUD Positioning and Target Resolution', () => {
     });
   });
 
-  describe('BallHud & ContextHud ball selection', () => {
-    it('HUD_CONTENT_RENDERERS に ball が登録されている', () => {
-      expect(HUD_CONTENT_RENDERERS.has('ball')).toBe(true);
+  describe('BallHud & ObjectOptions ball selection', () => {
+    it('OBJECT_OPTIONS_RENDERERS に ball が登録されている', () => {
+      expect(OBJECT_OPTIONS_RENDERERS.has('ball')).toBe(true);
     });
 
     it('BallHud 単体でスライダー操作時にボールサイズが更新される', () => {
@@ -334,14 +334,14 @@ describe('Context HUD Positioning and Target Resolution', () => {
       ).toBe(1.5);
     });
 
-    it('ContextHud で ball 選択時に BallHud が描画される', () => {
+    it('ObjectOptions で ball 選択時に BallHud が描画される', () => {
       const project = createDefaultTacticalProject();
       const documentStore = createDocumentStore(project);
       const sessionStore = createSessionStore({
         activePhaseId: project.phases[0]!.id,
         activeSlideId: project.phases[0]!.slides[0]!.id,
         selectedObjects: [{ id: 'ball', kind: 'ball' }],
-        isHudOpen: true,
+        isObjectOptionsOpen: true,
         isDragging: false,
         activeTool: 'select',
       });
@@ -365,7 +365,7 @@ describe('Context HUD Positioning and Target Resolution', () => {
         <TacticalStoreProvider
           stores={{ documentStore, sessionStore, playbackStore }}
         >
-          <ContextHud
+          <ObjectOptions
             stageSize={{ width: 800, height: 600 }}
             nodesRegistryRef={nodesRegistryRef}
           />

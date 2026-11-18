@@ -51,7 +51,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe('useMarkerDragHandlers HUD behavior', () => {
-  it('keeps isHudOpen false when dragging an unselected marker', () => {
+  it('keeps isObjectOptionsOpen false when dragging an unselected marker', () => {
     const { result } = renderHook(
       () => {
         const stores = useContext(TacticalStoresContext);
@@ -70,7 +70,8 @@ describe('useMarkerDragHandlers HUD behavior', () => {
           updateMarker: vi.fn(),
           updateMarkers: vi.fn(),
           setIsDragging: (v) => stores.sessionStore.getState().setIsDragging(v),
-          setIsHudOpen: (v) => stores.sessionStore.getState().setIsHudOpen(v),
+          setIsObjectOptionsOpen: (v) =>
+            stores.sessionStore.getState().setIsObjectOptionsOpen(v),
         });
         return { stores, handlers };
       },
@@ -89,10 +90,10 @@ describe('useMarkerDragHandlers HUD behavior', () => {
       { id: TEST_MARKER.id, kind: 'player' },
     ]);
     expect(state.isDragging).toBe(true);
-    expect(state.isHudOpen).toBe(false);
+    expect(state.isObjectOptionsOpen).toBe(false);
   });
 
-  it('keeps isHudOpen false after handleDragEnd', () => {
+  it('keeps isObjectOptionsOpen false after handleDragEnd', () => {
     const { result } = renderHook(
       () => {
         const stores = useContext(TacticalStoresContext);
@@ -111,7 +112,8 @@ describe('useMarkerDragHandlers HUD behavior', () => {
           updateMarker: vi.fn(),
           updateMarkers: vi.fn(),
           setIsDragging: (v) => stores.sessionStore.getState().setIsDragging(v),
-          setIsHudOpen: (v) => stores.sessionStore.getState().setIsHudOpen(v),
+          setIsObjectOptionsOpen: (v) =>
+            stores.sessionStore.getState().setIsObjectOptionsOpen(v),
         });
         return { stores, handlers };
       },
@@ -119,14 +121,18 @@ describe('useMarkerDragHandlers HUD behavior', () => {
     );
 
     act(() => {
-      result.current.stores.sessionStore.getState().setIsHudOpen(true);
+      result.current.stores.sessionStore
+        .getState()
+        .setIsObjectOptionsOpen(true);
       result.current.handlers.handleDragStart(
         createDragEvent(),
         TEST_MARKER.id,
       );
     });
 
-    expect(result.current.stores.sessionStore.getState().isHudOpen).toBe(false);
+    expect(
+      result.current.stores.sessionStore.getState().isObjectOptionsOpen,
+    ).toBe(false);
 
     act(() => {
       result.current.handlers.handleDragEnd(createDragEvent(), TEST_MARKER);
@@ -134,7 +140,7 @@ describe('useMarkerDragHandlers HUD behavior', () => {
 
     const state = result.current.stores.sessionStore.getState();
     expect(state.isDragging).toBe(false);
-    expect(state.isHudOpen).toBe(false);
+    expect(state.isObjectOptionsOpen).toBe(false);
   });
 
   it('selects unselected marker with shiftKey and moves all selected markers together', () => {
@@ -173,7 +179,8 @@ describe('useMarkerDragHandlers HUD behavior', () => {
           updateMarker: updateMarkerSpy,
           updateMarkers: updateMarkersSpy,
           setIsDragging: (v) => stores.sessionStore.getState().setIsDragging(v),
-          setIsHudOpen: (v) => stores.sessionStore.getState().setIsHudOpen(v),
+          setIsObjectOptionsOpen: (v) =>
+            stores.sessionStore.getState().setIsObjectOptionsOpen(v),
         });
       },
       { wrapper },

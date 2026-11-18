@@ -1,6 +1,6 @@
 # TASK-212j: ObjectOptions 命名統一 (Part 2: レイヤー・オブジェクト・小型テスト)
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): migrate layers, objects, and small tests to ObjectOptions naming`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 2, Phase 3 (parallel)

@@ -16,9 +16,9 @@ import {
 } from './session-ui-state';
 import {
   CLEARED_SELECTION,
+  layoutPreviewTransition,
   selectObjectsTransition,
   selectObjectTransition,
-  splitPreviewTransition,
   transitionWorkspaceMode,
 } from './session-ui-transitions';
 
@@ -41,7 +41,7 @@ export interface SessionStoreState extends SessionUiState {
   readonly setFontSize: (size: number) => void;
   readonly setMarkerMode: (mode: MarkerMode) => void;
   readonly setIsDragging: (dragging: boolean) => void;
-  readonly setIsHudOpen: (open: boolean) => void;
+  readonly setIsObjectOptionsOpen: (open: boolean) => void;
   readonly setConnectingPlayerId: (id: string | null) => void;
   readonly setActiveMarkerOptionTab: (tab: MarkerOptionTab | null) => void;
   readonly setTeamVisibility: (visibility: TeamVisibility) => void;
@@ -62,8 +62,8 @@ export interface SessionStoreState extends SessionUiState {
   readonly setRightPanelTab: (tab: RightPanelTab) => void;
   readonly toggleRightPanel: () => void;
   readonly setRightPanelOpen: (open: boolean) => void;
-  readonly toggleSplitPreview: () => void;
-  readonly setSplitPreviewOpen: (open: boolean) => void;
+  readonly toggleLayoutPreview: () => void;
+  readonly setLayoutPreviewOpen: (open: boolean) => void;
   readonly openExportModal: (target?: ExportTarget) => void;
   readonly closeExportModal: () => void;
   readonly openProjectManagerModal: () => void;
@@ -121,8 +121,12 @@ export function createSessionStore(
       set((s) => (s.markerMode === markerMode ? s : { markerMode })),
     setIsDragging: (isDragging) =>
       set((s) => (s.isDragging === isDragging ? s : { isDragging })),
-    setIsHudOpen: (isHudOpen) =>
-      set((s) => (s.isHudOpen === isHudOpen ? s : { isHudOpen })),
+    setIsObjectOptionsOpen: (isObjectOptionsOpen) =>
+      set((s) =>
+        s.isObjectOptionsOpen === isObjectOptionsOpen
+          ? s
+          : { isObjectOptionsOpen },
+      ),
     setConnectingPlayerId: (id) => set({ connectingPlayerId: id }),
     setActiveMarkerOptionTab: (tab) => set({ activeMarkerOptionTab: tab }),
     setTeamVisibility: (visibility) => set({ teamVisibility: visibility }),
@@ -163,10 +167,12 @@ export function createSessionStore(
       })),
     setRightPanelOpen: (open) =>
       set((s) => ({ panels: { ...s.panels, isRightPanelOpen: open } })),
-    toggleSplitPreview: () =>
-      set((s) => splitPreviewTransition(s.panels, !s.panels.splitPreviewOpen)),
-    setSplitPreviewOpen: (open) =>
-      set((s) => splitPreviewTransition(s.panels, open)),
+    toggleLayoutPreview: () =>
+      set((s) =>
+        layoutPreviewTransition(s.panels, !s.panels.layoutPreviewOpen),
+      ),
+    setLayoutPreviewOpen: (open) =>
+      set((s) => layoutPreviewTransition(s.panels, open)),
     openExportModal: (target) =>
       set((s) => ({
         pendingExport: target ?? null,

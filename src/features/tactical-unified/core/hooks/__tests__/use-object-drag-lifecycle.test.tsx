@@ -19,10 +19,12 @@ function createDragEvent(shiftKey = false): KonvaEventObject<DragEvent> {
   } as unknown as KonvaEventObject<DragEvent>;
 }
 
-function createWrapper(initialHudOpen = true) {
+function createWrapper(initialObjectOptionsOpen = true) {
   return function Wrapper({ children }: { readonly children: ReactNode }) {
     return (
-      <TacticalStoreProvider initialSession={{ isHudOpen: initialHudOpen }}>
+      <TacticalStoreProvider
+        initialSession={{ isObjectOptionsOpen: initialObjectOptionsOpen }}
+      >
         {children}
       </TacticalStoreProvider>
     );
@@ -30,7 +32,7 @@ function createWrapper(initialHudOpen = true) {
 }
 
 describe('useObjectDragLifecycle', () => {
-  it('case 1: 未選択で beginDrag すると isDragging=true, session.isDragging=true, isHudOpen=false, onSelect(false, e) が呼ばれ、endDrag で戻る', () => {
+  it('case 1: 未選択で beginDrag すると isDragging=true, session.isDragging=true, isObjectOptionsOpen=false, onSelect(false, e) が呼ばれ、endDrag で戻る', () => {
     const onSelect = vi.fn();
     const dragEvent = createDragEvent(false);
 
@@ -41,8 +43,10 @@ describe('useObjectDragLifecycle', () => {
           onSelect,
         });
         const sessionIsDragging = useSessionStore((s) => s.isDragging);
-        const isHudOpen = useSessionStore((s) => s.isHudOpen);
-        return { lifecycle, sessionIsDragging, isHudOpen };
+        const isObjectOptionsOpen = useSessionStore(
+          (s) => s.isObjectOptionsOpen,
+        );
+        return { lifecycle, sessionIsDragging, isObjectOptionsOpen };
       },
       { wrapper: createWrapper(true) },
     );
@@ -54,7 +58,7 @@ describe('useObjectDragLifecycle', () => {
     expect(dragEvent.cancelBubble).toBe(true);
     expect(result.current.lifecycle.isDragging).toBe(true);
     expect(result.current.sessionIsDragging).toBe(true);
-    expect(result.current.isHudOpen).toBe(false);
+    expect(result.current.isObjectOptionsOpen).toBe(false);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith(false, dragEvent);
 
@@ -64,23 +68,25 @@ describe('useObjectDragLifecycle', () => {
 
     expect(result.current.lifecycle.isDragging).toBe(false);
     expect(result.current.sessionIsDragging).toBe(false);
-    expect(result.current.isHudOpen).toBe(false);
+    expect(result.current.isObjectOptionsOpen).toBe(false);
   });
 
-  it('case 2: 選択済みで beginDrag すると onSelect は呼ばれず、reopenHudOnEnd=true 時は endDrag で isHudOpen=true になる', () => {
+  it('case 2: 選択済みで beginDrag すると onSelect は呼ばれず、reopenObjectOptionsOnEnd=true 時は endDrag で isObjectOptionsOpen=true になる', () => {
     const onSelect = vi.fn();
     const dragEvent = createDragEvent(true);
     const options: UseObjectDragLifecycleOptions = {
       isSelected: true,
       onSelect,
-      reopenHudOnEnd: true,
+      reopenObjectOptionsOnEnd: true,
     };
 
     const { result } = renderHook(
       () => {
         const lifecycle = useObjectDragLifecycle(options);
-        const isHudOpen = useSessionStore((s) => s.isHudOpen);
-        return { lifecycle, isHudOpen };
+        const isObjectOptionsOpen = useSessionStore(
+          (s) => s.isObjectOptionsOpen,
+        );
+        return { lifecycle, isObjectOptionsOpen };
       },
       { wrapper: createWrapper(true) },
     );
@@ -90,13 +96,13 @@ describe('useObjectDragLifecycle', () => {
     });
 
     expect(onSelect).not.toHaveBeenCalled();
-    expect(result.current.isHudOpen).toBe(false);
+    expect(result.current.isObjectOptionsOpen).toBe(false);
 
     act(() => {
       result.current.lifecycle.endDrag();
     });
 
-    expect(result.current.isHudOpen).toBe(true);
+    expect(result.current.isObjectOptionsOpen).toBe(true);
   });
 
   it('case 3: resolveEffectiveDragSelectedIds が選択状態と Shift キーに応じて正しく解決する', () => {

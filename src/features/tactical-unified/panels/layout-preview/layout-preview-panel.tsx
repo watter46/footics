@@ -30,10 +30,10 @@ import { isBoundaryCropActive } from '@/lib/tactical/export/video-crop-calc';
 import type { PitchTransform } from '@/lib/types/tactical/camera-config';
 import { PreviewBoundaryOverlay } from './preview-boundary-overlay';
 import { buildPlayerPhotoRecord } from './preview-player-photos';
+import { useLayoutPreviewCommands } from './use-layout-preview-commands';
 import { usePreviewWheelZoom } from './use-preview-wheel-zoom';
-import { useSplitPreviewCommands } from './use-split-preview-commands';
 
-export function TacticalSplitPreviewPanel() {
+export function LayoutPreviewPanel() {
   const { playbackStore } = useTacticalStoresContext();
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
   const activeSlideId = useSessionStore((s) => s.activeSlideId);
@@ -65,7 +65,7 @@ export function TacticalSplitPreviewPanel() {
     updatePhaseBoundaryBox,
     upsertGlobalCameraKeyframe,
     upsertActionCameraCue,
-  } = useSplitPreviewCommands({
+  } = useLayoutPreviewCommands({
     targetPhaseId,
     activeSlideId: activeSlide?.id,
     activeSlidePitchTransform: activeSlide?.pitchTransform,

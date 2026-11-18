@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TacticalSplitPreviewPanel } from '@/features/tactical-unified/panels/split-preview/tactical-split-preview-panel';
+import { LayoutPreviewPanel } from '@/features/tactical-unified/panels/layout-preview/layout-preview-panel';
 import { createDocumentStore } from '@/features/tactical-unified/stores/document-store';
 import { createPlaybackStore } from '@/features/tactical-unified/stores/playback-store';
 import { createSessionStore } from '@/features/tactical-unified/stores/session-store';
@@ -74,14 +74,14 @@ function renderWithStores(initialTimeMs: number) {
         playbackStore,
       }}
     >
-      <TacticalSplitPreviewPanel />
+      <LayoutPreviewPanel />
     </TacticalStoreProvider>,
   );
 
   return { ...utils, documentStore, playbackStore };
 }
 
-describe('TacticalSplitPreviewPanel layout camera time sync', () => {
+describe('LayoutPreviewPanel layout camera time sync', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });

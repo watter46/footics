@@ -90,7 +90,7 @@ describe('TacticalUnifiedPage Integration', () => {
 
     expect(screen.getByRole('application')).toBeDefined();
     // initialState の確定注入により projectManagerModal が開いていること
-    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(await screen.findByRole('dialog')).toBeDefined();
     expect(screen.getByText('戦術プロジェクト管理')).toBeDefined();
   });
 
@@ -157,7 +157,7 @@ describe('TacticalUnifiedPage Integration', () => {
             inspectorOpen: false,
             rightPanelTab: 'formation',
             isRightPanelOpen: true,
-            splitPreviewOpen: false,
+            layoutPreviewOpen: false,
             exportModalOpen: false,
             projectManagerModalOpen: false,
           },

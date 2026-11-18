@@ -9,7 +9,7 @@ export interface CameraPreset {
   yaw: number;
 }
 
-export const SPLIT_CAMERA_PRESETS: readonly CameraPreset[] = [
+export const LAYOUT_CAMERA_PRESETS: readonly CameraPreset[] = [
   {
     id: 'top-down',
     label: 'トップダウン（完全平面・縦向き）',
@@ -33,7 +33,7 @@ export const SPLIT_CAMERA_PRESETS: readonly CameraPreset[] = [
   },
 ] as const;
 
-export interface SplitPreviewCameraBarProps {
+export interface LayoutPreviewCameraBarProps {
   tilt: number;
   yaw: number;
   zoom: number;
@@ -146,7 +146,7 @@ function PresetPitchIcon({ id }: { id: string }) {
   }
 }
 
-export function SplitPreviewCameraBar({
+export function LayoutPreviewCameraBar({
   tilt,
   yaw,
   zoom,
@@ -154,13 +154,13 @@ export function SplitPreviewCameraBar({
   panY,
   onSelectPreset,
   onResetCamera,
-}: SplitPreviewCameraBarProps) {
+}: LayoutPreviewCameraBarProps) {
   return (
     <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-black/40 border-b border-white/[0.08] text-xs select-none">
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[11px] font-medium text-white/50">Camera:</span>
         <div className="flex items-center gap-1 flex-wrap">
-          {SPLIT_CAMERA_PRESETS.map((preset) => {
+          {LAYOUT_CAMERA_PRESETS.map((preset) => {
             const isActive = tilt === preset.tilt && yaw === preset.yaw;
             return (
               <button

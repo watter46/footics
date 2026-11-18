@@ -28,7 +28,7 @@ export interface UseMarkerDragHandlersParams {
     updates: { id: string; patch: Partial<PitchPlayer> }[],
   ) => void;
   setIsDragging: (isDragging: boolean) => void;
-  setIsHudOpen: (isOpen: boolean) => void;
+  setIsObjectOptionsOpen: (isOpen: boolean) => void;
   capabilities?: Partial<CanvasCapabilities>;
   moveMarkerToBench?: (id: string, x?: number, y?: number) => void;
   nodesRegistryRef?: React.MutableRefObject<CanvasNodesRegistry>;
@@ -42,7 +42,7 @@ export function useMarkerDragHandlers({
   updateMarker,
   updateMarkers,
   setIsDragging,
-  setIsHudOpen,
+  setIsObjectOptionsOpen,
   capabilities,
   moveMarkerToBench,
   nodesRegistryRef,
@@ -70,7 +70,7 @@ export function useMarkerDragHandlers({
       }
 
       setIsDragging(true);
-      setIsHudOpen(false);
+      setIsObjectOptionsOpen(false);
 
       const draggedMarker = visibleMarkers.find((p) => p.id === markerId);
       dragStartNormRef.current = draggedMarker
@@ -116,7 +116,7 @@ export function useMarkerDragHandlers({
       selectedIds,
       selectObject,
       setIsDragging,
-      setIsHudOpen,
+      setIsObjectOptionsOpen,
       visibleMarkers,
       nodesRegistryRef,
       pitchRect.width,
@@ -226,7 +226,7 @@ export function useMarkerDragHandlers({
       updateMarker,
       updateMarkers,
       setIsDragging,
-      setIsHudOpen,
+      setIsObjectOptionsOpen,
       capabilities?.hasBench,
       moveMarkerToBench,
     ],

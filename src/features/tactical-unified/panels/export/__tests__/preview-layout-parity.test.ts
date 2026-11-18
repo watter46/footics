@@ -129,7 +129,7 @@ describe('preview-layout-parity', () => {
       const layoutCanvas = createMockCanvasContext();
       const exportCanvas = createMockCanvasContext();
 
-      // Layout playback (TacticalSplitPreviewPanel equivalent: pitchTransform: null)
+      // Layout playback (LayoutPreviewPanel equivalent: pitchTransform: null)
       renderTacticalPhaseFrameToCanvas({
         ctx: layoutCanvas.ctx,
         phase,

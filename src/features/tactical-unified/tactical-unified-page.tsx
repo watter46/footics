@@ -42,10 +42,10 @@ const ProjectManagerModal = dynamic(
     ),
   { ssr: false },
 );
-const TacticalSplitPreviewPanel = dynamic(
+const LayoutPreviewPanel = dynamic(
   () =>
-    import('./panels/split-preview/tactical-split-preview-panel').then(
-      (m) => m.TacticalSplitPreviewPanel,
+    import('./panels/layout-preview/layout-preview-panel').then(
+      (m) => m.LayoutPreviewPanel,
     ),
   { ssr: false },
 );
@@ -264,7 +264,7 @@ function TacticalUnifiedPageContent({
           <div className="flex-1 min-w-0 relative overflow-hidden flex flex-row bg-[#0D0D0E]">
             {isDirectorMode ? (
               <div className="flex-1 min-w-0 h-full">
-                <TacticalSplitPreviewPanel />
+                <LayoutPreviewPanel />
               </div>
             ) : (
               <main className="flex-1 min-w-0 relative overflow-hidden flex flex-col bg-[#0D0D0E]">

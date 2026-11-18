@@ -34,7 +34,7 @@ export const ZonePolygonNode = React.memo(function ZonePolygonNode(
   const { beginDrag, endDrag } = useObjectDragLifecycle({
     isSelected,
     onSelect: (_isShift, e) => onSelect(e),
-    reopenHudOnEnd: true,
+    reopenObjectOptionsOnEnd: true,
   });
   const polygonZone =
     zone.shapeType === 'polygon'

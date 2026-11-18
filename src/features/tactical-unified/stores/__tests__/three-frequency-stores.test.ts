@@ -320,11 +320,11 @@ describe('3-Frequency Independent Stores (Cold / Hot / Stream)', () => {
       expect(sessionStore.getState().activeMarkerOptionTab).toBeNull();
     });
 
-    it('スプリットプレビューを開くと右パネルが閉じること', () => {
+    it('レイアウトプレビューを開くと右パネルが閉じること', () => {
       const sessionStore = createSessionStore();
       sessionStore.getState().setRightPanelOpen(true);
-      sessionStore.getState().toggleSplitPreview();
-      expect(sessionStore.getState().panels.splitPreviewOpen).toBe(true);
+      sessionStore.getState().toggleLayoutPreview();
+      expect(sessionStore.getState().panels.layoutPreviewOpen).toBe(true);
       expect(sessionStore.getState().panels.isRightPanelOpen).toBe(false);
     });
 

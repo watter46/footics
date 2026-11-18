@@ -104,7 +104,7 @@ describe('Clean Render Propagation', () => {
     const previewLayer = stage?.findOne('#interaction-preview-layer');
     expect(previewLayer).toBeUndefined();
 
-    // HUD (ContextHud / BoundaryBoxHud) は DOM から描画されない
+    // ObjectOptions / BoundaryBoxHud は DOM から描画されない
     const hudElement = container.querySelector('[data-testid="context-hud"]');
     expect(hudElement).toBeNull();
   });

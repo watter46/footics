@@ -10,10 +10,10 @@ import {
 import type { DomainTextAnnotation } from '@/lib/types/tactical/domain-entities';
 import type { PitchRectBounds } from '../utils/canvas-coordinates';
 import type { CanvasNodesRegistry } from '../utils/canvas-registry';
-import { ContextHud } from './ContextHud';
+import { ObjectOptions } from './object-options';
 import { PitchInlineTextEditor } from './PitchInlineTextEditor';
 
-export interface HtmlHudOverlayProps {
+export interface HtmlObjectOptionsOverlayProps {
   stageSize: { width: number; height: number };
   pitchRect: PitchRectBounds;
   editingText: DomainTextAnnotation | null;
@@ -24,7 +24,7 @@ export interface HtmlHudOverlayProps {
   onCloseText: () => void;
 }
 
-export function HtmlHudOverlay({
+export function HtmlObjectOptionsOverlay({
   stageSize,
   pitchRect,
   editingText,
@@ -33,7 +33,7 @@ export function HtmlHudOverlay({
   onSaveText,
   onRemoveText,
   onCloseText,
-}: HtmlHudOverlayProps): ReactNode {
+}: HtmlObjectOptionsOverlayProps): ReactNode {
   const connectingPlayerId = useSessionStore((s) => s.connectingPlayerId);
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
   const activeSlideId = useSessionStore((s) => s.activeSlideId);
@@ -62,7 +62,7 @@ export function HtmlHudOverlay({
           <span>🔗 接続先マーカーをクリックしてください (ESCでキャンセル)</span>
         </div>
       )}
-      <ContextHud
+      <ObjectOptions
         stageSize={stageSize}
         pitchRect={pitchRect}
         nodesRegistryRef={nodesRegistryRef}

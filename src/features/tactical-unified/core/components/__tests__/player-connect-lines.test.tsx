@@ -279,7 +279,7 @@ describe('useMarkerDragHandlers', () => {
           updateMarker,
           updateMarkers: vi.fn(),
           setIsDragging: vi.fn(),
-          setIsHudOpen: vi.fn(),
+          setIsObjectOptionsOpen: vi.fn(),
           nodesRegistryRef,
         });
         return { stores, handlers };

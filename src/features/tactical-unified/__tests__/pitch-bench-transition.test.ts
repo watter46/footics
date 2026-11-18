@@ -9,8 +9,8 @@ import {
   createDefaultPlayer,
   createDefaultSlide,
 } from '@/lib/types/tactical-unified';
-import { ContextHud } from '../core/components/ContextHud';
 import { resolveHudTarget } from '../core/components/hud/hud-targets';
+import { ObjectOptions } from '../core/components/object-options';
 import { PitchGroundLayer } from '../core/components/PitchGroundLayer';
 import { createCanvasNodesRegistry } from '../core/utils/canvas-registry';
 import { resolveSceneGraphFromState } from '../hooks/use-resolved-scene-graph';
@@ -376,7 +376,7 @@ describe('Phase 3: メインキャンバス ↔ ベンチ双方向移動 (pitch-
       });
     });
 
-    describe('ContextHud', () => {
+    describe('ObjectOptions', () => {
       it('選択された選手が area === "bench" の場合は描画をガード（null を返す）', () => {
         const documentStore = createDocumentStore(
           createDefaultTacticalProject(),
@@ -404,7 +404,7 @@ describe('Phase 3: メインキャンバス ↔ ベンチ双方向移動 (pitch-
           React.createElement(
             TacticalStoreProvider,
             { stores: { documentStore, sessionStore, playbackStore } },
-            React.createElement(ContextHud, {
+            React.createElement(ObjectOptions, {
               stageSize: { width: 800, height: 600 },
             }),
           ),

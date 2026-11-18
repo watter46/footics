@@ -16,16 +16,16 @@ import {
 import { toScreenNormCoord } from '@/lib/types/tactical/branded';
 import type { CanvasNodesRegistry } from '../../utils/canvas-registry';
 import {
-  ContextHud,
-  HUD_CONTENT_RENDERERS,
-  registerHudContentRenderer,
-} from '../ContextHud';
-import {
   HUD_TARGET_RESOLVERS,
   registerHudTargetResolver,
   resolveHudTarget,
 } from '../hud/hud-targets';
 import { useHudPosition } from '../hud/use-hud-position';
+import {
+  OBJECT_OPTIONS_RENDERERS,
+  ObjectOptions,
+  registerObjectOptionsRenderer,
+} from '../object-options';
 
 function createTestStores() {
   const project = createDefaultTacticalProject();
@@ -85,13 +85,13 @@ function renderWithStore(
   return { ...resolvedStores, ...utils };
 }
 
-describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () => {
+describe('ObjectOptions Extra Plugins (renderExtraHud & resolveExtraTarget)', () => {
   it('renderExtraHud で渡したカスタムコンポーネントが描画されること', () => {
     const stores = createTestStores();
     stores.sessionStore.getState().selectObject({ id: 'ball', kind: 'ball' });
 
     renderWithStore(
-      <ContextHud
+      <ObjectOptions
         stageSize={{ width: 800, height: 600 }}
         resolveExtraTarget={(selected, _offset) => {
           if (selected.kind === 'ball') {
@@ -118,7 +118,7 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
     stores.sessionStore.getState().selectObject({ id: 'p1', kind: 'player' });
 
     const { container } = renderWithStore(
-      <ContextHud
+      <ObjectOptions
         stageSize={{ width: 800, height: 600 }}
         resolveExtraTarget={() => {
           // 強制的に x: 500, y: 400 に配置
@@ -152,7 +152,7 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
     } as unknown as React.MutableRefObject<CanvasNodesRegistry>;
 
     const { container } = renderWithStore(
-      <ContextHud
+      <ObjectOptions
         stageSize={{ width: 800, height: 600 }}
         nodesRegistryRef={fakeNodesRegistryRef}
         renderExtraHud={() => <span data-testid="ball-indicator">Ball</span>}
@@ -167,13 +167,13 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
     expect(toolbar.style.left).toBe('210px');
   });
 
-  it('isDragging === true の時は ContextHud が null (描画されない) になること', () => {
+  it('isDragging === true の時は ObjectOptions が null (描画されない) になること', () => {
     const stores = createTestStores();
     stores.sessionStore.getState().selectObject({ id: 'p1', kind: 'player' });
     stores.sessionStore.getState().setIsDragging(true);
 
     const { container } = renderWithStore(
-      <ContextHud stageSize={{ width: 800, height: 600 }} />,
+      <ObjectOptions stageSize={{ width: 800, height: 600 }} />,
       stores,
     );
 
@@ -199,9 +199,9 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
       expect(target).toEqual({ x: 60, y: 70, height: 20 });
     });
 
-    it('registerHudContentRenderer でカスタム種別のHUD描画を登録できること', () => {
-      expect(HUD_CONTENT_RENDERERS).toBeDefined();
-      registerHudContentRenderer('custom-item' as any, (selected) => (
+    it('registerObjectOptionsRenderer でカスタム種別のHUD描画を登録できること', () => {
+      expect(OBJECT_OPTIONS_RENDERERS).toBeDefined();
+      registerObjectOptionsRenderer('custom-item' as any, (selected) => (
         <span data-testid="custom-item-hud">Item: {selected.id}</span>
       ));
 
@@ -211,7 +211,7 @@ describe('ContextHud Extra Plugins (renderExtraHud & resolveExtraTarget)', () =>
         .selectObject({ id: 'c1', kind: 'custom-item' as any });
 
       renderWithStore(
-        <ContextHud
+        <ObjectOptions
           stageSize={{ width: 800, height: 600 }}
           resolveExtraTarget={() => ({ x: 400, y: 300, height: 20 })}
         />,

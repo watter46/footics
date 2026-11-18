@@ -26,7 +26,7 @@ import {
   BillboardObjectLayer,
   type BillboardObjectLayerProps,
 } from '../BillboardObjectLayer';
-import { HtmlHudOverlay } from '../HtmlHudOverlay';
+import { HtmlObjectOptionsOverlay } from '../html-object-options-overlay';
 import {
   InteractionPreviewLayer,
   type InteractionPreviewLayerProps,
@@ -196,7 +196,7 @@ describe('compileSceneGraph 深度ソート', () => {
 });
 
 describe('PitchGroundLayer', () => {
-  it('ステージ全体の背景RectとpitchRectオフセット付きGroupを描画すること', () => {
+  it('pitch-ground-layer と pitchRect オフセット付き Group を描画すること', () => {
     const stageRef = createRef<Konva.Stage>();
     render(
       <TacticalStoreProvider>
@@ -216,15 +216,8 @@ describe('PitchGroundLayer', () => {
     const stage = stageRef.current;
     expect(stage).not.toBeNull();
 
-    // 背景 Rect の全画面サイズ検証
-    const rects = stage?.find('Rect') ?? [];
-    const bgRect = rects.find(
-      (r) =>
-        r.width() === defaultStageSize.width &&
-        r.height() === defaultStageSize.height,
-    );
-    expect(bgRect).toBeDefined();
-    expect(bgRect?.attrs.fill).toBe('#000000');
+    const layer = stage?.findOne('#pitch-ground-layer');
+    expect(layer).toBeDefined();
 
     // pitchRect オフセット付き Group の検証
     const groups = stage?.find('Group') ?? [];
@@ -934,11 +927,11 @@ describe('InteractionPreviewLayer', () => {
   });
 });
 
-describe('HtmlHudOverlay', () => {
+describe('HtmlObjectOptionsOverlay', () => {
   it('cleanRender={true} のときは null を返すこと', () => {
     const { container } = render(
       <TacticalStoreProvider>
-        <HtmlHudOverlay
+        <HtmlObjectOptionsOverlay
           stageSize={defaultStageSize}
           pitchRect={defaultPitchRect}
           editingText={null}
@@ -973,7 +966,7 @@ describe('HtmlHudOverlay', () => {
       <TacticalStoreProvider
         stores={{ documentStore, sessionStore, playbackStore }}
       >
-        <HtmlHudOverlay
+        <HtmlObjectOptionsOverlay
           stageSize={defaultStageSize}
           pitchRect={defaultPitchRect}
           editingText={null}
