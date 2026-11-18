@@ -71,13 +71,12 @@ describe('useObjectDragLifecycle', () => {
     expect(result.current.isObjectOptionsOpen).toBe(false);
   });
 
-  it('case 2: 選択済みで beginDrag すると onSelect は呼ばれず、reopenObjectOptionsOnEnd=true 時は endDrag で isObjectOptionsOpen=true になる', () => {
+  it('case 2: 選択済みで beginDrag すると onSelect は呼ばれず、endDrag 後も isObjectOptionsOpen=false のまま維持される', () => {
     const onSelect = vi.fn();
     const dragEvent = createDragEvent(true);
     const options: UseObjectDragLifecycleOptions = {
       isSelected: true,
       onSelect,
-      reopenObjectOptionsOnEnd: true,
     };
 
     const { result } = renderHook(
@@ -102,7 +101,7 @@ describe('useObjectDragLifecycle', () => {
       result.current.lifecycle.endDrag();
     });
 
-    expect(result.current.isObjectOptionsOpen).toBe(true);
+    expect(result.current.isObjectOptionsOpen).toBe(false);
   });
 
   it('case 3: resolveEffectiveDragSelectedIds が選択状態と Shift キーに応じて正しく解決する', () => {

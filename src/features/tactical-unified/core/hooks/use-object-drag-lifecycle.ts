@@ -8,7 +8,6 @@ export interface UseObjectDragLifecycleOptions {
     isShift: boolean,
     e: KonvaEventObject<DragEvent>,
   ) => void;
-  readonly reopenObjectOptionsOnEnd?: boolean;
   readonly cancelBubble?: boolean;
 }
 
@@ -32,12 +31,7 @@ export function resolveEffectiveDragSelectedIds(
 export function useObjectDragLifecycle(
   options: UseObjectDragLifecycleOptions,
 ): UseObjectDragLifecycleResult {
-  const {
-    isSelected,
-    onSelect,
-    reopenObjectOptionsOnEnd = false,
-    cancelBubble = true,
-  } = options;
+  const { isSelected, onSelect, cancelBubble = true } = options;
 
   const setSessionIsDragging = useSessionStore((s) => s.setIsDragging);
   const setIsObjectOptionsOpen = useSessionStore(
@@ -71,10 +65,7 @@ export function useObjectDragLifecycle(
   const endDrag = useCallback(() => {
     setSessionIsDragging(false);
     setIsDragging(false);
-    if (reopenObjectOptionsOnEnd) {
-      setIsObjectOptionsOpen(true);
-    }
-  }, [reopenObjectOptionsOnEnd, setIsObjectOptionsOpen, setSessionIsDragging]);
+  }, [setSessionIsDragging]);
 
   return {
     isDragging,

@@ -153,7 +153,7 @@ describe('zone drag lifecycle', () => {
     });
 
     expect(latestSession.isDragging).toBe(false);
-    expect(latestSession.isObjectOptionsOpen).toBe(true);
+    expect(latestSession.isObjectOptionsOpen).toBe(false);
     expect(updateZone).toHaveBeenCalledTimes(1);
   });
 
@@ -213,7 +213,7 @@ describe('zone drag lifecycle', () => {
     });
 
     expect(latestSession.isDragging).toBe(false);
-    expect(latestSession.isObjectOptionsOpen).toBe(true);
+    expect(latestSession.isObjectOptionsOpen).toBe(false);
     expect(updateZone).toHaveBeenCalledTimes(1);
   });
 });

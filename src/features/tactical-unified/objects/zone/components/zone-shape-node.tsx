@@ -18,7 +18,6 @@ export const ZoneShapeNode = React.memo(function ZoneShapeNode(
   const { beginDrag, endDrag } = useObjectDragLifecycle({
     isSelected,
     onSelect: (_isShift, e) => onSelect(e),
-    reopenObjectOptionsOnEnd: true,
   });
   const {
     shapeType,
