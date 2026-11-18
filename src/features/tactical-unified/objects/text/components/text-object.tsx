@@ -5,10 +5,13 @@ import React from 'react';
 import { Text as KonvaText } from 'react-konva';
 import { useObjectDragLifecycle } from '@/features/tactical-unified/core/hooks/use-object-drag-lifecycle';
 import type { CanvasNodesRegistry } from '@/features/tactical-unified/core/utils/canvas-registry';
+import {
+  pxToNormX,
+  pxToNormY,
+} from '@/features/tactical-unified/core/utils/norm-px-utils';
 import type { ResolvedBillboardTextItem } from '@/lib/tactical/compiler/scene-graph-dto';
 import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { DomainTextAnnotation } from '@/lib/types/tactical/domain-entities';
-import { pxToNormX, pxToNormY } from './math-utils';
 
 type KonvaClickEvent = KonvaEventObject<MouseEvent | TouchEvent>;
 

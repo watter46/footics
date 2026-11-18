@@ -3,12 +3,15 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import React from 'react';
 import { Circle } from 'react-konva';
 import {
+  pxToNormX,
+  pxToNormY,
+} from '@/features/tactical-unified/core/utils/norm-px-utils';
+import {
   type ScreenNormPoint,
   toScreenNormPoint,
 } from '@/lib/types/tactical/branded';
 import type { DomainArrowAnnotation } from '@/lib/types/tactical/domain-entities';
 import type { ArrowHandleKind } from './arrow-handles-group';
-import { pxToNormX, pxToNormY } from './math-utils';
 
 type KonvaClickEvent = KonvaEventObject<MouseEvent | TouchEvent>;
 

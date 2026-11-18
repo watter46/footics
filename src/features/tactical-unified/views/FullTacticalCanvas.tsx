@@ -16,7 +16,6 @@ import {
   PlayerPhotoProvider,
   usePlayerPhotoContext,
 } from '@/features/tactical-unified/core';
-import '@/features/tactical-unified/components/hud/ball-hud';
 import { usePlayerPhotoRegistry } from '@/features/tactical-unified/objects/player/hooks/use-player-photo-registry';
 import { DrawingToolbar } from '@/features/tactical-unified/panels/toolbar/drawing-toolbar';
 import { selectDomainActivePhaseSlides } from '@/features/tactical-unified/stores/domain-selectors';

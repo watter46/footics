@@ -1,7 +1,6 @@
 'use client';
 
 import type React from 'react';
-import { registerHudContentRenderer } from '@/features/tactical-unified/core';
 import { selectDomainActiveSlide } from '@/features/tactical-unified/stores/domain-selectors';
 import {
   useDocumentStore,
@@ -45,5 +44,3 @@ export function BallHud(): React.ReactElement | null {
     </div>
   );
 }
-
-registerHudContentRenderer('ball', () => <BallHud />);

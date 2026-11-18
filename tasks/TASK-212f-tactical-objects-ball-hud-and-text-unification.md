@@ -1,6 +1,6 @@
 # TASK-212f: BallHud統合・norm-pxユーティリティ集約・TextObjectのobjects配置統一
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `refactor(tactical): integrate BallHud into core hud and move TextObject to objects/text`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 2 (parallel)

@@ -4,6 +4,7 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import type React from 'react';
 import { memo, useCallback } from 'react';
 import { BallObject } from '@/features/tactical-unified/objects/ball/components/ball-object';
+import { TextObject } from '@/features/tactical-unified/objects/text';
 import type { ResolvedBillboardItem } from '@/lib/tactical/compiler/scene-graph-dto';
 import { toScreenNormCoord } from '@/lib/types/tactical/branded';
 import type {
@@ -14,7 +15,6 @@ import type {
 import type { AspectRatio } from '@/lib/types/tactical-unified';
 import type { PitchRectBounds } from '../utils/canvas-coordinates';
 import type { CanvasNodesRegistry } from '../utils/canvas-registry';
-import { TextObject } from './annotations/TextObject';
 import { PlayerMarkerItem } from './PlayerMarkerItem';
 
 export interface BillboardItemNodeProps {

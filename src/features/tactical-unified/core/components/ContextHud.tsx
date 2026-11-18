@@ -13,6 +13,7 @@ import type { SelectedObject, SelectedObjectKind } from '../types';
 import type { CanvasNodesRegistry } from '../utils/canvas-registry';
 import {
   ArrowHud,
+  BallHud,
   ConnectLineHud,
   type HudOffsetRect,
   type HudTarget,
@@ -40,6 +41,7 @@ export const HUD_CONTENT_RENDERERS = new Map<
   HudContentRenderer
 >([
   ['player', (selected) => <PlayerHud playerId={selected.id} />],
+  ['ball', () => <BallHud />],
   ['arrow', (selected) => <ArrowHud arrowId={selected.id} />],
   ['zone', (selected) => <ZoneHud zoneId={selected.id} />],
   ['text', (selected) => <TextHud textId={selected.id} />],
