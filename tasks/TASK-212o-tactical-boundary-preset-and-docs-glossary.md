@@ -1,6 +1,6 @@
 # TASK-212o: 境界線プリセットメニュー統一・ドキュメント最新化・戦術用語洗い出し
 
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Commit**: `docs(tactical): rename BoundaryPresetMenu, sync docs/rules, and add tactical glossary inventory`
 - **Execution Waves**:
   - Wave 1: Phase 1, Phase 2, Phase 3 (parallel)

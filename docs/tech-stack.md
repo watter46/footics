@@ -40,11 +40,11 @@
 > 戦術ボードのエディタ実装は Konva を前提とし、以下の **4層単一座標系・レイヤーアーキテクチャ** に厳格に分離する：
 > 1. `PitchGroundLayer`: 地面・ピッチ白線枠（サイアン `#38bdf8` / 大理石テクスチャ）、ゾーン、矢印、ルートルート線、直線、コネクタ、ゴースト軌道
 > 2. `BillboardObjectLayer`: 選手マーカー（2Dサークル/3D足元リング、顔写真WebP対応）、ボール、テキスト（スクリーンY座標による深さソート `sortBillboardItemsByDepth` 適用）
-> 3. `InteractionPreviewLayer`: 作図プレビュー図形、範囲選択ボックス、選択ハイライト枠（`DrawingPreviewLayer.tsx` の純粋レンダラー関数使用、純粋描画時は非表示）
+> 3. `InteractionPreviewLayer`: 作図プレビュー図形、範囲選択ボックス、選択ハイライト枠（`renderDrawingPreviewNode` 使用、純粋描画時は非表示）
 > 4. `ViewportCropOverlay`: 画面基準の境界線枠（BoundaryBox）と外側マスク
-> 5. `HtmlHudOverlay`: オブジェクトオプション（ContextHud）、境界線オプション、インラインテキストエディタ
+> 5. `HtmlHudOverlay`: オブジェクトオプション（ObjectOptions）、境界線オプション、インラインテキストエディタ
 > 
-> ※3Dレイアウトプレビューワークスペース（Layout Mode）および動画エクスポート（Off-Thread Web Worker）では、高解像度描画およびパフォーマンス最適化のため純粋な Canvas 2D API（`tactical-frame-renderer`）を使用し、`16:9` 正規描画後にフェーズの `boundaryBox`（`resolveBoundaryBoxPixelRect`）で正確にクロップする。
+> ※3Dレイアウトプレビューワークスペース（Layout Mode）および動画エクスポート（Off-Thread Web Worker）では、高解像度描画およびパフォーマンス最適化のため純粋な Canvas 2D API（`tactical-phase-frame-renderer.ts` / `scene-graph-canvas2d-rasterizer.ts`）を使用し、`16:9` 正規描画後にフェーズの `boundaryBox`（`resolveBoundaryBoxPixelRect`）で正確にクロップする。
 
 ### 状態管理
 
@@ -130,8 +130,7 @@ footics/
 │   │   ├── national-dashboard/     # 代表戦ダッシュボード
 │   │   ├── sidebar/                # サイドバー
 │   │   ├── tactical-unified/       # 戦術ボード（メイン機能）
-│   │   │   ├── core/store/         # キャンバス専用ストア（canvas-store.ts）
-│   │   │   └── stores/             # 戦術ボードメインストア（tactical-unified-store.ts）
+│   │   │   └── stores/             # TacticalStoreProvider（document / session / playback の3周波数ストア）
 │   │   └── teams/                  # チーム・選手管理
 │   │
 │   ├── hooks/                      # カスタム React Hooks

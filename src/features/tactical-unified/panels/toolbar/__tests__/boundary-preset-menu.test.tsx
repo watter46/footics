@@ -8,7 +8,7 @@ import {
   createDefaultTacticalProject,
   TacticalStoreProvider,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
-import { XMediaPresetMenu } from '../x-media-preset-menu';
+import { BoundaryPresetMenu } from '../boundary-preset-menu';
 
 function renderPresetMenu() {
   const project = createDefaultTacticalProject();
@@ -31,13 +31,13 @@ function renderPresetMenu() {
     stores,
     ...render(
       <TacticalStoreProvider stores={stores}>
-        <XMediaPresetMenu />
+        <BoundaryPresetMenu />
       </TacticalStoreProvider>,
     ),
   };
 }
 
-describe('XMediaPresetMenu rendering and toggle', () => {
+describe('BoundaryPresetMenu rendering and toggle', () => {
   it('renders trigger button and toggles menu on click', () => {
     renderPresetMenu();
 
@@ -86,7 +86,7 @@ describe('XMediaPresetMenu rendering and toggle', () => {
   });
 });
 
-describe('XMediaPresetMenu preset selection actions', () => {
+describe('BoundaryPresetMenu preset selection actions', () => {
   it('applies 4:5 preset when clicked and updates phase boundaryBox', () => {
     const { stores } = renderPresetMenu();
 

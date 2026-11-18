@@ -156,7 +156,7 @@ try {
 | コンポーネント関数 | `PascalCase` | `export function SlideCard()` |
 | カスタム Hooks ファイル | `use-kebab-case.ts` | `use-data-sync.ts` |
 | カスタム Hooks 関数 | `useCamelCase` | `export function useDataSync()` |
-| Zustand ストア / スライス | `kebab-case-store.ts` / `kebab-case-slice.ts` | `tactical-unified-store.ts` |
+| Zustand ストア / スライス | `kebab-case-store.ts` / `kebab-case-slice.ts` | `document-store.ts`, `session-store.ts`, `playback-store.ts` |
 | 型・インターフェース | `PascalCase` | `interface SlideCardProps`, `type ToolId` |
 | 変数・関数 | `camelCase` | `const matchId`, `function loadMatch()` |
 | 定数（不変値） | `SCREAMING_SNAKE_CASE` | `const DEFAULT_GRID_STEP = 10` |
@@ -178,7 +178,7 @@ try {
 ```ts
 // ❌ 禁止: 2階層以上の相対遡り・全面再エクスポート
 import { DEFAULT_BOUNDARY_BOX_16_9 } from '../../lib/types/tactical/primitives';
-export * from '@/features/tactical-unified/stores/tactical-unified-store';
+export * from '@/features/tactical-unified/stores/document-store';
 
 // ✅ 推奨: エイリアスによる直接 import・明示的な名前付き import
 import { DEFAULT_BOUNDARY_BOX_16_9 } from '@/lib/types/tactical/primitives';

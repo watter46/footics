@@ -258,15 +258,14 @@ export interface StagePixelPoint {
 ```typescript
 export interface TacticalProject {
   readonly id: string;
-  readonly version: '2.0.0';
+  readonly version: '3.0.0';
   readonly title?: string;
   readonly createdAt: string; // ISO 8601
   readonly updatedAt: string;
   readonly homeColor: { readonly primary: string; readonly secondary?: string };
   readonly awayColor: { readonly primary: string; readonly secondary?: string };
   readonly pitchAppearance: PitchAppearanceConfig; // プロジェクト単位で単一所有
-  readonly backgroundType: 'pitch' | 'image' | 'blank';
-  readonly backgroundImageUrl?: string;
+  readonly screenBackground?: ScreenBackgroundConfig;
   readonly matchId?: string;
   readonly matchFormations?: {
     readonly home: FormationType;
@@ -276,8 +275,7 @@ export interface TacticalProject {
   readonly thumbnail?: string;
   readonly screenshotSourceUrl?: string;
   readonly phases: readonly TacticalPhase[];       // 最低1個
-  readonly activePhaseId: string;
-  readonly activeSlideId: string;
+  // activePhaseId / activeSlideId は SessionStore 側で管理
 }
 
 export interface TacticalPhase {
@@ -285,6 +283,9 @@ export interface TacticalPhase {
   readonly name: string;                           // フェーズ名 (1〜200文字)
   readonly aspectRatio: AspectRatio;               // フェーズ単位で単一所有 ('16:9' | '9:16' | '4:5' | '1:1')
   readonly boundaryBox: BoundaryBox;               // フェーズ単位で単一所有 (DEFAULT_BOUNDARY_BOX_16_9)
+  readonly backgroundType: 'pitch' | 'image' | 'blank';
+  readonly backgroundImageUrl?: string;
+  readonly directorCamera?: CameraConfig;
   readonly slides: readonly Slide[];               // 最低1枚
 }
 ```

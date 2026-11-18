@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * x-media-preset-menu.tsx
+ * boundary-preset-menu.tsx
  * Popover menu for selecting X (Twitter) optimized aspect ratios:
  *  - 📸 1 Image: 4:5 (1080×1350px / TL max height & dwell time)
  *  - 🖼️ 2 Carousel Images: 9:16 (1080×1920px / Full screen takeover)
@@ -98,7 +98,7 @@ const PRESET_ITEMS: PresetItem[] = [
 
 function detectActivePreset(
   boundaryBox: BoundaryBox | undefined,
-  canvasAspect: AspectRatio,
+  _canvasAspect: AspectRatio,
 ): XMediaPresetKey | 'pitch_fit' | null {
   if (!boundaryBox?.enabled) return null;
   const stageAspect = 16 / 9;
@@ -114,7 +114,7 @@ function detectActivePreset(
   return null;
 }
 
-export function XMediaPresetMenu() {
+export function BoundaryPresetMenu() {
   const [isOpen, setIsOpen] = useState(false);
 
   const dispatch = useDocumentStore((s) => s.dispatch);

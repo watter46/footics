@@ -12,7 +12,7 @@
 
 | 正式名称 | 指す対象・役割 |
 |---|---|
-| **1. トップバー (TopBar)** | 画面最上部のバー。戻るボタン、左シーケンスパネル切替、プロジェクト一覧/タイトル（インライン編集＋保存状態表示）、Undo/Redo、ワークスペースモード切替（`Board`［2Dボード編集］ / `Layout`［3Dカメラ＆境界線レイアウトプレビュー］）、アスペクト比切替（`16:9`, `4:5`, `9:16`, `1:1`）、境界線プリセットメニュー（`XMediaPresetMenu`）、チーム表示フィルタ（Both/Home/Away）、右パネル切替、Copy PNGボタン、書き出し（Export）モーダル、および詳細メニュー（New Project、ピッチ画像設定、プリセット読込等）を配置。 |
+| **1. トップバー (TopBar)** | 画面最上部のバー。戻るボタン、左シーケンスパネル切替、プロジェクト一覧/タイトル（インライン編集＋保存状態表示）、Undo/Redo、ワークスペースモード切替（`Board`［2Dボード編集］ / `Layout`［3Dカメラ＆境界線レイアウトプレビュー］）、アスペクト比切替（`16:9`, `4:5`, `9:16`, `1:1`）、境界線プリセットメニュー（`BoundaryPresetMenu`）、チーム表示フィルタ（Both/Home/Away）、右パネル切替、Copy PNGボタン、書き出し（Export）モーダル、および詳細メニュー（New Project、ピッチ画像設定、プリセット読込等）を配置。 |
 | **2. ツールバー (Toolbar)** | メインキャンバス右上に配置される作図ツール選択バー（選択、直線、ルートルート線［Route Line］、矢印3種、矩形ゾーン、多角形ゾーン、テキスト、ピッチ固定、境界線表示、連続配置ロック、消しゴム等）。 |
 | **3. メインキャンバス (MainCanvas)** | 中央の2D作図作業エリア全体。作業用のズーム・パンが可能な完全平面ビューポートであり、第1層スクリーン外枠は常に `16:9`（`0〜100` 単一座標系）に固定され、その中央にアクティブフェーズの `aspectRatio` に応じた第2層サブピッチ（`getScreenOuterPitchRect`）が内接配置される。ピッチ外側の余白も作業領域として利用できる。 |
 | **4. ピッチ枠 (PitchFrame)** | メインキャンバス内に描画されるサッカーピッチの外枠。アクティブフェーズのアスペクト比（`16:9`: 横向き、`4:5`, `9:16`, `1:1`: 縦向き）に応じて形状と向きが変化する。デフォルトでサイアン系ライン（`#38bdf8`）およびソリッド背景（`#0B303E`）または大理石テクスチャが描画される。 |
@@ -41,7 +41,7 @@
 
 ### 原則2：Functional Core（純粋 Command Reducer + Visual Scene Compiler）と Dumb Rasterizer（Konva / Canvas2D）の分離
 - **頭脳（Functional Core）と見た目（Dumb Rasterizer）の完全分離**:
-  - 状態遷移・不変条件検証・空間投影・時間補間・視覚シーンコンパイルはすべて React や Konva に依存しない `src/lib/tactical/{domain,acl,spatial,temporal,compiler}/` の純粋関数に集約する。
+  - 状態遷移・不変条件検証・空間投影・時間補間・視覚シーンコンパイルはすべて React や Konva に依存しない `src/lib/tactical/{domain,acl,engine,compiler,export,shared}/` の純粋関数に集約する。
   - Konva コンポーネントおよび Canvas2D エクスポーターは `evaluateTimelineFrame` ➔ `compileSceneGraph` が生成した単一の描画用 DTO（`ResolvedSceneGraphDTO`）を画面に投影するだけの **Dumb Rasterizer** に徹し、コンポーネント内にベジェ曲線・波線・ギャップ・3D投影の計算式や `node.x()` 等の命令的ミューテーションを書かない。
   - **選手マーカーの共通化**: `PitchPlayer | BenchPlayer` の判別可能な直和型で管理し、Web版の「2D丸マーカー（`circle`）」とExtension版の「3D足元リング（`ring` / `ring-fade`）」は `style.markerType` とホスト別カタログ設定のみで切り替える。
 - **複合操作の単一 Command 化（Pure Command Reducer & Single Invariant Gate）**:
@@ -54,7 +54,7 @@
    - **第1層: スクリーン正規化空間（`16:9` 固定・`ScreenNormCoord: 0〜100`）**:
      全画面（Board編集・Layoutプレビュー・エクスポート）で外枠を `16:9`（1920×1080）に固定。ストアに保存される全オブジェクト座標はこの `ScreenNormCoord (0.0〜100.0)` として保持される。選手・ボールは `[0, 100]` にクランプされ、矢印・ゾーン・テキストは範囲外配置も許容。
    - **第2層: 中央配置サブピッチ（`PitchNormCoord`）と空間投影エンジン（`StagePixel`）**:
-     `16:9` スクリーン中央に選択アスペクト比（`16:9`: 横向き、`4:5`, `9:16`, `1:1`: 縦向き）のピッチを内接配置し、空間投影エンジン（`src/lib/tactical/spatial/`）および視覚シーンコンパイラ（`compileSceneGraph`）で `StagePixelPoint` へ一括変換する。素の `{ x: number, y: number }` を異なる座標空間の間で直接受け渡すことを禁止する。
+     `16:9` スクリーン中央に選択アスペクト比（`16:9`: 横向き、`4:5`, `9:16`, `1:1`: 縦向き）のピッチを内接配置し、統合エンジン（`src/lib/tactical/engine/`）および視覚シーンコンパイラ（`compileSceneGraph`）で `StagePixelPoint` へ一括変換する。素の `{ x: number, y: number }` を異なる座標空間の間で直接受け渡すことを禁止する。
    - **第3層: フェーズ単位の境界線クロップ（`TacticalPhase.boundaryBox`）**:
      `aspectRatio` と独立して `TacticalPhase` 単位で単一所有される。レイアウト画面およびエクスポート画面では、`compileSceneGraph` が解決した `cropRect: StagePixelRect` に基づいて `boundaryBox` 領域をクロップ出力する。
    - **第4層: フォーメーション配置と比率変換（`PitchNormPoint` ⇄ `ScreenNormPoint`）**:
@@ -67,7 +67,7 @@
      選手マーカー（2D丸マーカー / 3D足元リング＋下部の選手名ラベル）、ボール、テキスト。
      足元の基準位置 `(x, y)` は奥行きに応じた遠近スケール（`perspectiveScale`）が掛かるが、**選手マーカーの円や文字自体は縦に潰れず常にカメラ正面（正円・読める文字）を向くビルボード方式**とする。また、手前の選手が奥の選手の前に重なるよう、スクリーンY座標（深さ）で描画順ソート（`sortBillboardItemsByDepth`）を行う。
    - **Layer 3: `InteractionPreviewLayer`（作図プレビュー・編集補助レイヤー）**:
-     作図中のプレビュー図形、範囲選択ボックス、選択ハイライト枠、ゴースト軌道の操作ハンドル、矢印・ゾーンの頂点・曲率ハンドル。本レイヤーは `DrawingPreviewLayer.tsx` の純粋レンダラー関数（`renderDrawingPreviewNode`）を使用し、描画ツールプラグインと結合される。
+     作図中のプレビュー図形、範囲選択ボックス、選択ハイライト枠、ゴースト軌道の操作ハンドル、矢印・ゾーンの頂点・曲率ハンドル。本レイヤーは `InteractionPreviewLayer`（`renderDrawingPreviewNode`）を使用し、描画ツールプラグインと結合される。
    - **Overlay 1: `ViewportCropOverlay`（画面基準の境界線枠レイヤー）**:
      境界線枠（`BoundaryBox`）と外側マスク。カメラの傾きに依存せず、常に画面に対して水平・垂直な出力切り抜き枠として機能する。
    - **Overlay 2: `HtmlHudOverlay`（オブジェクトオプション・境界線オプション）**:
@@ -84,9 +84,9 @@
 
 ### 原則5：車輪の再発明（自前実装）の禁止と標準ライブラリへの完全委譲
 複雑な計算やブラウザ互換処理を自前で手書きしてバグを生むことを防ぐため、各領域は以下の採用ライブラリに100%委譲し、旧来の自前実装・廃止パッケージは完全に撤去する：
-- **アニメーション再生・イージング・将来のカメラ補間**: **`gsap` + `@gsap/react`**（`useGSAP` / `contextSafe` / `gsap.timeline()`）に統一する。自前の `requestAnimationFrame` ループ管理や自前イージング関数（`easing.ts`）は廃止する。将来のカメラ操作（チルト・左右回転・ズーム・リセット）の滑らかな遷移もすべて `useGSAP` で制御する。
-- **キーボードショートカット**: **`react-hotkeys-hook`** に一元化する。自前の `window.addEventListener('keydown')` による修飾キー分岐（`use-keyboard-shortcuts.ts` / `canvas-shortcuts-handler.ts`）および旧 `hotkeys-js` は廃止する。
-- **オブジェクトオプション（HUD）・ポップオーバーの位置自動調整**: **`@floating-ui/react`**（`flip()`, `shift()`, `offset()`）に委譲し、画面端での上下反転・左右クランプを自動化する（自前の固定値クランプ計算 `use-hud-position.ts` は廃止）。
+- **アニメーション再生・イージング・将来のカメラ補間**: **`gsap` + `@gsap/react`**（`useGSAP` / `contextSafe` / `gsap.timeline()`）に統一する。自前の `requestAnimationFrame` ループ管理や自前イージング実装は廃止し、必要な純粋イージング補助は `src/lib/tactical/shared/easing.ts` 等に最小限の関数として集約する。将来のカメラ操作（チルト・左右回転・ズーム・リセット）の滑らかな遷移もすべて `useGSAP` で制御する。
+- **キーボードショートカット**: **`react-hotkeys-hook`**（`use-keyboard-shortcuts.ts` 経由）に一元化する。自前の `window.addEventListener('keydown')` による修飾キー分岐（`canvas-shortcuts-handler.ts`）および旧 `hotkeys-js` は廃止する。
+- **オブジェクトオプション（HUD）・ポップオーバーの位置自動調整**: **`@floating-ui/react`**（`flip()`, `shift()`, `offset()`、`use-hud-position.ts` 経由）に委譲し、画面端での上下反転・左右クランプを自動化する（自前の固定値クランプ計算は廃止）。
 - **カラーピッカーUI**: **`react-colorful`** を使用し、ポップオーバー内で完結する色変更UIに統一する（OS依存の `<input type="color">` 透明重ねハックは廃止）。
 - **動画・静止画・ZIP出力**:
   - **動画（MP4 / WebM）**: **`mediabunny`** の高レベルAPI（`CanvasSource` 等）に委譲し、旧 `mp4-muxer` / `webm-muxer` および自前の WebCodecs `VideoEncoder` チャンク管理コードを廃止する。
@@ -322,3 +322,7 @@
    - フォーメーションの Full / Half コート展開モード対応（`getFormationActualPos`）と縦向きピッチでの3D二重スケーリング防止。
    - ベンチキャンバス（サブキャンバス）控え選手マーカーの顔写真（WebP）表示対応（TASK-160）。
    - 旧Konvaレイヤー・重複幾何関数の完全撤去、およびエクスポート関数の `canvas-export-primitives.ts` への純粋分離。
+7. **関数型DDD・6コンテキスト集約・ストア3分離・UI統合（TASK-212a 〜 TASK-212o）**:
+   - `src/lib/tactical/` を `{domain, acl, engine, compiler, export, shared}/` の6コンテキストへ集約し、単一所有権階層（`TacticalProject` ➔ `TacticalPhase` ➔ `Slide`）と `enforceSlideInvariants` を徹底。
+   - `TacticalStoreProvider` 配下に `document-store.ts`（Cold）、`session-store.ts`（Hot）、`playback-store.ts`（Stream）の3周波数ストアを分離。
+   - `ObjectOptions`（旧 ContextHud）、`LayoutPreview`（3Dカメラ＆境界線レイアウトプレビュー）、`BoundaryPresetMenu`（旧 `XMediaPresetMenu`）へ命名・UIを統一。

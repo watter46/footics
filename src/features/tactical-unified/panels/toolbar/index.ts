@@ -1,3 +1,4 @@
+export { BoundaryPresetMenu } from './boundary-preset-menu';
 export { PRIMARY_TOOLS } from './drawing-tool-config';
 export { DrawingToolbar } from './drawing-toolbar';
 export { TopBar, TopBar as TopHeader } from './top-bar';
@@ -7,4 +8,3 @@ export { TopBarMoreMenu } from './top-bar-more-menu';
 export { TopBarPanels } from './top-bar-panels';
 export { TopBarTitle } from './top-bar-title';
 export { useToolbarDrag } from './use-toolbar-drag';
-export { XMediaPresetMenu } from './x-media-preset-menu';
