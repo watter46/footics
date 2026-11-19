@@ -1,11 +1,34 @@
-import type { DemoSlide, EffectConfig } from './types';
+import type {
+  DemoEffectItem,
+  DemoEffectType,
+  DemoObjectKind,
+  DemoSlide,
+  EffectConfig,
+} from './types';
 
-export const DEFAULT_EFFECT: EffectConfig = {
-  highlight: false,
+export const DEFAULT_EFFECT_CONFIG: EffectConfig = {
   color: '#facc15',
   scale: 1,
   blink: false,
   opacity: 1,
+};
+
+export const EFFECT_TYPE_LABELS: Record<DemoEffectType, string> = {
+  ripple: '波紋',
+  highlight: 'ハイライト',
+  'arrow-grow': '伸長',
+  'zone-pulse': 'パルス',
+};
+
+export const ALLOWED_EFFECT_TYPES_BY_KIND: Record<
+  DemoObjectKind,
+  readonly DemoEffectType[]
+> = {
+  ally: ['ripple', 'highlight'],
+  enemy: ['ripple', 'highlight'],
+  ball: ['ripple', 'highlight'],
+  arrow: ['arrow-grow', 'highlight'],
+  zone: ['zone-pulse', 'highlight'],
 };
 
 export const INITIAL_SLIDES: DemoSlide[] = [
@@ -20,7 +43,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 28,
         y: 50,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ally-2',
@@ -28,7 +50,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 45,
         y: 32,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ally-3',
@@ -36,7 +57,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 62,
         y: 18,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'enemy-1',
@@ -44,7 +64,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'enemy',
         x: 40,
         y: 48,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'enemy-2',
@@ -52,7 +71,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'enemy',
         x: 68,
         y: 35,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ball-1',
@@ -60,7 +78,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ball',
         x: 30,
         y: 50,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'arrow-1',
@@ -70,7 +87,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         y: 50,
         endX: 45,
         endY: 32,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'zone-1',
@@ -80,7 +96,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         y: 22,
         width: 18,
         height: 22,
-        effect: { ...DEFAULT_EFFECT },
       },
     ],
   },
@@ -95,7 +110,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 36,
         y: 48,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ally-2',
@@ -103,7 +117,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 58,
         y: 28,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ally-3',
@@ -111,7 +124,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 74,
         y: 14,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'enemy-1',
@@ -119,7 +131,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'enemy',
         x: 46,
         y: 44,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'enemy-2',
@@ -127,7 +138,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'enemy',
         x: 72,
         y: 32,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ball-1',
@@ -135,7 +145,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ball',
         x: 58,
         y: 28,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'arrow-1',
@@ -145,7 +154,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         y: 28,
         endX: 78,
         endY: 22,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'zone-1',
@@ -155,7 +163,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         y: 18,
         width: 18,
         height: 22,
-        effect: { ...DEFAULT_EFFECT },
       },
     ],
   },
@@ -170,7 +177,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 48,
         y: 50,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ally-2',
@@ -178,7 +184,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 76,
         y: 30,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ally-3',
@@ -186,7 +191,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ally',
         x: 84,
         y: 24,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'enemy-1',
@@ -194,7 +198,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'enemy',
         x: 55,
         y: 48,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'enemy-2',
@@ -202,7 +205,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'enemy',
         x: 82,
         y: 40,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'ball-1',
@@ -210,7 +212,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         kind: 'ball',
         x: 84,
         y: 24,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'arrow-1',
@@ -220,7 +221,6 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         y: 24,
         endX: 94,
         endY: 48,
-        effect: { ...DEFAULT_EFFECT },
       },
       {
         id: 'zone-1',
@@ -230,8 +230,30 @@ export const INITIAL_SLIDES: DemoSlide[] = [
         y: 26,
         width: 16,
         height: 48,
-        effect: { ...DEFAULT_EFFECT },
       },
     ],
+  },
+];
+
+export const INITIAL_EFFECTS: DemoEffectItem[] = [
+  {
+    id: 'effect-1',
+    targetObjectId: 'ally-1',
+    targetLabel: '味方 #6 (アンカー)',
+    slideId: 'slide-1',
+    type: 'ripple',
+    startSec: 0,
+    endSec: 3,
+    config: { ...DEFAULT_EFFECT_CONFIG },
+  },
+  {
+    id: 'effect-2',
+    targetObjectId: 'arrow-1',
+    targetLabel: 'パスコース',
+    slideId: 'slide-1',
+    type: 'arrow-grow',
+    startSec: 0,
+    endSec: 3,
+    config: { ...DEFAULT_EFFECT_CONFIG },
   },
 ];

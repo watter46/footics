@@ -1,30 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_EFFECT, INITIAL_SLIDES } from './dummyData';
+import { INITIAL_EFFECTS, INITIAL_SLIDES } from './dummyData';
 import {
-  applyEffectPatch,
-  hasActiveEffect,
+  clampEffectSpanToSlide,
+  createDemoEffectItem,
+  getSlideTimeRange,
   interpolateObjects,
+  resolveActiveEffectsAtTime,
+  snapTimeSec,
   toggleSelection,
 } from './effectUtils';
-
-describe('hasActiveEffect', () => {
-  it('returns false for default effect', () => {
-    expect(hasActiveEffect(DEFAULT_EFFECT)).toBe(false);
-  });
-
-  it('returns true when highlight is enabled', () => {
-    expect(hasActiveEffect({ ...DEFAULT_EFFECT, highlight: true })).toBe(true);
-  });
-
-  it('returns true when scale is changed', () => {
-    expect(hasActiveEffect({ ...DEFAULT_EFFECT, scale: 1.5 })).toBe(true);
-  });
-
-  it('returns true when blink or opacity is changed', () => {
-    expect(hasActiveEffect({ ...DEFAULT_EFFECT, blink: true })).toBe(true);
-    expect(hasActiveEffect({ ...DEFAULT_EFFECT, opacity: 0.5 })).toBe(true);
-  });
-});
 
 describe('toggleSelection', () => {
   it('replaces selection when multi is false', () => {
@@ -39,27 +23,6 @@ describe('toggleSelection', () => {
 
     const removed = toggleSelection(added, 'ally-1', true);
     expect(removed).toEqual(['ally-2']);
-  });
-});
-
-describe('applyEffectPatch', () => {
-  it('updates effect properties for multiple target ids', () => {
-    const objects = INITIAL_SLIDES[0].objects;
-    const updated = applyEffectPatch(objects, ['ally-1', 'ball-1'], {
-      color: '#ef4444',
-      blink: true,
-    });
-
-    const ally1 = updated.find((o) => o.id === 'ally-1');
-    const ball1 = updated.find((o) => o.id === 'ball-1');
-    const ally2 = updated.find((o) => o.id === 'ally-2');
-
-    expect(ally1?.effect.color).toBe('#ef4444');
-    expect(ally1?.effect.blink).toBe(true);
-    expect(ball1?.effect.color).toBe('#ef4444');
-    expect(ball1?.effect.blink).toBe(true);
-    expect(ally2?.effect.color).toBe(DEFAULT_EFFECT.color);
-    expect(ally2?.effect.blink).toBe(false);
   });
 });
 
@@ -86,5 +49,146 @@ describe('interpolateObjects', () => {
     const slide2Mid = interpolateObjects(INITIAL_SLIDES, 7.5);
     expect(slide2Mid.slideIndex).toBe(2);
     expect(slide2Mid.slideProgress).toBeCloseTo(0.5);
+  });
+});
+
+describe('getSlideTimeRange', () => {
+  it('returns cumulative startSec and endSec for each slide', () => {
+    expect(getSlideTimeRange(INITIAL_SLIDES, 'slide-1')).toEqual({
+      startSec: 0,
+      endSec: 3,
+    });
+    expect(getSlideTimeRange(INITIAL_SLIDES, 'slide-2')).toEqual({
+      startSec: 3,
+      endSec: 6,
+    });
+    expect(getSlideTimeRange(INITIAL_SLIDES, 'slide-3')).toEqual({
+      startSec: 6,
+      endSec: 9,
+    });
+  });
+
+  it('returns 0..0 when slideId does not exist', () => {
+    expect(getSlideTimeRange(INITIAL_SLIDES, 'missing-slide')).toEqual({
+      startSec: 0,
+      endSec: 0,
+    });
+  });
+});
+
+describe('clampEffectSpanToSlide', () => {
+  const slideRange = { startSec: 3, endSec: 6 };
+
+  it('keeps duration when moving past slide boundaries', () => {
+    expect(
+      clampEffectSpanToSlide(
+        { startSec: 1.5, endSec: 2.5 },
+        slideRange,
+        0.2,
+        'move',
+      ),
+    ).toEqual({ startSec: 3, endSec: 4 });
+
+    expect(
+      clampEffectSpanToSlide(
+        { startSec: 5.5, endSec: 7.0 },
+        slideRange,
+        0.2,
+        'move',
+      ),
+    ).toEqual({ startSec: 4.5, endSec: 6 });
+  });
+
+  it('clamps resize-start and resize-end to slide boundaries and minDurationSec', () => {
+    expect(
+      clampEffectSpanToSlide(
+        { startSec: 2.0, endSec: 4.5 },
+        slideRange,
+        0.2,
+        'resize-start',
+      ),
+    ).toEqual({ startSec: 3, endSec: 4.5 });
+
+    expect(
+      clampEffectSpanToSlide(
+        { startSec: 4.45, endSec: 4.5 },
+        slideRange,
+        0.2,
+        'resize-start',
+      ),
+    ).toEqual({ startSec: 4.3, endSec: 4.5 });
+
+    expect(
+      clampEffectSpanToSlide(
+        { startSec: 4.5, endSec: 7.2 },
+        slideRange,
+        0.2,
+        'resize-end',
+      ),
+    ).toEqual({ startSec: 4.5, endSec: 6 });
+
+    expect(
+      clampEffectSpanToSlide(
+        { startSec: 4.5, endSec: 4.55 },
+        slideRange,
+        0.2,
+        'resize-end',
+      ),
+    ).toEqual({ startSec: 4.5, endSec: 4.7 });
+  });
+});
+
+describe('snapTimeSec', () => {
+  const targets = [0, 3, 4.25, 6, 9];
+
+  it('snaps to closest target within thresholdSec', () => {
+    expect(snapTimeSec(2.9, targets, 0.15, 0.1)).toBe(3);
+    expect(snapTimeSec(4.35, targets, 0.15, 0.1)).toBe(4.25);
+  });
+
+  it('rounds to stepSec when outside thresholdSec', () => {
+    expect(snapTimeSec(1.24, targets, 0.15, 0.1)).toBe(1.2);
+    expect(snapTimeSec(1.26, targets, 0.15, 0.1)).toBe(1.3);
+  });
+});
+
+describe('resolveActiveEffectsAtTime', () => {
+  it('includes effects at startSec, inside span, and at endSec, and excludes outside', () => {
+    expect(resolveActiveEffectsAtTime(INITIAL_EFFECTS, 0)).toHaveLength(2);
+    expect(resolveActiveEffectsAtTime(INITIAL_EFFECTS, 1.5)).toHaveLength(2);
+    expect(resolveActiveEffectsAtTime(INITIAL_EFFECTS, 3)).toHaveLength(2);
+    expect(resolveActiveEffectsAtTime(INITIAL_EFFECTS, -0.1)).toHaveLength(0);
+    expect(resolveActiveEffectsAtTime(INITIAL_EFFECTS, 3.01)).toHaveLength(0);
+  });
+});
+
+describe('createDemoEffectItem', () => {
+  it('creates an effect item spanning the slide range with merged config', () => {
+    const slide = INITIAL_SLIDES[1];
+    const targetObject = slide.objects[0];
+    const item = createDemoEffectItem({
+      id: 'effect-test',
+      targetObject,
+      slide,
+      slideRange: { startSec: 3, endSec: 6 },
+      type: 'highlight',
+      config: { color: '#ef4444' },
+    });
+
+    expect(item).toEqual({
+      id: 'effect-test',
+      targetObjectId: targetObject.id,
+      targetLabel: targetObject.label,
+      slideId: slide.id,
+      type: 'highlight',
+      startSec: 3,
+      endSec: 6,
+      config: {
+        color: '#ef4444',
+        scale: 1,
+        blink: false,
+        opacity: 1,
+      },
+    });
   });
 });

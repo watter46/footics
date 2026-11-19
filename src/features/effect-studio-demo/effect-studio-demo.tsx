@@ -1,17 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_EFFECT, INITIAL_SLIDES } from './dummyData';
+import {
+  DEFAULT_EFFECT_CONFIG,
+  INITIAL_EFFECTS,
+  INITIAL_SLIDES,
+} from './dummyData';
 import { EffectInspectorPanel } from './effect-inspector-panel';
 import { EffectPreviewCanvas } from './effect-preview-canvas';
 import {
-  applyEffectPatch,
+  createDemoEffectItem,
+  getSlideTimeRange,
   interpolateObjects,
+  resolveActiveEffectsAtTime,
   toggleSelection,
 } from './effectUtils';
-import { ObjectListPanel } from './object-list-panel';
 import { TimelineSeekBar } from './timeline-seek-bar';
-import type { DemoSlide, EffectConfig } from './types';
+import type {
+  DemoEffectItem,
+  DemoEffectType,
+  DemoSlide,
+  EffectConfig,
+} from './types';
 
 function getSlideStartTime(slides: DemoSlide[], targetIndex: number): number {
   let acc = 0;
@@ -22,26 +32,46 @@ function getSlideStartTime(slides: DemoSlide[], targetIndex: number): number {
 }
 
 export function EffectStudioDemo() {
-  const [slides, setSlides] = useState<DemoSlide[]>(INITIAL_SLIDES);
+  const slides = INITIAL_SLIDES;
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoopCurrentSlide, setIsLoopCurrentSlide] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [copiedEffect, setCopiedEffect] = useState<EffectConfig | null>(null);
+  const [effects, setEffects] = useState<DemoEffectItem[]>(INITIAL_EFFECTS);
+  const [selectedEffectId, setSelectedEffectId] = useState<string | null>(null);
+  const [copiedConfig, setCopiedConfig] = useState<EffectConfig | null>(null);
+
+  const effectIdCounterRef = useRef(1);
 
   const totalDurationSec = useMemo(
     () => slides.reduce((sum, slide) => sum + slide.durationSec, 0),
     [slides],
   );
-
   const { slideIndex, objects } = useMemo(
     () => interpolateObjects(slides, currentTimeSec),
     [slides, currentTimeSec],
   );
-
+  const currentSlide = slides[slideIndex];
   const selectedObjects = useMemo(
     () => objects.filter((obj) => selectedIds.includes(obj.id)),
     [objects, selectedIds],
+  );
+  const effectsForSelection = useMemo(
+    () =>
+      effects.filter(
+        (ef) =>
+          selectedIds.includes(ef.targetObjectId) &&
+          (!currentSlide || ef.slideId === currentSlide.id),
+      ),
+    [effects, selectedIds, currentSlide],
+  );
+  const selectedEffect = useMemo(
+    () => effects.find((ef) => ef.id === selectedEffectId) ?? null,
+    [effects, selectedEffectId],
+  );
+  const activeEffects = useMemo(
+    () => resolveActiveEffectsAtTime(effects, currentTimeSec),
+    [effects, currentTimeSec],
   );
 
   const lastFrameTimeRef = useRef<number | null>(null);
@@ -98,13 +128,13 @@ export function EffectStudioDemo() {
   );
 
   const handlePrevSlide = useCallback(() => {
-    const targetIndex = Math.max(0, slideIndex - 1);
-    setCurrentTimeSec(getSlideStartTime(slides, targetIndex));
+    setCurrentTimeSec(getSlideStartTime(slides, Math.max(0, slideIndex - 1)));
   }, [slideIndex, slides]);
 
   const handleNextSlide = useCallback(() => {
-    const targetIndex = Math.min(slides.length - 1, slideIndex + 1);
-    setCurrentTimeSec(getSlideStartTime(slides, targetIndex));
+    setCurrentTimeSec(
+      getSlideStartTime(slides, Math.min(slides.length - 1, slideIndex + 1)),
+    );
   }, [slideIndex, slides]);
 
   useEffect(() => {
@@ -120,10 +150,10 @@ export function EffectStudioDemo() {
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         setIsPlaying((prev) => !prev);
-      } else if (e.key === 'd' || e.key === 'D') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'd' || e.key === 'D') {
         e.preventDefault();
         handlePrevSlide();
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (e.key === 'ArrowRight' || e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         handleNextSlide();
       }
@@ -137,50 +167,90 @@ export function EffectStudioDemo() {
     setSelectedIds((prev) => toggleSelection(prev, id, multi));
   }, []);
 
-  const handleChangeEffect = useCallback(
-    (patch: Partial<EffectConfig>) => {
-      if (selectedIds.length === 0) return;
-      setSlides((prevSlides) =>
-        prevSlides.map((slide, idx) =>
-          idx === slideIndex
-            ? {
-                ...slide,
-                objects: applyEffectPatch(slide.objects, selectedIds, patch),
-              }
-            : slide,
+  const handleAddEffect = useCallback(
+    (type: DemoEffectType) => {
+      if (!currentSlide || selectedObjects.length === 0) return;
+      const slideRange = getSlideTimeRange(slides, currentSlide.id);
+      const newItems = selectedObjects.map((targetObject) =>
+        createDemoEffectItem({
+          id: `effect-added-${effectIdCounterRef.current++}`,
+          targetObject,
+          slide: currentSlide,
+          slideRange,
+          type,
+        }),
+      );
+
+      setEffects((prev) => [...prev, ...newItems]);
+      const lastAdded = newItems[newItems.length - 1];
+      if (lastAdded) {
+        setSelectedEffectId(lastAdded.id);
+      }
+    },
+    [currentSlide, selectedObjects, slides],
+  );
+
+  const handleSelectEffect = useCallback(
+    (effectId: string) => {
+      setSelectedEffectId(effectId);
+      const target = effects.find((ef) => ef.id === effectId);
+      if (target) {
+        setSelectedIds([target.targetObjectId]);
+      }
+    },
+    [effects],
+  );
+
+  const handleDeleteEffect = useCallback((effectId: string) => {
+    setEffects((prev) => prev.filter((ef) => ef.id !== effectId));
+    setSelectedEffectId((prev) => (prev === effectId ? null : prev));
+  }, []);
+
+  const handleUpdateEffectSpan = useCallback(
+    (effectId: string, startSec: number, endSec: number) => {
+      setEffects((prev) =>
+        prev.map((ef) =>
+          ef.id === effectId ? { ...ef, startSec, endSec } : ef,
         ),
       );
     },
-    [selectedIds, slideIndex],
+    [],
   );
 
-  const handleCopy = useCallback(() => {
-    if (selectedObjects.length === 0) return;
-    setCopiedEffect({ ...selectedObjects[0].effect });
-  }, [selectedObjects]);
+  const handleChangeEffectConfig = useCallback(
+    (effectId: string, patch: Partial<EffectConfig>) => {
+      setEffects((prev) =>
+        prev.map((ef) =>
+          ef.id === effectId
+            ? { ...ef, config: { ...ef.config, ...patch } }
+            : ef,
+        ),
+      );
+    },
+    [],
+  );
 
-  const handlePaste = useCallback(() => {
-    if (!copiedEffect || selectedIds.length === 0) return;
-    handleChangeEffect(copiedEffect);
-  }, [copiedEffect, handleChangeEffect, selectedIds.length]);
-
-  const handleReset = useCallback(() => {
-    if (selectedIds.length === 0) return;
-    handleChangeEffect(DEFAULT_EFFECT);
-  }, [handleChangeEffect, selectedIds.length]);
+  const handleCopyConfig = useCallback(() => {
+    if (!selectedEffect) return;
+    setCopiedConfig({ ...selectedEffect.config });
+  }, [selectedEffect]);
+  const handlePasteConfig = useCallback(() => {
+    if (!copiedConfig || !selectedEffectId) return;
+    handleChangeEffectConfig(selectedEffectId, copiedConfig);
+  }, [copiedConfig, handleChangeEffectConfig, selectedEffectId]);
+  const handleResetConfig = useCallback(() => {
+    if (!selectedEffectId) return;
+    handleChangeEffectConfig(selectedEffectId, DEFAULT_EFFECT_CONFIG);
+  }, [handleChangeEffectConfig, selectedEffectId]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <ObjectListPanel
-          objects={objects}
-          selectedIds={selectedIds}
-          onSelect={handleSelect}
-        />
-
-        <main className="flex min-w-0 flex-1 items-center justify-center p-6">
+        <main className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-6">
           <EffectPreviewCanvas
             objects={objects}
+            activeEffects={activeEffects}
+            currentTimeSec={currentTimeSec}
             selectedIds={selectedIds}
             onSelect={handleSelect}
           />
@@ -188,22 +258,33 @@ export function EffectStudioDemo() {
 
         <EffectInspectorPanel
           selectedObjects={selectedObjects}
-          copiedEffect={copiedEffect}
-          onChangeEffect={handleChangeEffect}
-          onCopy={handleCopy}
-          onPaste={handlePaste}
-          onReset={handleReset}
+          currentSlide={currentSlide}
+          effectsForSelection={effectsForSelection}
+          selectedEffect={selectedEffect}
+          copiedConfig={copiedConfig}
+          onAddEffect={handleAddEffect}
+          onSelectEffect={handleSelectEffect}
+          onDeleteEffect={handleDeleteEffect}
+          onChangeEffectConfig={handleChangeEffectConfig}
+          onCopyConfig={handleCopyConfig}
+          onPasteConfig={handlePasteConfig}
+          onResetConfig={handleResetConfig}
         />
       </div>
 
       <TimelineSeekBar
         slides={slides}
+        effects={effects}
+        selectedEffectId={selectedEffectId}
         currentSlideIndex={slideIndex}
         currentTimeSec={currentTimeSec}
         totalDurationSec={totalDurationSec}
         isPlaying={isPlaying}
         isLoopCurrentSlide={isLoopCurrentSlide}
         onSeek={handleSeek}
+        onSelectEffect={handleSelectEffect}
+        onUpdateEffectSpan={handleUpdateEffectSpan}
+        onDeleteEffect={handleDeleteEffect}
         onTogglePlay={() => setIsPlaying((prev) => !prev)}
         onPrevSlide={handlePrevSlide}
         onNextSlide={handleNextSlide}

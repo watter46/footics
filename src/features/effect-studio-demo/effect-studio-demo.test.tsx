@@ -4,132 +4,166 @@ import { describe, expect, it } from 'vitest';
 import { EffectStudioDemo } from './effect-studio-demo';
 
 describe('EffectStudioDemo', () => {
-  it('左リスト・中央プレビューのクリックで選択状態が同期し、右インスペクターに反映される', () => {
+  it('初期表示でエフェクト未付与オブジェクトはタイムライン行に表示されない', () => {
     render(<EffectStudioDemo />);
 
-    // 初期状態は未選択
-    expect(
-      screen.getByText(
-        /左のリストまたは中央のプレビューからオブジェクトを選択してください/,
-      ),
-    ).toBeInTheDocument();
-
-    // 左リストから味方選手1を選択
-    const listPanel = screen.getByText('オブジェクト一覧').closest('aside');
-    expect(listPanel).not.toBeNull();
-    const allyBtn = within(listPanel as HTMLElement).getByRole('button', {
-      name: /味方 #6/,
+    const timeline = screen.getByRole('region', {
+      name: 'タイムライン＆シークバー',
     });
-    fireEvent.click(allyBtn);
 
-    // 右インスペクターに選択オブジェクト名が表示される
-    const inspector = screen
-      .getByText('エフェクト・インスペクター')
-      .closest('aside');
-    expect(inspector).not.toBeNull();
+    // 初期エフェクトの2件は表示される
     expect(
-      within(inspector as HTMLElement).getByText(/味方 #6/),
+      within(timeline).getByText('味方 #6 (アンカー) / 波紋'),
     ).toBeInTheDocument();
+    expect(within(timeline).getByText(/伸長/)).toBeInTheDocument();
 
-    // 中央プレビューから敵選手1を選択（単一選択で切り替わる）
+    // エフェクト未付与オブジェクトはタイムライン行に表示されない
+    expect(within(timeline).queryByText(/敵 #4/)).toBeNull();
+    expect(within(timeline).queryByText(/ボール/)).toBeNull();
+  });
+
+  it('中央プレビューでオブジェクトを選択し、右インスペクターから「波紋」を追加するとタイムラインに行が追加される', () => {
+    render(<EffectStudioDemo />);
+
     const main = screen.getByRole('main');
-    const enemyBtn = within(main).getByRole('button', { name: /敵 #9/ });
+    const enemyBtn = within(main).getByRole('button', {
+      name: /敵 #4/,
+    });
     fireEvent.click(enemyBtn);
 
-    expect(
-      within(inspector as HTMLElement).getByText(/敵 #9/),
-    ).toBeInTheDocument();
-  });
-
-  it('右インスペクターの値変更が即座に反映され、左リストにエフェクトバッジが付く', () => {
-    render(<EffectStudioDemo />);
-
-    const listPanel = screen
-      .getByText('オブジェクト一覧')
-      .closest('aside') as HTMLElement;
-    const allyBtn = within(listPanel).getByRole('button', { name: /味方 #6/ });
-    fireEvent.click(allyBtn);
-
-    // 最初は Effect バッジがない
-    expect(within(allyBtn).queryByText('Effect')).toBeNull();
-
-    // 右インスペクターで強調トグルを ON にする
     const inspector = screen
       .getByText('エフェクト・インスペクター')
       .closest('aside') as HTMLElement;
-    const highlightBtn = within(inspector).getByRole('checkbox', {
-      name: /強調/,
+    const addRippleBtn = within(inspector).getByRole('button', {
+      name: /\+ 波紋/,
     });
-    fireEvent.click(highlightBtn);
+    fireEvent.click(addRippleBtn);
 
-    // 左リストに Effect バッジが付く
-    expect(within(allyBtn).getByText('Effect')).toBeInTheDocument();
+    const timeline = screen.getByRole('region', {
+      name: 'タイムライン＆シークバー',
+    });
+    expect(within(timeline).getByText(/敵 #4.*\/ 波紋/)).toBeInTheDocument();
   });
 
-  it('「コピー」「ペースト」「リセット」が機能する', () => {
+  it('同一オブジェクトに複数エフェクトを追加すると別行として並び、片方を削除すると該当行のみ消える', () => {
     render(<EffectStudioDemo />);
 
-    const listPanel = screen
-      .getByText('オブジェクト一覧')
-      .closest('aside') as HTMLElement;
+    const main = screen.getByRole('main');
+    fireEvent.click(within(main).getByRole('button', { name: /敵 #4 \(CB\)/ }));
+
     const inspector = screen
       .getByText('エフェクト・インスペクター')
       .closest('aside') as HTMLElement;
 
-    // 味方 #10 を選択して強調を ON にし、コピーする
-    const allyBtn = within(listPanel).getByRole('button', { name: /味方 #6/ });
-    fireEvent.click(allyBtn);
-    fireEvent.click(within(inspector).getByRole('checkbox', { name: /強調/ }));
-    expect(within(allyBtn).getByText('Effect')).toBeInTheDocument();
+    fireEvent.click(within(inspector).getByRole('button', { name: /\+ 波紋/ }));
+    fireEvent.click(
+      within(inspector).getByRole('button', { name: /\+ ハイライト/ }),
+    );
+
+    const timeline = screen.getByRole('region', {
+      name: 'タイムライン＆シークバー',
+    });
+    expect(within(timeline).getAllByText(/敵 #4/)).toHaveLength(2);
+
+    // ハイライト行の削除ボタンをクリック
+    const deleteHighlightBtn = within(timeline).getByRole('button', {
+      name: /敵 #4.*ハイライト を削除/,
+    });
+    fireEvent.click(deleteHighlightBtn);
+
+    expect(within(timeline).getAllByText(/敵 #4/)).toHaveLength(1);
+    expect(within(timeline).getByText(/敵 #4.*\/ 波紋/)).toBeInTheDocument();
+  });
+
+  it('タイムラインのズーム操作（「拡大」「縮小」「全体」）で timeline-visible-range の表示時間幅が切り替わる', () => {
+    render(<EffectStudioDemo />);
+
+    const rangeEl = screen.getByTestId('timeline-visible-range');
+    const initialText = rangeEl.textContent;
+
+    fireEvent.click(screen.getByRole('button', { name: '拡大' }));
+    const zoomedInText = rangeEl.textContent;
+    expect(zoomedInText).not.toBe(initialText);
+
+    fireEvent.click(screen.getByRole('button', { name: '縮小' }));
+    expect(rangeEl.textContent).toBe(initialText);
+
+    fireEvent.click(screen.getByRole('button', { name: '拡大' }));
+    fireEvent.click(screen.getByRole('button', { name: '全体' }));
+    expect(rangeEl.textContent).toBe(initialText);
+  });
+
+  it('シーク位置がエフェクト区間内のときのみプレビューに data-effect-type 要素が描画され、区間外へシークすると非適用になる', () => {
+    const { container } = render(<EffectStudioDemo />);
+
+    // 初期時刻 0s はスライド1 (0..4s) のエフェクト区間内
+    expect(
+      container.querySelectorAll('[data-effect-type]').length,
+    ).toBeGreaterThan(0);
+
+    // スライド2以降 (例: 5s) へシークすると、スライド1のエフェクトは区間外となり非適用
+    const seekBar = screen.getByRole('slider', { name: 'シークバー' });
+    fireEvent.change(seekBar, { target: { value: '5' } });
+
+    expect(container.querySelectorAll('[data-effect-type]')).toHaveLength(0);
+  });
+
+  it('コピー／ペースト／リセット操作および再生・シーク操作が正常に機能する', () => {
+    render(<EffectStudioDemo />);
+
+    const timeline = screen.getByRole('region', {
+      name: 'タイムライン＆シークバー',
+    });
+    const inspector = screen
+      .getByText('エフェクト・インスペクター')
+      .closest('aside') as HTMLElement;
+
+    // 初期エフェクト（味方 #6 (アンカー) / 波紋）の行を選択
+    const rippleRow = within(timeline).getByText('味方 #6 (アンカー) / 波紋');
+    fireEvent.click(rippleRow);
+
+    // 点滅を ON にしてコピー
+    const blinkCheckbox = within(inspector).getByRole('checkbox', {
+      name: /点滅/,
+    });
+    expect(blinkCheckbox).not.toBeChecked();
+    fireEvent.click(blinkCheckbox);
+    expect(blinkCheckbox).toBeChecked();
 
     fireEvent.click(within(inspector).getByRole('button', { name: 'コピー' }));
 
-    // 敵 #9 を選択してペーストする
-    const enemyBtn = within(listPanel).getByRole('button', { name: /敵 #9/ });
-    fireEvent.click(enemyBtn);
-    expect(within(enemyBtn).queryByText('Effect')).toBeNull();
+    // 伸長エフェクトの行を選択してペースト
+    const arrowRow = within(timeline).getByText(/伸長/);
+    fireEvent.click(arrowRow);
+    expect(
+      within(inspector).getByRole('checkbox', { name: /点滅/ }),
+    ).not.toBeChecked();
 
     fireEvent.click(
       within(inspector).getByRole('button', { name: 'ペースト' }),
     );
-    expect(within(enemyBtn).getByText('Effect')).toBeInTheDocument();
+    expect(
+      within(inspector).getByRole('checkbox', { name: /点滅/ }),
+    ).toBeChecked();
 
-    // リセットで Effect バッジが消える
+    // リセットで点滅が OFF に戻る
     fireEvent.click(
       within(inspector).getByRole('button', { name: 'リセット' }),
     );
-    expect(within(enemyBtn).queryByText('Effect')).toBeNull();
-  });
+    expect(
+      within(inspector).getByRole('checkbox', { name: /点滅/ }),
+    ).not.toBeChecked();
 
-  it('再生ボタン押下やシーク操作後も選択状態と左右パネルが維持される', () => {
-    render(<EffectStudioDemo />);
-
-    const listPanel = screen
-      .getByText('オブジェクト一覧')
-      .closest('aside') as HTMLElement;
-    const inspector = screen
-      .getByText('エフェクト・インスペクター')
-      .closest('aside') as HTMLElement;
-
-    // 味方 #10 を選択
-    const allyBtn = within(listPanel).getByRole('button', { name: /味方 #6/ });
-    fireEvent.click(allyBtn);
-    expect(within(inspector).getByText(/味方 #6/)).toBeInTheDocument();
-
-    // 再生ボタン押下
+    // 再生ボタン押下・シーク操作後もタイムラインとインスペクターが維持される
     const playBtn = screen.getByRole('button', { name: /再生 \(Space\)/ });
     fireEvent.click(playBtn);
     expect(
       screen.getByRole('button', { name: /停止 \(Space\)/ }),
     ).toBeInTheDocument();
 
-    // シークバー操作
     const seekBar = screen.getByRole('slider', { name: 'シークバー' });
-    fireEvent.change(seekBar, { target: { value: '3' } });
-
-    // 左右パネルと選択状態が維持されている
-    expect(screen.getByText('オブジェクト一覧')).toBeInTheDocument();
+    fireEvent.change(seekBar, { target: { value: '2' } });
+    expect(screen.getByText('タイムライン')).toBeInTheDocument();
     expect(screen.getByText('エフェクト・インスペクター')).toBeInTheDocument();
-    expect(within(inspector).getByText(/味方 #6/)).toBeInTheDocument();
   });
 });

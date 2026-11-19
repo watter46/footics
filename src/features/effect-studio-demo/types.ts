@@ -1,7 +1,11 @@
 export type DemoObjectKind = 'ally' | 'enemy' | 'ball' | 'arrow' | 'zone';
+export type DemoEffectType =
+  | 'ripple'
+  | 'highlight'
+  | 'arrow-grow'
+  | 'zone-pulse';
 
 export interface EffectConfig {
-  highlight: boolean;
   color: string;
   scale: number;
   blink: boolean;
@@ -18,7 +22,6 @@ export interface DemoObject {
   endY?: number;
   width?: number;
   height?: number;
-  effect: EffectConfig;
 }
 
 export interface DemoSlide {
@@ -26,4 +29,15 @@ export interface DemoSlide {
   title: string;
   durationSec: number;
   objects: DemoObject[];
+}
+
+export interface DemoEffectItem {
+  id: string;
+  targetObjectId: string;
+  targetLabel: string;
+  slideId: string;
+  type: DemoEffectType;
+  startSec: number;
+  endSec: number;
+  config: EffectConfig;
 }
