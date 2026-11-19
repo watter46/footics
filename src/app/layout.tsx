@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { AgentationDevOverlay } from '@/components/dev/agentation-dev-overlay';
 import { Toaster } from '@/components/ui/sonner';
 import { Providers } from './providers';
 
@@ -47,6 +48,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
         <Toaster />
+        <AgentationDevOverlay />
       </body>
     </html>
   );
