@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_EFFECTS, INITIAL_SLIDES } from './dummyData';
 import {
-  clampEffectSpanToSlide,
+  clampEffectSpanToRange,
+  clampRangeToTotal,
   createDemoEffectItem,
   getSlideTimeRange,
   interpolateObjects,
+  panRangeByDelta,
   resolveActiveEffectsAtTime,
   snapTimeSec,
   toggleSelection,
+  zoomRangeAtPointer,
 } from './effectUtils';
 
 describe('toggleSelection', () => {
@@ -76,65 +79,140 @@ describe('getSlideTimeRange', () => {
   });
 });
 
-describe('clampEffectSpanToSlide', () => {
-  const slideRange = { startSec: 3, endSec: 6 };
+describe('clampEffectSpanToRange', () => {
+  const totalDurationSec = 9;
 
-  it('keeps duration when moving past slide boundaries', () => {
+  it('allows spans crossing slide boundaries within totalDurationSec', () => {
     expect(
-      clampEffectSpanToSlide(
-        { startSec: 1.5, endSec: 2.5 },
-        slideRange,
+      clampEffectSpanToRange(
+        { startSec: 1.5, endSec: 4.5 },
+        totalDurationSec,
         0.2,
         'move',
       ),
-    ).toEqual({ startSec: 3, endSec: 4 });
-
-    expect(
-      clampEffectSpanToSlide(
-        { startSec: 5.5, endSec: 7.0 },
-        slideRange,
-        0.2,
-        'move',
-      ),
-    ).toEqual({ startSec: 4.5, endSec: 6 });
+    ).toEqual({ startSec: 1.5, endSec: 4.5 });
   });
 
-  it('clamps resize-start and resize-end to slide boundaries and minDurationSec', () => {
+  it('keeps duration when moving past 0 or totalDurationSec boundaries', () => {
     expect(
-      clampEffectSpanToSlide(
-        { startSec: 2.0, endSec: 4.5 },
-        slideRange,
+      clampEffectSpanToRange(
+        { startSec: -1.0, endSec: 0.5 },
+        totalDurationSec,
+        0.2,
+        'move',
+      ),
+    ).toEqual({ startSec: 0, endSec: 1.5 });
+
+    expect(
+      clampEffectSpanToRange(
+        { startSec: 8.0, endSec: 10.5 },
+        totalDurationSec,
+        0.2,
+        'move',
+      ),
+    ).toEqual({ startSec: 6.5, endSec: 9 });
+  });
+
+  it('clamps resize-start and resize-end to [0, totalDurationSec] and minDurationSec', () => {
+    expect(
+      clampEffectSpanToRange(
+        { startSec: -1.0, endSec: 4.5 },
+        totalDurationSec,
         0.2,
         'resize-start',
       ),
-    ).toEqual({ startSec: 3, endSec: 4.5 });
+    ).toEqual({ startSec: 0, endSec: 4.5 });
 
     expect(
-      clampEffectSpanToSlide(
+      clampEffectSpanToRange(
         { startSec: 4.45, endSec: 4.5 },
-        slideRange,
+        totalDurationSec,
         0.2,
         'resize-start',
       ),
     ).toEqual({ startSec: 4.3, endSec: 4.5 });
 
     expect(
-      clampEffectSpanToSlide(
-        { startSec: 4.5, endSec: 7.2 },
-        slideRange,
+      clampEffectSpanToRange(
+        { startSec: 4.5, endSec: 10.2 },
+        totalDurationSec,
         0.2,
         'resize-end',
       ),
-    ).toEqual({ startSec: 4.5, endSec: 6 });
+    ).toEqual({ startSec: 4.5, endSec: 9 });
 
     expect(
-      clampEffectSpanToSlide(
+      clampEffectSpanToRange(
         { startSec: 4.5, endSec: 4.55 },
-        slideRange,
+        totalDurationSec,
         0.2,
         'resize-end',
       ),
     ).toEqual({ startSec: 4.5, endSec: 4.7 });
+  });
+});
+
+describe('clampRangeToTotal', () => {
+  it('clamps range to [0, totalMs] and falls back to full range when collapsed', () => {
+    expect(clampRangeToTotal({ start: -500, end: 5000 }, 9000)).toEqual({
+      start: 0,
+      end: 5000,
+    });
+    expect(clampRangeToTotal({ start: 5000, end: 3000 }, 9000)).toEqual({
+      start: 0,
+      end: 9000,
+    });
+    expect(clampRangeToTotal({ start: 0, end: 1000 }, 0)).toEqual({
+      start: 0,
+      end: 0,
+    });
+  });
+});
+
+describe('zoomRangeAtPointer', () => {
+  it('preserves anchor time at anchorRatio when zooming in', () => {
+    const next = zoomRangeAtPointer(
+      { start: 0, end: 9000 },
+      9000,
+      500,
+      0.25,
+      0.5,
+    );
+    expect(next.start + (next.end - next.start) * 0.25).toBeCloseTo(2250);
+    expect(next.end - next.start).toBeCloseTo(4500);
+  });
+
+  it('respects minVisibleMs and totalMs bounds', () => {
+    const zoomedInMin = zoomRangeAtPointer(
+      { start: 1000, end: 1600 },
+      9000,
+      500,
+      0.5,
+      0.1,
+    );
+    expect(zoomedInMin.end - zoomedInMin.start).toBe(500);
+
+    const zoomedOutMax = zoomRangeAtPointer(
+      { start: 1000, end: 8000 },
+      9000,
+      500,
+      0.5,
+      2.0,
+    );
+    expect(zoomedOutMax).toEqual({ start: 0, end: 9000 });
+  });
+});
+
+describe('panRangeByDelta', () => {
+  it('shifts range while preserving visible width and clamping to [0, totalMs]', () => {
+    expect(panRangeByDelta({ start: 1000, end: 4000 }, 9000, -2000)).toEqual({
+      start: 0,
+      end: 3000,
+    });
+    expect(panRangeByDelta({ start: 5000, end: 8000 }, 9000, 2000)).toEqual({
+      start: 6000,
+      end: 9000,
+    });
   });
 });
 

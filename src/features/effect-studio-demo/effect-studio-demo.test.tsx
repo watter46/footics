@@ -45,9 +45,42 @@ describe('EffectStudioDemo', () => {
     expect(within(timeline).getByText(/敵 #4.*\/ 波紋/)).toBeInTheDocument();
   });
 
-  it('同一オブジェクトに複数エフェクトを追加すると別行として並び、片方を削除すると該当行のみ消える', () => {
+  it('タイムラインに見出しが表示されず、バー内にラベルと左右リサイズハンドルが描画される', () => {
     render(<EffectStudioDemo />);
 
+    const timeline = screen.getByRole('region', {
+      name: 'タイムライン＆シークバー',
+    });
+
+    expect(screen.queryByText('エフェクト' + 'トラック')).toBeNull();
+    const arrowLabel = within(timeline).getByText(/\/ 伸長/);
+    expect(arrowLabel).toBeInTheDocument();
+
+    const arrowBar = arrowLabel.closest(
+      '[data-testid^="effect-bar-"]',
+    ) as HTMLElement;
+    expect(arrowBar).not.toBeNull();
+    expect(
+      arrowBar.querySelector('[data-resize-handle="start"]'),
+    ).toBeInTheDocument();
+    expect(
+      arrowBar.querySelector('[data-resize-handle="end"]'),
+    ).toBeInTheDocument();
+  });
+
+  it('未選択時はバーの削除ボタンが存在せず、バーを選択すると削除ボタンが出現しクリックで該当エフェクトのみ削除される', () => {
+    render(<EffectStudioDemo />);
+
+    const timeline = screen.getByRole('region', {
+      name: 'タイムライン＆シークバー',
+    });
+
+    // 初期状態では未選択のため削除ボタンが存在しない
+    expect(
+      within(timeline).queryByRole('button', { name: /を削除$/ }),
+    ).toBeNull();
+
+    // 同一オブジェクトに複数エフェクトを追加
     const main = screen.getByRole('main');
     fireEvent.click(within(main).getByRole('button', { name: /敵 #4 \(CB\)/ }));
 
@@ -60,12 +93,12 @@ describe('EffectStudioDemo', () => {
       within(inspector).getByRole('button', { name: /\+ ハイライト/ }),
     );
 
-    const timeline = screen.getByRole('region', {
-      name: 'タイムライン＆シークバー',
-    });
     expect(within(timeline).getAllByText(/敵 #4/)).toHaveLength(2);
 
-    // ハイライト行の削除ボタンをクリック
+    // ハイライトバーをクリック選択すると削除ボタンが出現する
+    const highlightLabel = within(timeline).getByText(/敵 #4.*ハイライト/);
+    fireEvent.click(highlightLabel);
+
     const deleteHighlightBtn = within(timeline).getByRole('button', {
       name: /敵 #4.*ハイライト を削除/,
     });
@@ -75,20 +108,23 @@ describe('EffectStudioDemo', () => {
     expect(within(timeline).getByText(/敵 #4.*\/ 波紋/)).toBeInTheDocument();
   });
 
-  it('タイムラインのズーム操作（「拡大」「縮小」「全体」）で timeline-visible-range の表示時間幅が切り替わる', () => {
+  it('timeline-viewport 上のホイール操作でズームイン・ズームアウトし、「全体」ボタンで初期レンジに戻る', () => {
     render(<EffectStudioDemo />);
 
+    const viewport = screen.getByTestId('timeline-viewport');
     const rangeEl = screen.getByTestId('timeline-visible-range');
     const initialText = rangeEl.textContent;
 
-    fireEvent.click(screen.getByRole('button', { name: '拡大' }));
+    fireEvent.wheel(viewport, { deltaY: -120 });
     const zoomedInText = rangeEl.textContent;
     expect(zoomedInText).not.toBe(initialText);
 
-    fireEvent.click(screen.getByRole('button', { name: '縮小' }));
+    fireEvent.wheel(viewport, { deltaY: 120 });
     expect(rangeEl.textContent).toBe(initialText);
 
-    fireEvent.click(screen.getByRole('button', { name: '拡大' }));
+    fireEvent.wheel(viewport, { deltaY: -120 });
+    expect(rangeEl.textContent).not.toBe(initialText);
+
     fireEvent.click(screen.getByRole('button', { name: '全体' }));
     expect(rangeEl.textContent).toBe(initialText);
   });

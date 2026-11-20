@@ -120,23 +120,28 @@ export function getSlideTimeRange(
   return { startSec: 0, endSec: 0 };
 }
 
-export function clampEffectSpanToSlide(
+export interface TimelineRangeMs {
+  start: number;
+  end: number;
+}
+
+export function clampEffectSpanToRange(
   span: TimeSpanSec,
-  slideRange: TimeSpanSec,
+  totalDurationSec: number,
   minDurationSec = 0.2,
   mode: 'move' | 'resize-start' | 'resize-end' = 'move',
 ): TimeSpanSec {
-  const slideWidth = Math.max(0, slideRange.endSec - slideRange.startSec);
-  const effectiveMin = Math.min(minDurationSec, slideWidth);
+  if (totalDurationSec <= 0) {
+    return { startSec: 0, endSec: 0 };
+  }
+
+  const effectiveMin = Math.min(minDurationSec, totalDurationSec);
 
   if (mode === 'move') {
     const rawDuration = Math.max(effectiveMin, span.endSec - span.startSec);
-    const duration = Math.min(rawDuration, slideWidth);
-    const maxStart = slideRange.endSec - duration;
-    const startSec = Math.min(
-      Math.max(span.startSec, slideRange.startSec),
-      maxStart,
-    );
+    const duration = Math.min(rawDuration, totalDurationSec);
+    const maxStart = totalDurationSec - duration;
+    const startSec = Math.min(Math.max(span.startSec, 0), maxStart);
     const endSec = startSec + duration;
     return {
       startSec: roundToMillis(startSec),
@@ -146,14 +151,11 @@ export function clampEffectSpanToSlide(
 
   if (mode === 'resize-start') {
     const endSec = Math.min(
-      Math.max(span.endSec, slideRange.startSec + effectiveMin),
-      slideRange.endSec,
+      Math.max(span.endSec, effectiveMin),
+      totalDurationSec,
     );
     const maxStart = endSec - effectiveMin;
-    const startSec = Math.min(
-      Math.max(span.startSec, slideRange.startSec),
-      maxStart,
-    );
+    const startSec = Math.min(Math.max(span.startSec, 0), maxStart);
     return {
       startSec: roundToMillis(startSec),
       endSec: roundToMillis(endSec),
@@ -161,15 +163,79 @@ export function clampEffectSpanToSlide(
   }
 
   const startSec = Math.max(
-    Math.min(span.startSec, slideRange.endSec - effectiveMin),
-    slideRange.startSec,
+    Math.min(span.startSec, totalDurationSec - effectiveMin),
+    0,
   );
   const minEnd = startSec + effectiveMin;
-  const endSec = Math.max(Math.min(span.endSec, slideRange.endSec), minEnd);
+  const endSec = Math.max(Math.min(span.endSec, totalDurationSec), minEnd);
   return {
     startSec: roundToMillis(startSec),
     endSec: roundToMillis(endSec),
   };
+}
+
+export function clampRangeToTotal(
+  range: TimelineRangeMs,
+  totalMs: number,
+): TimelineRangeMs {
+  if (totalMs <= 0) {
+    return { start: 0, end: 0 };
+  }
+  const start = Math.max(0, Math.min(range.start, totalMs));
+  const end = Math.max(start, Math.min(range.end, totalMs));
+  if (end <= start) {
+    return { start: 0, end: totalMs };
+  }
+  return { start, end };
+}
+
+export function zoomRangeAtPointer(
+  range: TimelineRangeMs,
+  totalMs: number,
+  minVisibleMs: number,
+  anchorRatio: number,
+  zoomFactor: number,
+): TimelineRangeMs {
+  if (totalMs <= 0) {
+    return { start: 0, end: 0 };
+  }
+  const clampedRatio = Math.max(0, Math.min(1, anchorRatio));
+  const currentSpan = range.end - range.start;
+  const anchorTime = range.start + currentSpan * clampedRatio;
+  const nextSpan = Math.min(
+    totalMs,
+    Math.max(Math.min(totalMs, minVisibleMs), currentSpan * zoomFactor),
+  );
+  let nextStart = anchorTime - nextSpan * clampedRatio;
+  let nextEnd = nextStart + nextSpan;
+
+  if (nextStart < 0) {
+    nextStart = 0;
+    nextEnd = nextSpan;
+  }
+  if (nextEnd > totalMs) {
+    nextEnd = totalMs;
+    nextStart = totalMs - nextSpan;
+  }
+
+  return { start: nextStart, end: nextEnd };
+}
+
+export function panRangeByDelta(
+  range: TimelineRangeMs,
+  totalMs: number,
+  deltaMs: number,
+): TimelineRangeMs {
+  if (totalMs <= 0) {
+    return { start: 0, end: 0 };
+  }
+  const span = Math.min(totalMs, Math.max(0, range.end - range.start));
+  const nextStart = Math.max(
+    0,
+    Math.min(totalMs - span, range.start + deltaMs),
+  );
+  const nextEnd = nextStart + span;
+  return { start: nextStart, end: nextEnd };
 }
 
 export function snapTimeSec(

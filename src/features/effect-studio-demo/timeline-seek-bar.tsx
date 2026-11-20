@@ -1,8 +1,13 @@
 'use client';
 
-import { type Range, TimelineContext } from 'dnd-timeline';
-import { useCallback, useMemo, useState } from 'react';
-import { TIMELINE_SIDEBAR_WIDTH_PX, TimelineBoard } from './timeline-board';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clampRangeToTotal,
+  panRangeByDelta,
+  type TimelineRangeMs,
+  zoomRangeAtPointer,
+} from './effectUtils';
+import { type SlideBand, TimelineBoard } from './timeline-board';
 import type { DemoEffectItem, DemoSlide } from './types';
 
 export interface TimelineSeekBarProps {
@@ -30,13 +35,6 @@ export interface TimelineSeekBarProps {
 
 const MIN_VISIBLE_DURATION_MS = 1000;
 
-function clampRangeToTotal(range: Range, totalMs: number): Range {
-  const safeTotal = Math.max(totalMs, 1);
-  const span = Math.min(safeTotal, Math.max(1, range.end - range.start));
-  const start = Math.max(0, Math.min(safeTotal - span, range.start));
-  return { start, end: start + span };
-}
-
 export function TimelineSeekBar({
   slides,
   effects,
@@ -57,14 +55,18 @@ export function TimelineSeekBar({
 }: TimelineSeekBarProps) {
   const safeTotalSec = Math.max(totalDurationSec, 0.001);
   const totalMs = safeTotalSec * 1000;
-  const [rawRange, setRawRange] = useState<Range>({ start: 0, end: totalMs });
+  const [rawRange, setRawRange] = useState<TimelineRangeMs>({
+    start: 0,
+    end: totalMs,
+  });
   const range = useMemo(
     () => clampRangeToTotal(rawRange, totalMs),
     [rawRange, totalMs],
   );
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   const handleRangeChanged = useCallback(
-    (updateFn: (prev: Range) => Range) => {
+    (updateFn: (prev: TimelineRangeMs) => TimelineRangeMs) => {
       setRawRange((prev) =>
         clampRangeToTotal(updateFn(clampRangeToTotal(prev, totalMs)), totalMs),
       );
@@ -72,37 +74,68 @@ export function TimelineSeekBar({
     [totalMs],
   );
 
-  const zoomBy = (factor: number) => {
-    setRawRange((prev) => {
-      const current = clampRangeToTotal(prev, totalMs);
-      const minSpan = Math.min(totalMs, MIN_VISIBLE_DURATION_MS);
-      const nextSpan = Math.min(
-        totalMs,
-        Math.max(minSpan, (current.end - current.start) * factor),
-      );
-      const center = (current.start + current.end) / 2;
-      return clampRangeToTotal(
-        { start: center - nextSpan / 2, end: center + nextSpan / 2 },
-        totalMs,
-      );
-    });
-  };
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
 
-  const { slideMarkers, snapTargetsSec } = useMemo(() => {
-    const markers: { id: string; startMs: number; label: string }[] = [];
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const width = rect.width;
+
+      if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        const rawDelta =
+          Math.abs(event.deltaX) > Math.abs(event.deltaY)
+            ? event.deltaX
+            : event.deltaY;
+        setRawRange((prev) => {
+          const current = clampRangeToTotal(prev, totalMs);
+          const visibleSpan = Math.max(1, current.end - current.start);
+          const deltaMs = (rawDelta / Math.max(1, width)) * visibleSpan;
+          return panRangeByDelta(current, totalMs, deltaMs);
+        });
+        return;
+      }
+
+      const anchorRatio = width > 0 ? (event.clientX - rect.left) / width : 0.5;
+      const zoomFactor = event.deltaY < 0 ? 0.8 : 1.25;
+      setRawRange((prev) => {
+        const current = clampRangeToTotal(prev, totalMs);
+        return zoomRangeAtPointer(
+          current,
+          totalMs,
+          MIN_VISIBLE_DURATION_MS,
+          anchorRatio,
+          zoomFactor,
+        );
+      });
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+    };
+  }, [totalMs]);
+
+  const { slideBands, snapTargetsSec } = useMemo(() => {
+    const bands: SlideBand[] = [];
     const boundaries = new Set<number>([0]);
     let elapsedSec = 0;
     slides.forEach((slide, idx) => {
-      markers.push({
-        id: slide.id,
-        startMs: elapsedSec * 1000,
-        label: `Scene ${idx + 1}`,
-      });
+      const startMs = elapsedSec * 1000;
       elapsedSec += slide.durationSec;
+      const endMs = elapsedSec * 1000;
+      bands.push({
+        id: slide.id,
+        label: `Scene ${idx + 1}`,
+        startMs,
+        endMs,
+        index: idx,
+      });
       boundaries.add(Math.round(elapsedSec * 1000) / 1000);
     });
     boundaries.add(Math.round(currentTimeSec * 1000) / 1000);
-    return { slideMarkers: markers, snapTargetsSec: Array.from(boundaries) };
+    return { slideBands: bands, snapTargetsSec: Array.from(boundaries) };
   }, [slides, currentTimeSec]);
 
   return (
@@ -115,20 +148,6 @@ export function TimelineSeekBar({
           <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             タイムライン
           </span>
-          <button
-            type="button"
-            onClick={() => zoomBy(0.5)}
-            className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700"
-          >
-            拡大
-          </button>
-          <button
-            type="button"
-            onClick={() => zoomBy(2)}
-            className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700"
-          >
-            縮小
-          </button>
           <button
             type="button"
             onClick={() => setRawRange({ start: 0, end: totalMs })}
@@ -157,27 +176,26 @@ export function TimelineSeekBar({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-md border border-slate-800 bg-slate-950/70">
-        <TimelineContext
+      <div
+        ref={viewportRef}
+        data-testid="timeline-viewport"
+        className="overflow-hidden rounded-md border border-slate-800 bg-slate-950/70"
+      >
+        <TimelineBoard
+          slides={slides}
+          effects={effects}
+          selectedEffectId={selectedEffectId}
+          currentTimeSec={currentTimeSec}
+          totalDurationSec={safeTotalSec}
           range={range}
+          snapTargetsSec={snapTargetsSec}
+          slideBands={slideBands}
           onRangeChanged={handleRangeChanged}
-          onResizeEnd={() => {}}
-          sidebarWidth={TIMELINE_SIDEBAR_WIDTH_PX}
-        >
-          <TimelineBoard
-            slides={slides}
-            effects={effects}
-            selectedEffectId={selectedEffectId}
-            currentTimeSec={currentTimeSec}
-            totalDurationSec={safeTotalSec}
-            snapTargetsSec={snapTargetsSec}
-            slideMarkers={slideMarkers}
-            onSeek={onSeek}
-            onSelectEffect={onSelectEffect}
-            onUpdateEffectSpan={onUpdateEffectSpan}
-            onDeleteEffect={onDeleteEffect}
-          />
-        </TimelineContext>
+          onSeek={onSeek}
+          onSelectEffect={onSelectEffect}
+          onUpdateEffectSpan={onUpdateEffectSpan}
+          onDeleteEffect={onDeleteEffect}
+        />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
