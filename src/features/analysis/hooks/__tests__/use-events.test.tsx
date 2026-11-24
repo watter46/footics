@@ -33,6 +33,10 @@ const dummyFilters: FilterState = {
   activeStrategies: new Set<string>(),
   activeStrategyParams: {},
   timelineSource: 'all',
+  selectedEventTypes: new Set<string>(),
+  periodFilter: 'all',
+  minuteRange: { min: null, max: null },
+  searchQuery: '',
 };
 
 const mockEvent = (id: number | string, teamId: number): EventRow => ({
@@ -112,5 +116,121 @@ describe('useEvents', () => {
     expect(result.current.events[0].team_id).toBe(10);
     // Dexie 再フェッチが発生しないこと
     expect(db.getEventsByMatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns totalCount as the source population count even when filtered', async () => {
+    const events10 = Array.from({ length: 10 }, (_, idx) =>
+      mockEvent(idx + 1, idx < 2 ? 10 : 20),
+    );
+    vi.mocked(db.getEventsByMatch).mockResolvedValue(events10);
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(
+      () =>
+        useEvents('match-123', {
+          ...dummyFilters,
+          selectedTeam: '10',
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isQuerying).toBe(false));
+    expect(result.current.events).toHaveLength(2);
+    expect(result.current.totalCount).toBe(10);
+  });
+
+  it('returns custom event population count for totalCount when timelineSource is custom', async () => {
+    vi.mocked(db.getEventsByMatch).mockResolvedValue([
+      mockEvent(1, 10),
+      mockEvent(2, 20),
+    ]);
+    vi.mocked(db.getCustomEventsByMatch).mockResolvedValue([
+      {
+        id: 'c-1',
+        match_id: 'match-123',
+        period: 1,
+        minute: 12,
+        second: 0,
+        labels: ['Pressing'],
+        memo: 'High press',
+        created_at: 1000,
+      },
+      {
+        id: 'c-2',
+        match_id: 'match-123',
+        period: 2,
+        minute: 55,
+        second: 0,
+        labels: ['Transition'],
+        memo: 'Counter',
+        created_at: 1000,
+      },
+      {
+        id: 'c-3',
+        match_id: 'match-123',
+        period: 2,
+        minute: 70,
+        second: 0,
+        labels: ['Build-up'],
+        memo: 'Low block',
+        created_at: 1000,
+      },
+    ]);
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(
+      () =>
+        useEvents('match-123', {
+          ...dummyFilters,
+          timelineSource: 'custom',
+          periodFilter: 1,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isQuerying).toBe(false));
+    expect(result.current.events).toHaveLength(1);
+    expect(result.current.totalCount).toBe(3);
+  });
+
+  it('enriches successful passes with receiver_player_id and returns eventTypeCounts sorted descending', async () => {
+    vi.mocked(db.getEventsByMatch).mockResolvedValue([
+      {
+        ...mockEvent(1, 10),
+        player_id: 101,
+        type_value: 1,
+        type_name: 'Pass',
+        outcome: true,
+        second: 10,
+      },
+      {
+        ...mockEvent(2, 10),
+        player_id: 102,
+        type_value: 1,
+        type_name: 'Pass',
+        outcome: false,
+        second: 12,
+      },
+      {
+        ...mockEvent(3, 10),
+        player_id: 103,
+        type_value: 16,
+        type_name: 'Goal',
+        outcome: true,
+        second: 15,
+      },
+    ]);
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useEvents('match-123', dummyFilters), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isQuerying).toBe(false));
+    expect(result.current.events[0].receiver_player_id).toBe(102);
+    expect(result.current.eventTypeCounts).toEqual([
+      { typeName: 'Pass', count: 2 },
+      { typeName: 'Goal', count: 1 },
+    ]);
   });
 });

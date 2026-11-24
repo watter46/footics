@@ -171,6 +171,13 @@ export interface Match {
 // ──────────────────────────────────────────────
 
 export type OutcomeFilter = 'all' | 'success' | 'fail';
+export type TimelineSource = 'all' | 'whoscored' | 'custom';
+export type PeriodFilter = 'all' | 1 | 2;
+
+export interface MinuteRange {
+  min: number | null;
+  max: number | null;
+}
 
 export interface FilterState {
   selectedTeam: string;
@@ -178,8 +185,11 @@ export interface FilterState {
   outcomeFilter: OutcomeFilter;
   activeStrategies: Set<string>;
   activeStrategyParams: Record<string, Record<string, unknown>>;
-  timelineSource: 'all' | 'whoscored' | 'custom';
-  refreshTimestamp?: number;
+  timelineSource: TimelineSource;
+  selectedEventTypes: Set<string>;
+  periodFilter: PeriodFilter;
+  minuteRange: MinuteRange;
+  searchQuery: string;
 }
 
 // ──────────────────────────────────────────────
@@ -212,6 +222,9 @@ export interface EventRow {
   source?: 'whoscored' | 'custom';
   custom_label?: string;
   custom_memo?: string;
+
+  // Derived enrichment
+  receiver_player_id?: number | null;
 }
 
 // ──────────────────────────────────────────────

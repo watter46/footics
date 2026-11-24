@@ -1,13 +1,27 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMemoOverlayStore } from '@/features/memo-overlay';
 import { deleteCustomEvent } from '@/lib/db';
+import { eventKeys } from '@/lib/query-keys';
 import type { EventRow } from '@/types';
 import { useCustomEventOperations } from '../use-custom-event-operations';
 
 vi.mock('@/lib/db', () => ({
   deleteCustomEvent: vi.fn(),
 }));
+
+function createTestWrapper() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  return { queryClient, wrapper };
+}
 
 describe('useCustomEventOperations', () => {
   beforeEach(() => {
@@ -16,57 +30,72 @@ describe('useCustomEventOperations', () => {
   });
 
   it('初期状態が正しくセットアップされていること', () => {
-    const { result } = renderHook(() => useCustomEventOperations());
+    const { wrapper } = createTestWrapper();
+    const { result } = renderHook(() => useCustomEventOperations('match-1'), {
+      wrapper,
+    });
 
-    expect(result.current.refreshTrigger).toBe(0);
     expect(typeof result.current.handleRefreshCustomEvents).toBe('function');
     expect(typeof result.current.handleDeleteCustomEvent).toBe('function');
     expect(typeof result.current.handleEditCustomEvent).toBe('function');
   });
 
-  it('handleRefreshCustomEvents を呼ぶと refreshTrigger がインクリメントされること', () => {
-    const { result } = renderHook(() => useCustomEventOperations());
+  it('handleRefreshCustomEvents を呼ぶと eventKeys.byMatch(matchId) が invalidate されること', () => {
+    const { queryClient, wrapper } = createTestWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useCustomEventOperations('match-1'), {
+      wrapper,
+    });
 
     act(() => {
       result.current.handleRefreshCustomEvents();
     });
 
-    expect(result.current.refreshTrigger).toBe(1);
-
-    act(() => {
-      result.current.handleRefreshCustomEvents();
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: eventKeys.byMatch('match-1'),
     });
-
-    expect(result.current.refreshTrigger).toBe(2);
   });
 
-  it('handleDeleteCustomEvent で confirm がキャンセルの場合は削除処理を行わないこと', async () => {
+  it('handleDeleteCustomEvent で confirm がキャンセルの場合は削除処理と invalidate を行わないこと', async () => {
     window.confirm = vi.fn().mockReturnValue(false);
-    const { result } = renderHook(() => useCustomEventOperations());
+    const { queryClient, wrapper } = createTestWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useCustomEventOperations('match-1'), {
+      wrapper,
+    });
 
     await act(async () => {
       await result.current.handleDeleteCustomEvent('evt-1');
     });
 
     expect(deleteCustomEvent).not.toHaveBeenCalled();
-    expect(result.current.refreshTrigger).toBe(0);
+    expect(invalidateSpy).not.toHaveBeenCalled();
   });
 
-  it('handleDeleteCustomEvent で confirm が OK の場合は削除を実行し refreshTrigger をインクリメントすること', async () => {
+  it('handleDeleteCustomEvent で confirm が OK の場合は削除を実行し eventKeys.byMatch(matchId) を invalidate すること', async () => {
     window.confirm = vi.fn().mockReturnValue(true);
     vi.mocked(deleteCustomEvent).mockResolvedValue(undefined);
-    const { result } = renderHook(() => useCustomEventOperations());
+    const { queryClient, wrapper } = createTestWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useCustomEventOperations('match-1'), {
+      wrapper,
+    });
 
     await act(async () => {
       await result.current.handleDeleteCustomEvent('evt-1');
     });
 
     expect(deleteCustomEvent).toHaveBeenCalledWith('evt-1');
-    expect(result.current.refreshTrigger).toBe(1);
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: eventKeys.byMatch('match-1'),
+    });
   });
 
   it('handleEditCustomEvent で渡されたイベント情報が useMemoOverlayStore にセットされること', () => {
-    const { result } = renderHook(() => useCustomEventOperations());
+    const { wrapper } = createTestWrapper();
+    const { result } = renderHook(() => useCustomEventOperations('match-1'), {
+      wrapper,
+    });
 
     const dummyEvent: EventRow = {
       id: 12345,

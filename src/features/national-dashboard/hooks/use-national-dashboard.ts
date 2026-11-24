@@ -12,7 +12,8 @@ import type {
 } from '@/lib/national-match-schema';
 import { NationalMatchRawDataSchema } from '@/lib/national-match-schema';
 import { customEventKeys, nationalMatchKeys } from '@/lib/query-keys';
-import { filterEvents } from '@/services/event-filter';
+import { countEventsBySource, filterEvents } from '@/services/event-filter';
+import type { EventTypeCount } from '@/services/pass-receiver';
 import type { CustomEventRow, EventRow, Match, SimplifiedTeam } from '@/types';
 
 interface UseNationalDashboardProps {
@@ -39,7 +40,13 @@ export function useNationalDashboard({
     handleStrategyToggle,
     handleStrategyParamChange,
     handleTimelineSourceChange,
-  } = useDashboardFilters();
+    handleEventTypeToggle,
+    handleEventTypesClear,
+    handlePeriodChange,
+    handleMinuteRangeChange,
+    handleSearchQueryChange,
+    handleResetFilters,
+  } = useDashboardFilters('custom');
 
   // カスタムイベントの取得
   const { data: customEvents = [] } = useQuery({
@@ -165,7 +172,7 @@ export function useNationalDashboard({
     [invalidateCustomEvents],
   );
 
-  const events: EventRow[] = useMemo(() => {
+  const { events, totalCount } = useMemo(() => {
     const allMemos = customEvents.map(
       (e) =>
         ({
@@ -191,13 +198,16 @@ export function useNationalDashboard({
         }) as EventRow,
     );
 
+    const total = countEventsBySource(allMemos, filters.timelineSource);
+
     // フィルタリングの適用
     const filtered = filterEvents(allMemos, filters);
-
-    return filtered.sort((a, b) => {
+    const sorted = filtered.sort((a, b) => {
       if (a.minute !== b.minute) return a.minute - b.minute;
       return a.second - b.second;
     });
+
+    return { events: sorted, totalCount: total };
   }, [customEvents, filters]);
 
   const metadata: Match = useMemo(
@@ -238,6 +248,8 @@ export function useNationalDashboard({
   return useMemo(
     () => ({
       events,
+      totalCount,
+      eventTypeCounts: [] as EventTypeCount[],
       metadata,
       filters,
       invalidateCustomEvents,
@@ -250,9 +262,16 @@ export function useNationalDashboard({
       handleStrategyToggle,
       handleStrategyParamChange,
       handleTimelineSourceChange,
+      handleEventTypeToggle,
+      handleEventTypesClear,
+      handlePeriodChange,
+      handleMinuteRangeChange,
+      handleSearchQueryChange,
+      handleResetFilters,
     }),
     [
       events,
+      totalCount,
       metadata,
       filters,
       invalidateCustomEvents,
@@ -265,6 +284,12 @@ export function useNationalDashboard({
       handleStrategyToggle,
       handleStrategyParamChange,
       handleTimelineSourceChange,
+      handleEventTypeToggle,
+      handleEventTypesClear,
+      handlePeriodChange,
+      handleMinuteRangeChange,
+      handleSearchQueryChange,
+      handleResetFilters,
     ],
   );
 }

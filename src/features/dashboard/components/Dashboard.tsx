@@ -5,6 +5,7 @@ import { EventTimeline } from '@/features/analysis';
 import { DataManagementMenu } from '@/features/management';
 import { MemoOverlayModal, useMemoOverlayStore } from '@/features/memo-overlay';
 import { Sidebar } from '@/features/sidebar';
+import { countActiveFilters } from '@/services/event-filter';
 import { useDashboard } from '../hooks/use-dashboard';
 import {
   CacheRecoveryView,
@@ -53,11 +54,7 @@ export default function Dashboard({ matchId }: { matchId: string }) {
 
   if (!d.metadata) return null;
 
-  const activeFilterCount =
-    (d.filters.selectedPlayers.size > 0 ? 1 : 0) +
-    (d.filters.selectedTeam !== 'all' ? 1 : 0) +
-    (d.filters.outcomeFilter !== 'all' ? 1 : 0) +
-    d.filters.activeStrategies.size;
+  const activeFilterCount = countActiveFilters(d.filters);
 
   return (
     <div className="flex h-screen w-full bg-[#0D0D0E] text-[#EDEDED] overflow-hidden font-sans">

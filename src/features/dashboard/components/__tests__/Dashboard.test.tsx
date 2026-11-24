@@ -95,6 +95,10 @@ function createMockDashboardReturn(
       activeStrategies: new Set<string>(),
       activeStrategyParams: {},
       timelineSource: 'all',
+      selectedEventTypes: new Set<string>(),
+      periodFilter: 'all',
+      minuteRange: { min: null, max: null },
+      searchQuery: '',
     },
     handleTeamChange: vi.fn(),
     handlePlayerToggle: vi.fn(),
@@ -103,13 +107,18 @@ function createMockDashboardReturn(
     handleStrategyToggle: vi.fn(),
     handleStrategyParamChange: vi.fn(),
     handleTimelineSourceChange: vi.fn(),
-    refreshTrigger: 0,
-    setRefreshTrigger: vi.fn(),
+    handleEventTypeToggle: vi.fn(),
+    handleEventTypesClear: vi.fn(),
+    handlePeriodChange: vi.fn(),
+    handleMinuteRangeChange: vi.fn(),
+    handleSearchQueryChange: vi.fn(),
+    handleResetFilters: vi.fn(),
     handleRefreshCustomEvents: vi.fn(),
     handleEditCustomEvent: vi.fn(),
     handleDeleteCustomEvent: vi.fn(),
     events: [],
     totalCount: 0,
+    eventTypeCounts: [],
     isQuerying: false,
     ...overrides,
   };
@@ -220,11 +229,15 @@ describe('Dashboard - Ready State (Normal Display)', () => {
           activeStrategies: new Set(['strategy-a', 'strategy-b']),
           activeStrategyParams: {},
           timelineSource: 'all',
+          selectedEventTypes: new Set(['Pass']),
+          periodFilter: 1,
+          minuteRange: { min: null, max: null },
+          searchQuery: '',
         },
       }),
     );
     render(<Dashboard matchId="match-123" />);
-    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
   });
 
   it('opens and closes mobile sidebar upon user actions', () => {

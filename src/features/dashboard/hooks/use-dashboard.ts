@@ -10,18 +10,13 @@ import { useMatchMetadata } from './use-match-metadata';
 export function useDashboard(matchId: string) {
   const meta = useMatchMetadata(matchId);
   const recovery = useMatchCacheRecovery();
-  const customEvents = useCustomEventOperations();
-  const filterOps = useDashboardFilters();
+  const customEvents = useCustomEventOperations(matchId);
+  const filterOps = useDashboardFilters('whoscored');
 
-  const queryFilters = useMemo(
-    () => ({
-      ...filterOps.filters,
-      refreshTimestamp: customEvents.refreshTrigger,
-    }),
-    [filterOps.filters, customEvents.refreshTrigger],
+  const { events, totalCount, eventTypeCounts, isQuerying } = useEvents(
+    matchId,
+    filterOps.filters,
   );
-
-  const { events, totalCount, isQuerying } = useEvents(matchId, queryFilters);
 
   return useMemo(
     () => ({
@@ -31,8 +26,18 @@ export function useDashboard(matchId: string) {
       ...customEvents,
       events,
       totalCount,
+      eventTypeCounts,
       isQuerying,
     }),
-    [meta, recovery, filterOps, customEvents, events, totalCount, isQuerying],
+    [
+      meta,
+      recovery,
+      filterOps,
+      customEvents,
+      events,
+      totalCount,
+      eventTypeCounts,
+      isQuerying,
+    ],
   );
 }

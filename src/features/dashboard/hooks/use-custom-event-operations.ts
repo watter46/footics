@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { useMemoOverlayStore } from '@/features/memo-overlay';
 import { deleteCustomEvent } from '@/lib/db';
+import { eventKeys } from '@/lib/query-keys';
 import type { EventRow } from '@/types';
 
-export function useCustomEventOperations() {
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
+export function useCustomEventOperations(matchId: string) {
+  const queryClient = useQueryClient();
 
   const resetMemoOverlay = useMemoOverlayStore((s) => s.reset);
   const setEventId = useMemoOverlayStore((s) => s.setEventId);
@@ -45,19 +47,24 @@ export function useCustomEventOperations() {
     ],
   );
 
-  const handleDeleteCustomEvent = useCallback(async (eventId: string) => {
-    if (!confirm('Are you sure you want to delete this event?')) return;
-    await deleteCustomEvent(eventId);
-    setRefreshTrigger((prev) => prev + 1);
-  }, []);
+  const handleDeleteCustomEvent = useCallback(
+    async (eventId: string) => {
+      if (!confirm('Are you sure you want to delete this event?')) return;
+      await deleteCustomEvent(eventId);
+      await queryClient.invalidateQueries({
+        queryKey: eventKeys.byMatch(matchId),
+      });
+    },
+    [matchId, queryClient],
+  );
 
   const handleRefreshCustomEvents = useCallback(() => {
-    setRefreshTrigger((prev) => prev + 1);
-  }, []);
+    queryClient.invalidateQueries({
+      queryKey: eventKeys.byMatch(matchId),
+    });
+  }, [matchId, queryClient]);
 
   return {
-    refreshTrigger,
-    setRefreshTrigger,
     handleEditCustomEvent,
     handleDeleteCustomEvent,
     handleRefreshCustomEvents,

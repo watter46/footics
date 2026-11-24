@@ -43,6 +43,10 @@ const mockFilters: FilterState = {
   activeStrategies: new Set<string>(['progressive-pass']),
   activeStrategyParams: {},
   timelineSource: 'all',
+  selectedEventTypes: new Set<string>(),
+  periodFilter: 'all',
+  minuteRange: { min: null, max: null },
+  searchQuery: '',
 };
 
 describe('Sidebar Design System Migration', () => {

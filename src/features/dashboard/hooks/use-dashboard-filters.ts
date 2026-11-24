@@ -1,17 +1,37 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { FilterState, OutcomeFilter } from '@/types';
+import type {
+  FilterState,
+  MinuteRange,
+  OutcomeFilter,
+  PeriodFilter,
+  TimelineSource,
+} from '@/types';
 
-export function useDashboardFilters() {
-  const [filters, setFilters] = useState<FilterState>({
+export function createInitialFilterState(
+  defaultSource: TimelineSource = 'whoscored',
+): FilterState {
+  return {
     selectedTeam: 'all',
     selectedPlayers: new Set(),
     outcomeFilter: 'all',
     activeStrategies: new Set(),
     activeStrategyParams: {},
-    timelineSource: 'custom',
-  });
+    timelineSource: defaultSource,
+    selectedEventTypes: new Set(),
+    periodFilter: 'all',
+    minuteRange: { min: null, max: null },
+    searchQuery: '',
+  };
+}
+
+export function useDashboardFilters(
+  defaultSource: TimelineSource = 'whoscored',
+) {
+  const [filters, setFilters] = useState<FilterState>(() =>
+    createInitialFilterState(defaultSource),
+  );
 
   const handleTeamChange = useCallback((teamId: string) => {
     setFilters((prev) => ({
@@ -63,12 +83,38 @@ export function useDashboardFilters() {
     [],
   );
 
-  const handleTimelineSourceChange = useCallback(
-    (source: 'all' | 'whoscored' | 'custom') => {
-      setFilters((prev) => ({ ...prev, timelineSource: source }));
-    },
-    [],
-  );
+  const handleTimelineSourceChange = useCallback((source: TimelineSource) => {
+    setFilters((prev) => ({ ...prev, timelineSource: source }));
+  }, []);
+
+  const handleEventTypeToggle = useCallback((typeName: string) => {
+    setFilters((prev) => {
+      const next = new Set(prev.selectedEventTypes);
+      if (next.has(typeName)) next.delete(typeName);
+      else next.add(typeName);
+      return { ...prev, selectedEventTypes: next };
+    });
+  }, []);
+
+  const handleEventTypesClear = useCallback(() => {
+    setFilters((prev) => ({ ...prev, selectedEventTypes: new Set() }));
+  }, []);
+
+  const handlePeriodChange = useCallback((period: PeriodFilter) => {
+    setFilters((prev) => ({ ...prev, periodFilter: period }));
+  }, []);
+
+  const handleMinuteRangeChange = useCallback((range: MinuteRange) => {
+    setFilters((prev) => ({ ...prev, minuteRange: range }));
+  }, []);
+
+  const handleSearchQueryChange = useCallback((query: string) => {
+    setFilters((prev) => ({ ...prev, searchQuery: query }));
+  }, []);
+
+  const handleResetFilters = useCallback(() => {
+    setFilters((prev) => createInitialFilterState(prev.timelineSource));
+  }, []);
 
   return {
     filters,
@@ -79,5 +125,11 @@ export function useDashboardFilters() {
     handleStrategyToggle,
     handleStrategyParamChange,
     handleTimelineSourceChange,
+    handleEventTypeToggle,
+    handleEventTypesClear,
+    handlePeriodChange,
+    handleMinuteRangeChange,
+    handleSearchQueryChange,
+    handleResetFilters,
   };
 }

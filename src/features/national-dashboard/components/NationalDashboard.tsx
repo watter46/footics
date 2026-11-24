@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { EventTimeline } from '@/features/analysis';
 import { Sidebar } from '@/features/sidebar';
+import { countActiveFilters } from '@/services/event-filter';
 import { useNationalDashboard } from '../hooks/use-national-dashboard';
 
 interface Props {
@@ -29,11 +30,7 @@ export default function NationalDashboard({
     defaultScore,
   });
 
-  const activeFilterCount =
-    (d.filters.selectedPlayers.size > 0 ? 1 : 0) +
-    (d.filters.selectedTeam !== 'all' ? 1 : 0) +
-    (d.filters.outcomeFilter !== 'all' ? 1 : 0) +
-    d.filters.activeStrategies.size;
+  const activeFilterCount = countActiveFilters(d.filters);
 
   return (
     <div className="flex h-screen w-full bg-[#0D0D0E] text-white overflow-hidden font-sans">
@@ -110,7 +107,7 @@ export default function NationalDashboard({
 
         <EventTimeline
           events={d.events}
-          totalCount={d.events.length}
+          totalCount={d.totalCount}
           isQuerying={false}
           metadata={d.metadata}
           activeStrategies={d.filters.activeStrategies}

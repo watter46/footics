@@ -1,11 +1,20 @@
 import { eventStrategies } from '@/registry';
 import type { EventStrategy } from '@/registry/event-strategy';
-import type { EventRow, FilterState } from '@/types';
+import type {
+  EventRow,
+  FilterState,
+  MinuteRange,
+  PeriodFilter,
+  TimelineSource,
+} from '@/types';
 
 const isTeamMatch = (event: EventRow, selectedTeam: string): boolean =>
   selectedTeam === 'all' || event.team_id.toString() === selectedTeam;
 
-const isSourceMatch = (event: EventRow, timelineSource: string): boolean => {
+const isSourceMatch = (
+  event: EventRow,
+  timelineSource: TimelineSource,
+): boolean => {
   if (timelineSource === 'all') return true;
   return event.source === timelineSource;
 };
@@ -24,10 +33,48 @@ const isPlayerMatch = (
   return event.player_id !== null && selectedPlayers.has(event.player_id);
 };
 
+const isEventTypeMatch = (
+  event: EventRow,
+  selectedEventTypes: Set<string>,
+): boolean => {
+  if (selectedEventTypes.size === 0) return true;
+  return selectedEventTypes.has(event.type_name);
+};
+
+const isPeriodMatch = (
+  event: EventRow,
+  periodFilter: PeriodFilter,
+): boolean => {
+  if (periodFilter === 'all') return true;
+  return event.period === periodFilter;
+};
+
+const isMinuteRangeMatch = (
+  event: EventRow,
+  minuteRange: MinuteRange,
+): boolean => {
+  if (minuteRange.min !== null && event.minute < minuteRange.min) return false;
+  if (minuteRange.max !== null && event.minute > minuteRange.max) return false;
+  return true;
+};
+
+const isSearchQueryMatch = (event: EventRow, searchQuery: string): boolean => {
+  const query = searchQuery.trim().toLowerCase();
+  if (query === '') return true;
+
+  const label = event.custom_label?.toLowerCase() ?? '';
+  const memo = event.custom_memo?.toLowerCase() ?? '';
+  const typeName = event.type_name?.toLowerCase() ?? '';
+
+  return (
+    label.includes(query) || memo.includes(query) || typeName.includes(query)
+  );
+};
+
 const isStrategyMatch = (
   event: EventRow,
   strategies: EventStrategy[],
-  activeStrategyParams: Record<string, any>,
+  activeStrategyParams: Record<string, Record<string, unknown>>,
 ): boolean => {
   if (strategies.length === 0) return true;
   return strategies.some((strategy) => {
@@ -38,13 +85,6 @@ const isStrategyMatch = (
 
 /**
  * Executes on-memory JS filtering using the given FilterState on an array of EventRow.
- *
- * Includes:
- * - Match scope (built-in if event array is already scoped to match)
- * - Source (whoscored v.s. custom)
- * - Outcome (all, success, fail)
- * - Players (selectedPlayers)
- * - Event Strategies (activeStrategies with params)
  */
 export function filterEvents(
   events: EventRow[],
@@ -57,7 +97,21 @@ export function filterEvents(
     selectedPlayers,
     activeStrategies,
     activeStrategyParams,
+    selectedEventTypes,
+    periodFilter,
+    minuteRange,
+    searchQuery,
   } = filterState;
+
+  if (timelineSource === 'custom') {
+    return events.filter(
+      (event) =>
+        isSourceMatch(event, timelineSource) &&
+        isPeriodMatch(event, periodFilter) &&
+        isMinuteRangeMatch(event, minuteRange) &&
+        isSearchQueryMatch(event, searchQuery),
+    );
+  }
 
   const strategies = Array.from(activeStrategies)
     .map((id: string) => eventStrategies.find((s) => s.id === id))
@@ -65,10 +119,51 @@ export function filterEvents(
 
   return events.filter(
     (event) =>
-      isTeamMatch(event, selectedTeam) &&
       isSourceMatch(event, timelineSource) &&
+      isTeamMatch(event, selectedTeam) &&
       isOutcomeMatch(event, outcomeFilter) &&
       isPlayerMatch(event, selectedPlayers) &&
+      isEventTypeMatch(event, selectedEventTypes) &&
+      isPeriodMatch(event, periodFilter) &&
+      isMinuteRangeMatch(event, minuteRange) &&
+      isSearchQueryMatch(event, searchQuery) &&
       isStrategyMatch(event, strategies, activeStrategyParams),
+  );
+}
+
+/**
+ * Returns the total number of events matching the selected timelineSource.
+ */
+export function countEventsBySource(
+  events: EventRow[],
+  source: TimelineSource,
+): number {
+  if (source === 'all') return events.length;
+  return events.filter((event) => event.source === source).length;
+}
+
+/**
+ * Counts the number of active filters applicable to the current timelineSource.
+ */
+export function countActiveFilters(filterState: FilterState): number {
+  const commonCount =
+    (filterState.periodFilter !== 'all' ? 1 : 0) +
+    (filterState.minuteRange.min !== null ||
+    filterState.minuteRange.max !== null
+      ? 1
+      : 0) +
+    (filterState.searchQuery.trim() !== '' ? 1 : 0);
+
+  if (filterState.timelineSource === 'custom') {
+    return commonCount;
+  }
+
+  return (
+    commonCount +
+    (filterState.selectedTeam !== 'all' ? 1 : 0) +
+    (filterState.selectedPlayers.size > 0 ? 1 : 0) +
+    (filterState.outcomeFilter !== 'all' ? 1 : 0) +
+    (filterState.selectedEventTypes.size > 0 ? 1 : 0) +
+    filterState.activeStrategies.size
   );
 }

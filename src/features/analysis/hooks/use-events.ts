@@ -4,12 +4,19 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { getCustomEventsByMatch, getEventsByMatch } from '@/lib/db';
 import { eventKeys } from '@/lib/query-keys';
-import { filterEvents } from '@/services/event-filter';
+import { countEventsBySource, filterEvents } from '@/services/event-filter';
+import {
+  type EventTypeCount,
+  enrichPassReceivers,
+  extractEventTypeCounts,
+  sortMatchEvents,
+} from '@/services/pass-receiver';
 import type { EventRow, FilterState } from '@/types';
 
-interface UseEventsResult {
+export interface UseEventsResult {
   events: EventRow[];
   totalCount: number;
+  eventTypeCounts: EventTypeCount[];
   isQuerying: boolean;
 }
 
@@ -57,11 +64,8 @@ export function useEvents(
         custom_memo: c.memo,
       }));
 
-      return [...events, ...customEventRows].sort((a, b) => {
-        if (a.period !== b.period) return a.period - b.period;
-        if (a.minute !== b.minute) return a.minute - b.minute;
-        return a.second - b.second;
-      });
+      const sorted = sortMatchEvents([...events, ...customEventRows]);
+      return enrichPassReceivers(sorted);
     },
     enabled: !!matchId,
     placeholderData: keepPreviousData,
@@ -72,9 +76,20 @@ export function useEvents(
     [rawEvents, filters],
   );
 
+  const eventTypeCounts = useMemo(
+    () => extractEventTypeCounts(rawEvents),
+    [rawEvents],
+  );
+
+  const totalCount = useMemo(
+    () => countEventsBySource(rawEvents, filters.timelineSource),
+    [rawEvents, filters.timelineSource],
+  );
+
   return {
     events: filteredEvents,
-    totalCount: filteredEvents.length,
+    totalCount,
+    eventTypeCounts,
     isQuerying: isLoading || isPlaceholderData,
   };
 }
