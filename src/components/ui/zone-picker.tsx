@@ -1,17 +1,18 @@
 'use client';
 
 import { useCallback } from 'react';
+import { OPTA_ZONE_LABELS } from '@/lib/opta-pitch-coords';
 
 /**
  * ZonePicker — 20エリアのピッチ図 UI
  *
- * ゾーン配置 (横5レーン × 縦4ゾーン):
- *   Y\X   0-25  25-50  50-75  75-100
- *   0-20:   0      1      2      3     ← サイド (左)
- *  20-40:   4      5      6      7     ← ハーフスペース (左)
- *  40-60:   8      9     10     11     ← 中央
- *  60-80:  12     13     14     15     ← ハーフスペース (右)
- * 80-100:  16     17     18     19     ← サイド (右)
+ * ゾーン配置 (横5レーン × 縦4ゾーン, Opta 座標系):
+ *   Y\X     0-25  25-50  50-75  75-100
+ *  80-100:   0      1      2      3     ← サイド (左)
+ *  60-80:    4      5      6      7     ← ハーフスペース (左)
+ *  40-60:    8      9     10     11     ← 中央
+ *  20-40:   12     13     14     15     ← ハーフスペース (右)
+ *   0-20:   16     17     18     19     ← サイド (右)
  */
 
 interface ZonePickerProps {
@@ -29,30 +30,6 @@ const PADDING = 2;
 
 const CELL_WIDTH = (PITCH_WIDTH - PADDING * 2) / COLS;
 const CELL_HEIGHT = (PITCH_HEIGHT - PADDING * 2) / ROWS;
-
-// ゾーンラベル
-const ZONE_LABELS = [
-  'DL',
-  'DML',
-  'AML',
-  'AL',
-  'DHL',
-  'DMHL',
-  'AMHL',
-  'AHL',
-  'DC',
-  'DMC',
-  'AMC',
-  'AC',
-  'DHR',
-  'DMHR',
-  'AMHR',
-  'AHR',
-  'DR',
-  'DMR',
-  'AMR',
-  'AR',
-];
 
 export function ZonePicker({ selectedZones, onChange }: ZonePickerProps) {
   const toggleZone = useCallback(
@@ -187,7 +164,7 @@ export function ZonePicker({ selectedZones, onChange }: ZonePickerProps) {
                 className="pointer-events-none select-none"
                 style={{ fontFamily: 'monospace' }}
               >
-                {ZONE_LABELS[idx]}
+                {OPTA_ZONE_LABELS[idx]}
               </text>
             </g>
           );

@@ -15,7 +15,8 @@ export interface TimelineRowProps {
   metadata: Match;
   activeStrategyList: EventStrategy[];
   activeStrategyParams: Record<string, Record<string, unknown>>;
-  highlightEventId?: string | null;
+  selectedEventId?: string | null;
+  onSelect?: (eventId: string) => void;
   onEdit?: (event: EventRow) => void;
   onDelete?: (eventId: string) => void;
 }
@@ -27,12 +28,14 @@ export function TimelineRow({
   metadata,
   activeStrategyList,
   activeStrategyParams,
-  highlightEventId,
+  selectedEventId,
+  onSelect,
   onEdit,
   onDelete,
 }: TimelineRowProps) {
+  const isHighlighted = selectedEventId === event.id.toString();
+
   if (event.source === 'custom') {
-    const isHighlighted = highlightEventId === event.id.toString();
     return (
       <TimelineRowCustom
         event={event}
@@ -54,6 +57,8 @@ export function TimelineRow({
       metadata={metadata}
       activeStrategyList={activeStrategyList}
       activeStrategyParams={activeStrategyParams}
+      isHighlighted={isHighlighted}
+      onSelect={onSelect}
     />
   );
 }

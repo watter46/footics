@@ -23,6 +23,9 @@ vi.mock('@/features/memo-overlay', () => ({
 }));
 
 vi.mock('@/features/analysis', () => ({
+  EventPitchSection: vi.fn(() => (
+    <div data-testid="event-pitch-section">EventPitchSection</div>
+  )),
   EventTimeline: vi.fn(
     ({ onEditMatchMemo }: { onEditMatchMemo: () => void }) => (
       <div data-testid="event-timeline">
@@ -292,5 +295,37 @@ describe('Dashboard - Ready State (Normal Display)', () => {
       }),
       undefined,
     );
+  });
+
+  it('renders KpiCards, EventPitchSection, and EventTimeline when timelineSource is whoscored', () => {
+    vi.mocked(useDashboard).mockReturnValue(
+      createMockDashboardReturn({
+        filters: {
+          ...createMockDashboardReturn().filters,
+          timelineSource: 'whoscored',
+        },
+      }),
+    );
+    render(<Dashboard matchId="match-123" />);
+
+    expect(screen.getByText('Events')).toBeInTheDocument();
+    expect(screen.getByTestId('event-pitch-section')).toBeInTheDocument();
+    expect(screen.getByTestId('event-timeline')).toBeInTheDocument();
+  });
+
+  it('hides EventPitchSection while rendering KpiCards and EventTimeline when timelineSource is custom', () => {
+    vi.mocked(useDashboard).mockReturnValue(
+      createMockDashboardReturn({
+        filters: {
+          ...createMockDashboardReturn().filters,
+          timelineSource: 'custom',
+        },
+      }),
+    );
+    render(<Dashboard matchId="match-123" />);
+
+    expect(screen.getByText('Events')).toBeInTheDocument();
+    expect(screen.queryByTestId('event-pitch-section')).not.toBeInTheDocument();
+    expect(screen.getByTestId('event-timeline')).toBeInTheDocument();
   });
 });

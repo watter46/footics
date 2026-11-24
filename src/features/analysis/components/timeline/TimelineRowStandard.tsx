@@ -18,6 +18,8 @@ export interface TimelineRowStandardProps {
   metadata: Match;
   activeStrategyList: EventStrategy[];
   activeStrategyParams: Record<string, Record<string, unknown>>;
+  isHighlighted?: boolean;
+  onSelect?: (eventId: string) => void;
 }
 
 export function TimelineRowStandard({
@@ -27,6 +29,8 @@ export function TimelineRowStandard({
   metadata,
   activeStrategyList,
   activeStrategyParams,
+  isHighlighted = false,
+  onSelect,
 }: TimelineRowStandardProps) {
   const { playerIdNameDictionary, teams } = metadata;
   const isHome = Number(event.team_id) === Number(teams.home.teamId);
@@ -39,10 +43,19 @@ export function TimelineRowStandard({
     return s.predicate(event, params);
   });
 
+  const receiverName = (() => {
+    if (!event.receiver_player_id) return null;
+    const ridStr = String(event.receiver_player_id).split('.')[0];
+    return playerIdNameDictionary[ridStr] ?? null;
+  })();
+
   return (
     <div
       data-index={index}
-      className="group flex items-center px-4 border-b border-white/[0.04] hover:bg-[#18181B] transition-colors"
+      onClick={onSelect ? () => onSelect(String(event.id)) : undefined}
+      className={`group flex items-center px-4 border-b border-white/[0.04] hover:bg-[#18181B] transition-colors ${
+        onSelect ? 'cursor-pointer' : ''
+      } ${isHighlighted ? 'bg-[#FF8100]/15 border-l-2 border-l-[#FF8100]' : ''}`}
       style={{ height: `${virtualRow.size}px` }}
     >
       {/* Time */}
@@ -65,6 +78,9 @@ export function TimelineRowStandard({
             name || <span className="opacity-50">Team Event ({pidStr})</span>
           );
         })()}
+        {receiverName && (
+          <span className="text-xs opacity-75 ml-1">→ {receiverName}</span>
+        )}
       </div>
 
       {/* Team */}
@@ -138,6 +154,7 @@ export function TimelineRowStandard({
           title={`Tactical戦術ボードを開く (${tacticalMinute}分)`}
           aria-label={`Open in Tactical at minute ${tacticalMinute}`}
           className="inline-flex"
+          onClick={(e) => e.stopPropagation()}
         >
           <Button
             type="button"

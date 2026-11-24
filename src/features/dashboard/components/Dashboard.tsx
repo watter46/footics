@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { EventTimeline } from '@/features/analysis';
+import { EventPitchSection, EventTimeline } from '@/features/analysis';
 import { DataManagementMenu } from '@/features/management';
 import { MemoOverlayModal, useMemoOverlayStore } from '@/features/memo-overlay';
 import { Sidebar } from '@/features/sidebar';
@@ -10,12 +10,14 @@ import { useDashboard } from '../hooks/use-dashboard';
 import {
   CacheRecoveryView,
   DashboardLoadingView,
+  KpiCards,
   TeamSummaryHeader,
 } from '../widgets';
 
 export default function Dashboard({ matchId }: { matchId: string }) {
   const d = useDashboard(matchId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const reset = useMemoOverlayStore((state) => state.reset);
   const setModalOpen = useMemoOverlayStore((state) => state.setModalOpen);
 
@@ -55,6 +57,11 @@ export default function Dashboard({ matchId }: { matchId: string }) {
   if (!d.metadata) return null;
 
   const activeFilterCount = countActiveFilters(d.filters);
+  const activeSelectedEventId =
+    selectedEventId !== null &&
+    d.events.some((e) => String(e.id) === selectedEventId)
+      ? selectedEventId
+      : null;
 
   return (
     <div className="flex h-screen w-full bg-[#0D0D0E] text-[#EDEDED] overflow-hidden font-sans">
@@ -92,6 +99,22 @@ export default function Dashboard({ matchId }: { matchId: string }) {
           }
         />
 
+        <KpiCards
+          events={d.events}
+          totalCount={d.totalCount}
+          metadata={d.metadata}
+        />
+
+        {d.filters.timelineSource !== 'custom' && (
+          <EventPitchSection
+            events={d.events}
+            metadata={d.metadata}
+            selectedTeam={d.filters.selectedTeam}
+            selectedEventId={activeSelectedEventId}
+            onSelectEvent={setSelectedEventId}
+          />
+        )}
+
         <EventTimeline
           events={d.events}
           totalCount={d.totalCount}
@@ -99,6 +122,8 @@ export default function Dashboard({ matchId }: { matchId: string }) {
           metadata={d.metadata}
           activeStrategies={d.filters.activeStrategies}
           activeStrategyParams={d.filters.activeStrategyParams}
+          selectedEventId={activeSelectedEventId}
+          onSelectEvent={setSelectedEventId}
           onEditCustomEvent={d.handleEditCustomEvent}
           onDeleteCustomEvent={d.handleDeleteCustomEvent}
           onEditMatchMemo={handleEditMatchMemo}

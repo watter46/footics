@@ -2,7 +2,7 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDownUp } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { eventStrategies } from '@/registry';
@@ -18,7 +18,8 @@ interface EventTimelineProps {
   metadata: Match;
   activeStrategies: Set<string>;
   activeStrategyParams: Record<string, Record<string, unknown>>;
-  highlightEventId?: string | null;
+  selectedEventId?: string | null;
+  onSelectEvent?: (eventId: string | null) => void;
   onEditCustomEvent?: (event: EventRow) => void;
   onDeleteCustomEvent?: (eventId: string) => void;
   onEditMatchMemo?: () => void;
@@ -33,7 +34,8 @@ export function EventTimeline({
   metadata,
   activeStrategies,
   activeStrategyParams,
-  highlightEventId,
+  selectedEventId,
+  onSelectEvent,
   onEditCustomEvent,
   onDeleteCustomEvent,
   onEditMatchMemo,
@@ -57,6 +59,16 @@ export function EventTimeline({
     estimateSize: () => 44,
     overscan: 10,
   });
+
+  useEffect(() => {
+    if (!selectedEventId) return;
+    const idx = sortedEvents.findIndex(
+      (ev) => String(ev.id) === selectedEventId,
+    );
+    if (idx !== -1) {
+      rowVirtualizer.scrollToIndex(idx, { align: 'center' });
+    }
+  }, [selectedEventId, sortedEvents, rowVirtualizer]);
 
   return (
     <div className="flex-1 flex flex-col relative">
@@ -139,7 +151,12 @@ export function EventTimeline({
                           metadata={metadata}
                           activeStrategyList={activeStrategyList}
                           activeStrategyParams={activeStrategyParams}
-                          highlightEventId={highlightEventId}
+                          selectedEventId={selectedEventId}
+                          onSelect={(eventId) =>
+                            onSelectEvent?.(
+                              selectedEventId === eventId ? null : eventId,
+                            )
+                          }
                           onEdit={onEditCustomEvent}
                           onDelete={onDeleteCustomEvent}
                         />

@@ -1,44 +1,5 @@
+import { getOptaZoneBounds } from '@/lib/opta-pitch-coords';
 import type { EventStrategy } from '../event-strategy';
-
-/**
- * ゾーン境界定義 (Opta 0-100 座標系)
- * X軸 (縦4分割): 0-25, 25-50, 50-75, 75-100
- * Y軸 (横5レーン): 0-20, 20-40, 40-60, 60-80, 80-100
- *
- * ゾーンインデックス (0-19):
- *   Y\X   0-25  25-50  50-75  75-100
- *   0-20:   0      1      2      3
- *  20-40:   4      5      6      7
- *  40-60:   8      9     10     11
- *  60-80:  12     13     14     15
- * 80-100:  16     17     18     19
- */
-const ZONE_X_BOUNDS = [
-  [0, 25],
-  [25, 50],
-  [50, 75],
-  [75, 100],
-] as const;
-
-const ZONE_Y_BOUNDS = [
-  [0, 20],
-  [20, 40],
-  [40, 60],
-  [60, 80],
-  [80, 100],
-] as const;
-
-/** ゾーンインデックスから X/Y 座標範囲を取得 */
-function getZoneBounds(zoneIndex: number) {
-  const yIdx = Math.floor(zoneIndex / 4);
-  const xIdx = zoneIndex % 4;
-  return {
-    xMin: ZONE_X_BOUNDS[xIdx][0],
-    xMax: ZONE_X_BOUNDS[xIdx][1],
-    yMin: ZONE_Y_BOUNDS[yIdx][0],
-    yMax: ZONE_Y_BOUNDS[yIdx][1],
-  };
-}
 
 /** 距離プリセット定義 (メートル) */
 const LENGTH_PRESETS: Record<string, { min: number; max: number }> = {
@@ -121,13 +82,16 @@ export const TargetedPassStrategy: EventStrategy = {
       const passEndY = Number.parseFloat(passEndYQ.value);
 
       const matchesZone = zone.some((zoneIdx: number) => {
-        const bounds = getZoneBounds(zoneIdx);
-        return (
-          passEndX >= bounds.xMin &&
-          passEndX < bounds.xMax &&
-          passEndY >= bounds.yMin &&
-          passEndY < bounds.yMax
-        );
+        const bounds = getOptaZoneBounds(zoneIdx);
+        const matchesX =
+          bounds.xMax === 100
+            ? passEndX >= bounds.xMin && passEndX <= 100
+            : passEndX >= bounds.xMin && passEndX < bounds.xMax;
+        const matchesY =
+          bounds.yMax === 100
+            ? passEndY >= bounds.yMin && passEndY <= 100
+            : passEndY >= bounds.yMin && passEndY < bounds.yMax;
+        return matchesX && matchesY;
       });
 
       if (!matchesZone) return false;
