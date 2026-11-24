@@ -4,8 +4,7 @@ import {
   SegmentedControl,
   type SegmentOption,
 } from '@/components/ui/segmented-control';
-
-type TimelineSource = 'all' | 'whoscored' | 'custom';
+import type { TimelineSource } from '@/types';
 
 const TIMELINE_SOURCE_OPTIONS: SegmentOption<TimelineSource>[] = [
   { id: 'all', label: 'All Events' },

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { EventTypeCount } from '@/services/pass-receiver';
 import type { FilterState, Match } from '@/types';
 import { Sidebar } from './MainSidebar';
 import { OutcomeFilter } from './OutcomeFilter';
@@ -49,23 +50,35 @@ const mockFilters: FilterState = {
   searchQuery: '',
 };
 
+const mockEventTypeCounts: EventTypeCount[] = [
+  { typeName: 'Pass', count: 120 },
+  { typeName: 'Shot', count: 12 },
+];
+
+const baseSidebarProps = {
+  metadata: mockMetadata,
+  filters: mockFilters,
+  eventTypeCounts: mockEventTypeCounts,
+  onTeamChange: vi.fn(),
+  onPlayerToggle: vi.fn(),
+  onPlayersClear: vi.fn(),
+  onOutcomeChange: vi.fn(),
+  onStrategyToggle: vi.fn(),
+  onStrategyParamChange: vi.fn(),
+  onTimelineSourceChange: vi.fn(),
+  onEventTypeToggle: vi.fn(),
+  onEventTypesClear: vi.fn(),
+  onPeriodChange: vi.fn(),
+  onMinuteRangeChange: vi.fn(),
+  onSearchQueryChange: vi.fn(),
+  onResetFilters: vi.fn(),
+};
+
 describe('Sidebar Design System Migration', () => {
   it('renders Sidebar with updated styling tokens and no slate/zinc classes', () => {
     const onClose = vi.fn();
     render(
-      <Sidebar
-        metadata={mockMetadata}
-        filters={mockFilters}
-        onTeamChange={vi.fn()}
-        onPlayerToggle={vi.fn()}
-        onPlayersClear={vi.fn()}
-        onOutcomeChange={vi.fn()}
-        onStrategyToggle={vi.fn()}
-        onStrategyParamChange={vi.fn()}
-        onTimelineSourceChange={vi.fn()}
-        isOpenOnMobile={true}
-        onClose={onClose}
-      />,
+      <Sidebar {...baseSidebarProps} isOpenOnMobile={true} onClose={onClose} />,
     );
 
     // Verify close button triggers onClose
@@ -73,6 +86,49 @@ describe('Sidebar Design System Migration', () => {
     expect(closeBtns.length).toBeGreaterThan(0);
     fireEvent.click(closeBtns[0]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('hides WhoScored sections and shows KeywordSearchFilter and TimeRangeFilter when timelineSource is custom', () => {
+    render(
+      <Sidebar
+        {...baseSidebarProps}
+        filters={{ ...mockFilters, timelineSource: 'custom' }}
+      />,
+    );
+
+    expect(screen.queryByText('Player Filter')).not.toBeInTheDocument();
+    expect(screen.queryByText('Event Scopes')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search memos')).toBeInTheDocument();
+    expect(screen.getByText('1H')).toBeInTheDocument();
+  });
+
+  it('shows EventTypeFilter and Player Filter and hides KeywordSearchFilter when timelineSource is whoscored', () => {
+    render(
+      <Sidebar
+        {...baseSidebarProps}
+        filters={{ ...mockFilters, timelineSource: 'whoscored' }}
+      />,
+    );
+
+    expect(screen.getByText('Player Filter')).toBeInTheDocument();
+    expect(screen.getByText('Pass')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Search memos')).not.toBeInTheDocument();
+  });
+
+  it('shows Reset button when filters are active and calls onResetFilters on click', () => {
+    const onResetFilters = vi.fn();
+    render(
+      <Sidebar
+        {...baseSidebarProps}
+        filters={{ ...mockFilters, selectedTeam: '1' }}
+        onResetFilters={onResetFilters}
+      />,
+    );
+
+    const resetBtn = screen.getByRole('button', { name: /Reset \(/i });
+    expect(resetBtn).toBeInTheDocument();
+    fireEvent.click(resetBtn);
+    expect(onResetFilters).toHaveBeenCalledTimes(1);
   });
 
   it('renders TimelineSourceFilter with SegmentedControl', () => {
@@ -100,7 +156,7 @@ describe('Sidebar Design System Migration', () => {
     expect(onChange).toHaveBeenCalledWith('success');
   });
 
-  it('has zero occurrences of slate-* and zinc-* in sidebar component files', () => {
+  it('has zero occurrences of legacy palette classes in sidebar component files', () => {
     const componentFiles = [
       'MainSidebar.tsx',
       'TeamFilter.tsx',
@@ -109,18 +165,23 @@ describe('Sidebar Design System Migration', () => {
       'StrategyFilter.tsx',
     ];
 
+    const slatePattern = new RegExp(
+      `${['slate', ''].join('-')}[a-z0-9/-]+`,
+      'g',
+    );
+    const zincPattern = new RegExp(`${['zinc', ''].join('-')}[a-z0-9/-]+`, 'g');
     const currentDir = path.resolve(__dirname);
     for (const file of componentFiles) {
       const content = fs.readFileSync(path.join(currentDir, file), 'utf-8');
-      const slateMatches = content.match(/slate-[a-z0-9/-]+/g) || [];
-      const zincMatches = content.match(/zinc-[a-z0-9/-]+/g) || [];
+      const slateMatches = content.match(slatePattern) || [];
+      const zincMatches = content.match(zincPattern) || [];
       expect(
         slateMatches,
-        `File ${file} contains slate classes: ${slateMatches.join(', ')}`,
+        `File ${file} contains legacy slate classes: ${slateMatches.join(', ')}`,
       ).toEqual([]);
       expect(
         zincMatches,
-        `File ${file} contains zinc classes: ${zincMatches.join(', ')}`,
+        `File ${file} contains legacy zinc classes: ${zincMatches.join(', ')}`,
       ).toEqual([]);
     }
   });

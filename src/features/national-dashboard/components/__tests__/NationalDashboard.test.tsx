@@ -7,8 +7,13 @@ vi.mock('../../hooks/use-national-dashboard', () => ({
   useNationalDashboard: vi.fn(),
 }));
 
+const sidebarSpy = vi.fn();
+
 vi.mock('@/features/sidebar', () => ({
-  Sidebar: () => <div data-testid="sidebar">Sidebar</div>,
+  Sidebar: (props: Record<string, unknown>) => {
+    sidebarSpy(props);
+    return <div data-testid="sidebar">Sidebar</div>;
+  },
 }));
 
 vi.mock('@/features/analysis', () => ({
@@ -77,5 +82,17 @@ describe('NationalDashboard', () => {
 
     expect(container.innerHTML).not.toMatch(/\bslate-[a-z0-9]/);
     expect(container.innerHTML).not.toMatch(/\bzinc-[a-z0-9]/);
+
+    expect(sidebarSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventTypeCounts: [],
+        onEventTypeToggle: expect.any(Function),
+        onEventTypesClear: expect.any(Function),
+        onPeriodChange: expect.any(Function),
+        onMinuteRangeChange: expect.any(Function),
+        onSearchQueryChange: expect.any(Function),
+        onResetFilters: expect.any(Function),
+      }),
+    );
   });
 });

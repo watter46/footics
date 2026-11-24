@@ -61,6 +61,7 @@ export default function Dashboard({ matchId }: { matchId: string }) {
       <Sidebar
         metadata={d.metadata}
         filters={d.filters}
+        eventTypeCounts={d.eventTypeCounts}
         onTeamChange={d.handleTeamChange}
         onPlayerToggle={d.handlePlayerToggle}
         onPlayersClear={d.handlePlayersClear}
@@ -68,6 +69,12 @@ export default function Dashboard({ matchId }: { matchId: string }) {
         onStrategyToggle={d.handleStrategyToggle}
         onStrategyParamChange={d.handleStrategyParamChange}
         onTimelineSourceChange={d.handleTimelineSourceChange}
+        onEventTypeToggle={d.handleEventTypeToggle}
+        onEventTypesClear={d.handleEventTypesClear}
+        onPeriodChange={d.handlePeriodChange}
+        onMinuteRangeChange={d.handleMinuteRangeChange}
+        onSearchQueryChange={d.handleSearchQueryChange}
+        onResetFilters={d.handleResetFilters}
         isOpenOnMobile={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />

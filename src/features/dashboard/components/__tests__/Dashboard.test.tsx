@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sidebar } from '@/features/sidebar';
 import type { Match } from '@/types';
 import { useDashboard } from '../../hooks/use-dashboard';
 import Dashboard from '../Dashboard';
@@ -270,5 +271,26 @@ describe('Dashboard - Ready State (Normal Display)', () => {
     fireEvent.click(screen.getByRole('button', { name: /edit match memo/i }));
     expect(mockReset).toHaveBeenCalledWith('MATCH');
     expect(mockSetModalOpen).toHaveBeenCalledWith(true);
+  });
+
+  it('passes new filter props and handlers to Sidebar', () => {
+    const dashboardReturn = createMockDashboardReturn({
+      eventTypeCounts: [{ typeName: 'Pass', count: 42 }],
+    });
+    vi.mocked(useDashboard).mockReturnValue(dashboardReturn);
+    render(<Dashboard matchId="match-123" />);
+
+    expect(Sidebar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventTypeCounts: dashboardReturn.eventTypeCounts,
+        onEventTypeToggle: dashboardReturn.handleEventTypeToggle,
+        onEventTypesClear: dashboardReturn.handleEventTypesClear,
+        onPeriodChange: dashboardReturn.handlePeriodChange,
+        onMinuteRangeChange: dashboardReturn.handleMinuteRangeChange,
+        onSearchQueryChange: dashboardReturn.handleSearchQueryChange,
+        onResetFilters: dashboardReturn.handleResetFilters,
+      }),
+      undefined,
+    );
   });
 });

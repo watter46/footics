@@ -44,6 +44,13 @@ export default function NationalDashboard({
         onStrategyToggle={d.handleStrategyToggle}
         onStrategyParamChange={d.handleStrategyParamChange}
         onTimelineSourceChange={d.handleTimelineSourceChange}
+        eventTypeCounts={d.eventTypeCounts}
+        onEventTypeToggle={d.handleEventTypeToggle}
+        onEventTypesClear={d.handleEventTypesClear}
+        onPeriodChange={d.handlePeriodChange}
+        onMinuteRangeChange={d.handleMinuteRangeChange}
+        onSearchQueryChange={d.handleSearchQueryChange}
+        onResetFilters={d.handleResetFilters}
         isOpenOnMobile={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
