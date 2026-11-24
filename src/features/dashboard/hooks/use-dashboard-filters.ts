@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { eventStrategies } from '@/registry';
 import type {
   FilterState,
   MinuteRange,
@@ -8,6 +9,40 @@ import type {
   PeriodFilter,
   TimelineSource,
 } from '@/types';
+
+export function clearPlayerStrategyParams(
+  activeStrategyParams: Record<string, Record<string, unknown>>,
+): Record<string, Record<string, unknown>> {
+  const playerParamIdsByStrategy = new Map<string, Set<string>>();
+  for (const strategy of eventStrategies) {
+    const playerParamIds = new Set(
+      (strategy.params ?? [])
+        .filter((param) => param.type === 'player')
+        .map((param) => param.id),
+    );
+    if (playerParamIds.size > 0) {
+      playerParamIdsByStrategy.set(strategy.id, playerParamIds);
+    }
+  }
+
+  const next: Record<string, Record<string, unknown>> = {};
+  for (const [strategyId, params] of Object.entries(activeStrategyParams)) {
+    const playerParamIds = playerParamIdsByStrategy.get(strategyId);
+    if (!playerParamIds) {
+      next[strategyId] = { ...params };
+      continue;
+    }
+
+    const filteredParams: Record<string, unknown> = {};
+    for (const [paramId, value] of Object.entries(params)) {
+      if (!playerParamIds.has(paramId)) {
+        filteredParams[paramId] = value;
+      }
+    }
+    next[strategyId] = filteredParams;
+  }
+  return next;
+}
 
 export function createInitialFilterState(
   defaultSource: TimelineSource = 'whoscored',
@@ -38,6 +73,9 @@ export function useDashboardFilters(
       ...prev,
       selectedTeam: teamId,
       selectedPlayers: new Set(),
+      activeStrategyParams: clearPlayerStrategyParams(
+        prev.activeStrategyParams,
+      ),
     }));
   }, []);
 
