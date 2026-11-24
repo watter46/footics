@@ -17,14 +17,16 @@ export function computeEventKpis(
   homeTeamId: number,
   awayTeamId: number,
 ): EventKpiSummary {
-  const whoscoredEvents = events.filter((e) => e.source === 'whoscored');
+  let whoscoredCount = 0;
   let successCount = 0;
   let homeCount = 0;
   let awayCount = 0;
   let shotCount = 0;
   let goalCount = 0;
 
-  for (const event of whoscoredEvents) {
+  for (const event of events) {
+    if (event.source !== 'whoscored') continue;
+    whoscoredCount += 1;
     if (event.outcome) {
       successCount += 1;
     }
@@ -42,8 +44,8 @@ export function computeEventKpis(
   }
 
   const successRate =
-    whoscoredEvents.length > 0
-      ? Math.round((successCount / whoscoredEvents.length) * 1000) / 10
+    whoscoredCount > 0
+      ? Math.round((successCount / whoscoredCount) * 1000) / 10
       : null;
 
   return {

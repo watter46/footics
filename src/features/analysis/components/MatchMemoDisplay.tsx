@@ -38,15 +38,12 @@ export function MatchMemoDisplay({
   return (
     <Card
       className={cn(
-        'relative group overflow-hidden transition-all duration-300 mb-4 sm:mb-6',
-        'bg-surface-l1/80 hover:bg-surface-l1 backdrop-blur-md',
+        'relative group overflow-hidden transition-colors mb-4 sm:mb-6',
+        'bg-surface-l1',
         'border border-white/[0.08] hover:border-accent-orange/30 rounded-xl sm:rounded-2xl p-4 sm:p-5 shadow-lg',
         className,
       )}
     >
-      {/* Decorative gradient */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-accent-orange/5 blur-[60px] pointer-events-none" />
-
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-3 sm:mb-4">
           <div className="flex items-center gap-2.5">

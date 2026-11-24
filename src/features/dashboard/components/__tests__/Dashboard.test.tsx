@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventPitchSection } from '@/features/analysis';
 import { Sidebar } from '@/features/sidebar';
 import type { Match } from '@/types';
 import { useDashboard } from '../../hooks/use-dashboard';
@@ -83,6 +84,19 @@ const mockMetadata: Match = {
 function createMockDashboardReturn(
   overrides?: Partial<ReturnType<typeof useDashboard>>,
 ): ReturnType<typeof useDashboard> {
+  const resolvedFilters = overrides?.filters ?? {
+    selectedPlayers: new Set<number>(),
+    selectedTeam: 'all',
+    outcomeFilter: 'all',
+    activeStrategies: new Set<string>(),
+    activeStrategyParams: {},
+    timelineSource: 'all',
+    selectedEventTypes: new Set<string>(),
+    periodFilter: 'all',
+    minuteRange: { min: null, max: null },
+    searchQuery: '',
+  };
+
   return {
     metadata: mockMetadata,
     status: 'ready',
@@ -92,18 +106,8 @@ function createMockDashboardReturn(
     isRestoring: false,
     restoreInputRef: { current: null },
     handleRestoreCache: vi.fn(),
-    filters: {
-      selectedPlayers: new Set<number>(),
-      selectedTeam: 'all',
-      outcomeFilter: 'all',
-      activeStrategies: new Set<string>(),
-      activeStrategyParams: {},
-      timelineSource: 'all',
-      selectedEventTypes: new Set<string>(),
-      periodFilter: 'all',
-      minuteRange: { min: null, max: null },
-      searchQuery: '',
-    },
+    filters: resolvedFilters,
+    appliedFilters: overrides?.appliedFilters ?? resolvedFilters,
     handleTeamChange: vi.fn(),
     handlePlayerToggle: vi.fn(),
     handlePlayersClear: vi.fn(),
@@ -327,5 +331,33 @@ describe('Dashboard - Ready State (Normal Display)', () => {
     expect(screen.getByText('Events')).toBeInTheDocument();
     expect(screen.queryByTestId('event-pitch-section')).not.toBeInTheDocument();
     expect(screen.getByTestId('event-timeline')).toBeInTheDocument();
+  });
+
+  it('passes immediate filters to Sidebar and deferred appliedFilters to EventPitchSection during transition', () => {
+    const baseFilters = createMockDashboardReturn().filters;
+    const immediateFilters = { ...baseFilters, selectedTeam: '100' };
+    const deferredFilters = { ...baseFilters, selectedTeam: 'all' };
+
+    vi.mocked(useDashboard).mockReturnValue(
+      createMockDashboardReturn({
+        filters: immediateFilters,
+        appliedFilters: deferredFilters,
+      }),
+    );
+
+    render(<Dashboard matchId="match-123" />);
+
+    expect(Sidebar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: immediateFilters,
+      }),
+      undefined,
+    );
+    expect(EventPitchSection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedTeam: 'all',
+      }),
+      undefined,
+    );
   });
 });

@@ -1,7 +1,6 @@
 'use client';
 
 import { Play } from 'lucide-react';
-import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatTimelineTime } from '@/lib/timeline-utils';
@@ -147,7 +146,7 @@ export function TimelineRowStandard({
 
       {/* Actions (Play / Tactical link) */}
       <div className="w-16 flex items-center justify-center shrink-0">
-        <Link
+        <a
           href={tacticalUrl}
           target="_blank"
           rel="noopener noreferrer"
@@ -164,7 +163,7 @@ export function TimelineRowStandard({
           >
             Play
           </Button>
-        </Link>
+        </a>
       </div>
     </div>
   );

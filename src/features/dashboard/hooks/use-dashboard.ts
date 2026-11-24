@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { useEvents } from '@/features/analysis';
 import { useCustomEventOperations } from './use-custom-event-operations';
 import { useDashboardFilters } from './use-dashboard-filters';
@@ -12,10 +12,11 @@ export function useDashboard(matchId: string) {
   const recovery = useMatchCacheRecovery();
   const customEvents = useCustomEventOperations(matchId);
   const filterOps = useDashboardFilters('whoscored');
+  const appliedFilters = useDeferredValue(filterOps.filters);
 
   const { events, totalCount, eventTypeCounts, isQuerying } = useEvents(
     matchId,
-    filterOps.filters,
+    appliedFilters,
   );
 
   return useMemo(
@@ -24,6 +25,7 @@ export function useDashboard(matchId: string) {
       ...recovery,
       ...filterOps,
       ...customEvents,
+      appliedFilters,
       events,
       totalCount,
       eventTypeCounts,
@@ -34,6 +36,7 @@ export function useDashboard(matchId: string) {
       recovery,
       filterOps,
       customEvents,
+      appliedFilters,
       events,
       totalCount,
       eventTypeCounts,

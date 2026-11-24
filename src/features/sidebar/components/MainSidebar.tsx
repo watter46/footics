@@ -85,15 +85,8 @@ export function Sidebar({
   const isCustomOnly = timelineSource === 'custom';
   const showKeywordSearch = timelineSource !== 'whoscored';
 
-  const currentPlayers: BasePlayer[] =
-    selectedTeam === 'all'
-      ? [...teams.home.players, ...teams.away.players]
-      : selectedTeam === teams.home.teamId.toString()
-        ? teams.home.players
-        : teams.away.players;
-
   const sidebarContent = (
-    <div className="w-80 max-w-[85vw] lg:w-80 h-full border-r border-white/[0.07] bg-[#121214] flex flex-col backdrop-blur-md overflow-hidden shrink-0">
+    <div className="w-80 max-w-[85vw] lg:w-80 h-full border-r border-white/[0.07] bg-[#121214] flex flex-col overflow-hidden shrink-0">
       {/* Fixed Header */}
       <div className="p-5 sm:p-6 pb-0 flex-shrink-0">
         <div className="flex items-center justify-between gap-3 mb-4">
@@ -195,7 +188,11 @@ export function Sidebar({
                   </>
                 ) : (
                   <FlatPlayerBadges
-                    players={currentPlayers}
+                    players={
+                      selectedTeam === teams.home.teamId.toString()
+                        ? teams.home.players
+                        : teams.away.players
+                    }
                     selectedPlayers={selectedPlayers}
                     onTogglePlayer={onPlayerToggle}
                   />

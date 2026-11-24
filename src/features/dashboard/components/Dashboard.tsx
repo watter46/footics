@@ -105,11 +105,11 @@ export default function Dashboard({ matchId }: { matchId: string }) {
           metadata={d.metadata}
         />
 
-        {d.filters.timelineSource !== 'custom' && (
+        {d.appliedFilters.timelineSource !== 'custom' && (
           <EventPitchSection
             events={d.events}
             metadata={d.metadata}
-            selectedTeam={d.filters.selectedTeam}
+            selectedTeam={d.appliedFilters.selectedTeam}
             selectedEventId={activeSelectedEventId}
             onSelectEvent={setSelectedEventId}
           />
@@ -120,8 +120,8 @@ export default function Dashboard({ matchId }: { matchId: string }) {
           totalCount={d.totalCount}
           isQuerying={d.isQuerying}
           metadata={d.metadata}
-          activeStrategies={d.filters.activeStrategies}
-          activeStrategyParams={d.filters.activeStrategyParams}
+          activeStrategies={d.appliedFilters.activeStrategies}
+          activeStrategyParams={d.appliedFilters.activeStrategyParams}
           selectedEventId={activeSelectedEventId}
           onSelectEvent={setSelectedEventId}
           onEditCustomEvent={d.handleEditCustomEvent}

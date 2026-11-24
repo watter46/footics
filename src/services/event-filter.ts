@@ -8,8 +8,9 @@ import type {
   TimelineSource,
 } from '@/types';
 
-const isTeamMatch = (event: EventRow, selectedTeam: string): boolean =>
-  selectedTeam === 'all' || event.team_id.toString() === selectedTeam;
+const isTeamMatch = (event: EventRow, selectedTeamId: number | null): boolean =>
+  selectedTeamId === null ||
+  (Number.isFinite(selectedTeamId) && event.team_id === selectedTeamId);
 
 const isSourceMatch = (
   event: EventRow,
@@ -58,16 +59,20 @@ const isMinuteRangeMatch = (
   return true;
 };
 
-const isSearchQueryMatch = (event: EventRow, searchQuery: string): boolean => {
-  const query = searchQuery.trim().toLowerCase();
-  if (query === '') return true;
+const isSearchQueryMatch = (
+  event: EventRow,
+  normalizedQuery: string,
+): boolean => {
+  if (normalizedQuery === '') return true;
 
   const label = event.custom_label?.toLowerCase() ?? '';
   const memo = event.custom_memo?.toLowerCase() ?? '';
   const typeName = event.type_name?.toLowerCase() ?? '';
 
   return (
-    label.includes(query) || memo.includes(query) || typeName.includes(query)
+    label.includes(normalizedQuery) ||
+    memo.includes(normalizedQuery) ||
+    typeName.includes(normalizedQuery)
   );
 };
 
@@ -103,13 +108,16 @@ export function filterEvents(
     searchQuery,
   } = filterState;
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const selectedTeamId = selectedTeam === 'all' ? null : Number(selectedTeam);
+
   if (timelineSource === 'custom') {
     return events.filter(
       (event) =>
         isSourceMatch(event, timelineSource) &&
         isPeriodMatch(event, periodFilter) &&
         isMinuteRangeMatch(event, minuteRange) &&
-        isSearchQueryMatch(event, searchQuery),
+        isSearchQueryMatch(event, normalizedQuery),
     );
   }
 
@@ -120,13 +128,13 @@ export function filterEvents(
   return events.filter(
     (event) =>
       isSourceMatch(event, timelineSource) &&
-      isTeamMatch(event, selectedTeam) &&
+      isTeamMatch(event, selectedTeamId) &&
       isOutcomeMatch(event, outcomeFilter) &&
       isPlayerMatch(event, selectedPlayers) &&
       isEventTypeMatch(event, selectedEventTypes) &&
       isPeriodMatch(event, periodFilter) &&
       isMinuteRangeMatch(event, minuteRange) &&
-      isSearchQueryMatch(event, searchQuery) &&
+      isSearchQueryMatch(event, normalizedQuery) &&
       isStrategyMatch(event, strategies, activeStrategyParams),
   );
 }
@@ -139,7 +147,13 @@ export function countEventsBySource(
   source: TimelineSource,
 ): number {
   if (source === 'all') return events.length;
-  return events.filter((event) => event.source === source).length;
+  let count = 0;
+  for (const event of events) {
+    if (event.source === source) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 /**

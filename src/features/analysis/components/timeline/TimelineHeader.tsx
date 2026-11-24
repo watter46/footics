@@ -2,7 +2,7 @@
 
 export function TimelineHeader() {
   return (
-    <div className="bg-surface-l1/90 backdrop-blur-md border-b border-white/[0.08] flex-shrink-0 sticky top-0 z-20">
+    <div className="bg-surface-l1 border-b border-white/[0.08] flex-shrink-0 sticky top-0 z-20">
       <div className="flex items-center h-10 px-4">
         <div className="w-28 text-white/60 font-medium tracking-wider text-xs uppercase">
           Time

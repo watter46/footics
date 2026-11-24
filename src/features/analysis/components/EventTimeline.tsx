@@ -42,10 +42,6 @@ export function EventTimeline({
 }: EventTimelineProps) {
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
-  const sortedEvents = useMemo(() => {
-    return sortOrder === 'desc' ? [...events].reverse() : events;
-  }, [events, sortOrder]);
-
   const activeStrategyList = useMemo(
     () => eventStrategies.filter((s) => activeStrategies.has(s.id)),
     [activeStrategies],
@@ -54,7 +50,7 @@ export function EventTimeline({
   const parentRef = useRef<HTMLDivElement>(null);
 
   const rowVirtualizer = useVirtualizer({
-    count: sortedEvents.length,
+    count: events.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 44,
     overscan: 10,
@@ -62,13 +58,13 @@ export function EventTimeline({
 
   useEffect(() => {
     if (!selectedEventId) return;
-    const idx = sortedEvents.findIndex(
-      (ev) => String(ev.id) === selectedEventId,
-    );
-    if (idx !== -1) {
-      rowVirtualizer.scrollToIndex(idx, { align: 'center' });
+    const rawIdx = events.findIndex((ev) => String(ev.id) === selectedEventId);
+    if (rawIdx !== -1) {
+      const scrollIdx =
+        sortOrder === 'desc' ? events.length - 1 - rawIdx : rawIdx;
+      rowVirtualizer.scrollToIndex(scrollIdx, { align: 'center' });
     }
-  }, [selectedEventId, sortedEvents, rowVirtualizer]);
+  }, [selectedEventId, events, sortOrder, rowVirtualizer]);
 
   return (
     <div className="flex-1 flex flex-col relative">
@@ -110,12 +106,12 @@ export function EventTimeline({
       </header>
 
       {/* Table Container */}
-      <Card className="flex-1 flex flex-col bg-surface-l1/80 border-white/[0.08] backdrop-blur-xl relative z-10 shadow-2xl overflow-hidden">
+      <Card className="flex-1 flex flex-col bg-surface-l1 border-white/[0.08] transition-none relative z-10 shadow-2xl overflow-hidden">
         <CardContent className="p-0 flex-1 flex flex-col min-h-0 overflow-x-auto">
           <div className="min-w-[640px] flex-1 flex flex-col min-h-0">
             <TimelineHeader />
 
-            {sortedEvents.length === 0 ? (
+            {events.length === 0 ? (
               <div className="flex items-center justify-center h-64 text-white/40 text-sm">
                 No events found for given filters.
               </div>
@@ -129,7 +125,11 @@ export function EventTimeline({
                   }}
                 >
                   {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                    const event = sortedEvents[virtualRow.index];
+                    const rawIndex =
+                      sortOrder === 'desc'
+                        ? events.length - 1 - virtualRow.index
+                        : virtualRow.index;
+                    const event = events[rawIndex];
                     return (
                       <div
                         key={event.id}

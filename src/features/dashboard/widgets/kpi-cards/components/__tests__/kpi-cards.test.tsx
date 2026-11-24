@@ -93,6 +93,27 @@ describe('computeEventKpis', () => {
       goalCount: 0,
     });
   });
+
+  it('excludes custom events from successRate and team counts while including them in filteredCount', () => {
+    const events: EventRow[] = [
+      makeEvent({ id: '1', team_id: 10, outcome: true, source: 'whoscored' }),
+      makeEvent({ id: '2', team_id: 20, outcome: false, source: 'whoscored' }),
+      makeEvent({ id: '3', team_id: 10, outcome: true, source: 'custom' }),
+    ];
+
+    const result = computeEventKpis(events, 10, 10, 20);
+
+    expect(result).toEqual({
+      filteredCount: 3,
+      totalCount: 10,
+      successCount: 1,
+      successRate: 50,
+      homeCount: 1,
+      awayCount: 1,
+      shotCount: 0,
+      goalCount: 0,
+    });
+  });
 });
 
 describe('KpiCards', () => {

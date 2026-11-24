@@ -1,7 +1,6 @@
 'use client';
 
 import { Pencil, Play, Trash2 } from 'lucide-react';
-import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getEventMetadata } from '@/lib/event-definitions';
@@ -74,7 +73,7 @@ export function TimelineRowCustom({
         </span>
       </div>
       <div className="flex items-center gap-1 sm:gap-2 pr-2 sm:pr-4 shrink-0">
-        <Link
+        <a
           href={tacticalUrl}
           target="_blank"
           rel="noopener noreferrer"
@@ -90,7 +89,7 @@ export function TimelineRowCustom({
           >
             Play
           </Button>
-        </Link>
+        </a>
         <button
           type="button"
           onClick={() => onEdit?.(event)}
