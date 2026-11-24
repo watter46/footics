@@ -46,7 +46,7 @@ function toPositionType(category: string): PositionType {
   return 'MID';
 }
 
-function sortPlayersByPosition(players: BasePlayer[]): BasePlayer[] {
+export function sortPlayersByPosition(players: BasePlayer[]): BasePlayer[] {
   return [...players].sort(
     (a, b) =>
       (POSITION_ORDER[a.position ?? ''] ?? 99) -

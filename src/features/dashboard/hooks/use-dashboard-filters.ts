@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { eventStrategies } from '@/registry';
+import { normalizePlayerConnectionParam } from '@/registry/event-strategy';
 import type {
   FilterState,
   MinuteRange,
@@ -13,33 +14,40 @@ import type {
 export function clearPlayerStrategyParams(
   activeStrategyParams: Record<string, Record<string, unknown>>,
 ): Record<string, Record<string, unknown>> {
-  const playerParamIdsByStrategy = new Map<string, Set<string>>();
+  const connectionParamIdsByStrategy = new Map<string, Set<string>>();
   for (const strategy of eventStrategies) {
-    const playerParamIds = new Set(
+    const connectionParamIds = new Set(
       (strategy.params ?? [])
-        .filter((param) => param.type === 'player')
+        .filter((param) => param.type === 'player-connection')
         .map((param) => param.id),
     );
-    if (playerParamIds.size > 0) {
-      playerParamIdsByStrategy.set(strategy.id, playerParamIds);
+    if (connectionParamIds.size > 0) {
+      connectionParamIdsByStrategy.set(strategy.id, connectionParamIds);
     }
   }
 
   const next: Record<string, Record<string, unknown>> = {};
   for (const [strategyId, params] of Object.entries(activeStrategyParams)) {
-    const playerParamIds = playerParamIdsByStrategy.get(strategyId);
-    if (!playerParamIds) {
+    const connectionParamIds = connectionParamIdsByStrategy.get(strategyId);
+    if (!connectionParamIds) {
       next[strategyId] = { ...params };
       continue;
     }
 
-    const filteredParams: Record<string, unknown> = {};
+    const nextParams: Record<string, unknown> = {};
     for (const [paramId, value] of Object.entries(params)) {
-      if (!playerParamIds.has(paramId)) {
-        filteredParams[paramId] = value;
+      if (connectionParamIds.has(paramId)) {
+        const normalized = normalizePlayerConnectionParam(value);
+        nextParams[paramId] = {
+          from: [],
+          to: [],
+          bidirectional: normalized.bidirectional,
+        };
+      } else {
+        nextParams[paramId] = value;
       }
     }
-    next[strategyId] = filteredParams;
+    next[strategyId] = nextParams;
   }
   return next;
 }

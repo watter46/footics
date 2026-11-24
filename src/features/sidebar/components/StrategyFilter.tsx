@@ -6,13 +6,14 @@ import { LengthInput } from '@/components/ui/length-input';
 import { ZonePicker } from '@/components/ui/zone-picker';
 import { eventStrategies } from '@/registry';
 import type { Match } from '@/types';
-import { StrategyPlayerParams } from './strategy-player-params';
+import { StrategyPlayerConnectionParam } from './strategy-player-connection-param';
 
 interface StrategyFilterProps {
   activeStrategies: Set<string>;
   activeStrategyParams: Record<string, Record<string, unknown>>;
   teams: Match['teams'];
   selectedTeam: string;
+  hasActivePlayerFilter?: boolean;
   onStrategyToggle: (strategyId: string) => void;
   onStrategyParamChange: (
     strategyId: string,
@@ -26,6 +27,7 @@ export function StrategyFilter({
   activeStrategyParams,
   teams,
   selectedTeam,
+  hasActivePlayerFilter,
   onStrategyToggle,
   onStrategyParamChange,
 }: StrategyFilterProps) {
@@ -56,22 +58,21 @@ export function StrategyFilter({
               {/* Strategy Parameters */}
               {isActive && strategy.params && strategy.params.length > 0 && (
                 <div className="mt-2 ml-2 pl-3 border-l-2 border-fuchsia-600/40 space-y-3">
-                  {(() => {
-                    const playerParams = strategy.params.filter(
-                      (p) => p.type === 'player',
-                    );
-                    return playerParams.length > 0 ? (
-                      <StrategyPlayerParams
-                        strategyId={strategy.id}
-                        params={playerParams}
-                        strategyParams={strategyParams}
-                        teams={teams}
-                        selectedTeam={selectedTeam}
-                        onParamChange={onStrategyParamChange}
-                      />
-                    ) : null;
-                  })()}
                   {strategy.params.map((param) => {
+                    if (param.type === 'player-connection') {
+                      return (
+                        <StrategyPlayerConnectionParam
+                          key={param.id}
+                          strategyId={strategy.id}
+                          paramId={param.id}
+                          value={strategyParams[param.id]}
+                          teams={teams}
+                          selectedTeam={selectedTeam}
+                          hasActivePlayerFilter={hasActivePlayerFilter}
+                          onParamChange={onStrategyParamChange}
+                        />
+                      );
+                    }
                     if (param.type === 'length') {
                       return (
                         <div key={param.id}>

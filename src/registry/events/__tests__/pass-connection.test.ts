@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eventStrategies } from '@/registry';
+import { normalizePlayerConnectionParam } from '@/registry/event-strategy';
 import { filterEvents } from '@/services/event-filter';
 import type { EventRow, FilterState } from '@/types';
 import { PassConnectionStrategy } from '../pass-connection';
@@ -48,6 +49,47 @@ function createFilterState(overrides: Partial<FilterState> = {}): FilterState {
   };
 }
 
+describe('normalizePlayerConnectionParam', () => {
+  it('returns default value for undefined or null', () => {
+    expect(normalizePlayerConnectionParam(undefined)).toEqual({
+      from: [],
+      to: [],
+      bidirectional: false,
+    });
+    expect(normalizePlayerConnectionParam(null)).toEqual({
+      from: [],
+      to: [],
+      bidirectional: false,
+    });
+  });
+
+  it('filters non-finite numbers, deduplicates IDs, and normalizes bidirectional', () => {
+    expect(
+      normalizePlayerConnectionParam({
+        from: [10, Number.NaN, 10, '20', 11],
+        to: [20, Number.POSITIVE_INFINITY, 20, null],
+        bidirectional: true,
+      }),
+    ).toEqual({
+      from: [10, 11],
+      to: [20],
+      bidirectional: true,
+    });
+
+    expect(
+      normalizePlayerConnectionParam({
+        from: 'invalid',
+        to: [30],
+        bidirectional: 'true',
+      }),
+    ).toEqual({
+      from: [],
+      to: [30],
+      bidirectional: false,
+    });
+  });
+});
+
 describe('PassConnectionStrategy', () => {
   it('is registered in eventStrategies', () => {
     expect(eventStrategies.some((s) => s.id === 'pass-connection')).toBe(true);
@@ -62,110 +104,156 @@ describe('PassConnectionStrategy', () => {
       expect(PassConnectionStrategy.predicate(failedPass, {})).toBe(false);
     });
 
-    it('returns true for any completed pass when params are empty or null', () => {
+    it('returns true for any completed pass when params are empty or arrays are empty', () => {
       const passWithReceiver = createEvent({ receiver_player_id: 20 });
       const passWithoutReceiver = createEvent({ receiver_player_id: null });
 
       expect(PassConnectionStrategy.predicate(passWithReceiver, {})).toBe(true);
       expect(
         PassConnectionStrategy.predicate(passWithoutReceiver, {
-          passer: null,
-          receiver: null,
+          connection: { from: [], to: [], bidirectional: false },
         }),
       ).toBe(true);
     });
 
-    it('filters by passer only when only passer is specified', () => {
-      const match = createEvent({ player_id: 10, receiver_player_id: 20 });
-      const other = createEvent({ player_id: 20, receiver_player_id: 10 });
-
-      expect(PassConnectionStrategy.predicate(match, { passer: 10 })).toBe(
-        true,
-      );
-      expect(PassConnectionStrategy.predicate(other, { passer: 10 })).toBe(
-        false,
-      );
-    });
-
-    it('filters by receiver only when only receiver is specified', () => {
-      const match = createEvent({ player_id: 10, receiver_player_id: 20 });
-      const nullReceiver = createEvent({
-        player_id: 10,
-        receiver_player_id: null,
-      });
-      const otherReceiver = createEvent({
-        player_id: 10,
-        receiver_player_id: 30,
-      });
-
-      expect(PassConnectionStrategy.predicate(match, { receiver: 20 })).toBe(
-        true,
-      );
-      expect(
-        PassConnectionStrategy.predicate(nullReceiver, { receiver: 20 }),
-      ).toBe(false);
-      expect(
-        PassConnectionStrategy.predicate(otherReceiver, { receiver: 20 }),
-      ).toBe(false);
-    });
-
-    it('filters by both passer and receiver directionally', () => {
-      const forward = createEvent({ player_id: 10, receiver_player_id: 20 });
-      const reverse = createEvent({ player_id: 20, receiver_player_id: 10 });
+    it('filters one-way with multiple players', () => {
+      const params = {
+        connection: { from: [10, 11], to: [20, 21], bidirectional: false },
+      };
 
       expect(
-        PassConnectionStrategy.predicate(forward, { passer: 10, receiver: 20 }),
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 10, receiver_player_id: 21 }),
+          params,
+        ),
       ).toBe(true);
       expect(
-        PassConnectionStrategy.predicate(reverse, { passer: 10, receiver: 20 }),
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 20, receiver_player_id: 10 }),
+          params,
+        ),
+      ).toBe(false);
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 10, receiver_player_id: 30 }),
+          params,
+        ),
+      ).toBe(false);
+    });
+
+    it('filters bidirectionally with multiple players', () => {
+      const params = {
+        connection: { from: [10, 11], to: [20, 21], bidirectional: true },
+      };
+
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 10, receiver_player_id: 21 }),
+          params,
+        ),
+      ).toBe(true);
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 21, receiver_player_id: 11 }),
+          params,
+        ),
+      ).toBe(true);
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 10, receiver_player_id: 11 }),
+          params,
+        ),
+      ).toBe(false);
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 30, receiver_player_id: 20 }),
+          params,
+        ),
+      ).toBe(false);
+    });
+
+    it('filters bidirectionally when one side is empty', () => {
+      const fromOnly = {
+        connection: { from: [10], to: [], bidirectional: true },
+      };
+      const toOnly = {
+        connection: { from: [], to: [10], bidirectional: true },
+      };
+
+      for (const params of [fromOnly, toOnly]) {
+        expect(
+          PassConnectionStrategy.predicate(
+            createEvent({ player_id: 10, receiver_player_id: 99 }),
+            params,
+          ),
+        ).toBe(true);
+        expect(
+          PassConnectionStrategy.predicate(
+            createEvent({ player_id: 99, receiver_player_id: 10 }),
+            params,
+          ),
+        ).toBe(true);
+        expect(
+          PassConnectionStrategy.predicate(
+            createEvent({ player_id: 20, receiver_player_id: 30 }),
+            params,
+          ),
+        ).toBe(false);
+      }
+    });
+
+    it('filters within same group when from and to overlap', () => {
+      const params = {
+        connection: { from: [10, 11], to: [10, 11], bidirectional: true },
+      };
+
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 10, receiver_player_id: 11 }),
+          params,
+        ),
+      ).toBe(true);
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 11, receiver_player_id: 10 }),
+          params,
+        ),
+      ).toBe(true);
+      expect(
+        PassConnectionStrategy.predicate(
+          createEvent({ player_id: 10, receiver_player_id: 20 }),
+          params,
+        ),
       ).toBe(false);
     });
   });
 
   describe('filterEvents integration', () => {
-    it('filters events by pass-connection strategy and combines with selectedPlayers via AND', () => {
-      const e1 = createEvent({
-        id: 'e1',
+    it('excludes reverse passes whose passer is not in selectedPlayers via AND combination', () => {
+      const forward = createEvent({
+        id: 'forward',
         player_id: 10,
         receiver_player_id: 20,
       });
-      const e2 = createEvent({
-        id: 'e2',
-        player_id: 10,
-        receiver_player_id: 30,
-      });
-      const e3 = createEvent({
-        id: 'e3',
+      const reverse = createEvent({
+        id: 'reverse',
         player_id: 20,
         receiver_player_id: 10,
       });
-      const e4 = createEvent({
-        id: 'e4',
-        player_id: 10,
-        receiver_player_id: 20,
-        outcome: false,
-      });
 
       const filtered = filterEvents(
-        [e1, e2, e3, e4],
+        [forward, reverse],
         createFilterState({
+          selectedPlayers: new Set([10]),
           activeStrategyParams: {
-            'pass-connection': { passer: 10, receiver: 20 },
+            'pass-connection': {
+              connection: { from: [10], to: [20], bidirectional: true },
+            },
           },
         }),
       );
-      expect(filtered.map((e) => e.id)).toEqual(['e1']);
 
-      const withSelectedPlayers = filterEvents(
-        [e1, e2, e3, e4],
-        createFilterState({
-          selectedPlayers: new Set([30]),
-          activeStrategyParams: {
-            'pass-connection': { passer: 10 },
-          },
-        }),
-      );
-      expect(withSelectedPlayers).toEqual([]);
+      expect(filtered.map((e) => e.id)).toEqual(['forward']);
     });
   });
 });

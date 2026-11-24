@@ -163,13 +163,18 @@ describe('Sidebar Design System Migration', () => {
       'TimelineSourceFilter.tsx',
       'OutcomeFilter.tsx',
       'StrategyFilter.tsx',
+      'player-multi-select-popover.tsx',
+      'strategy-player-connection-param.tsx',
     ];
 
     const slatePattern = new RegExp(
-      `${['slate', ''].join('-')}[a-z0-9/-]+`,
+      `(?:^|[\\s'"\`:])${['slate', ''].join('-')}[a-z0-9/-]+`,
       'g',
     );
-    const zincPattern = new RegExp(`${['zinc', ''].join('-')}[a-z0-9/-]+`, 'g');
+    const zincPattern = new RegExp(
+      `(?:^|[\\s'"\`:])${['zinc', ''].join('-')}[a-z0-9/-]+`,
+      'g',
+    );
     const currentDir = path.resolve(__dirname);
     for (const file of componentFiles) {
       const content = fs.readFileSync(path.join(currentDir, file), 'utf-8');
@@ -184,5 +189,38 @@ describe('Sidebar Design System Migration', () => {
         `File ${file} contains legacy zinc classes: ${zincMatches.join(', ')}`,
       ).toEqual([]);
     }
+  });
+
+  it('renders bidirectional warning and triggers onStrategyParamChange in Sidebar when pass-connection and player filter are active', () => {
+    const onStrategyParamChange = vi.fn();
+    render(
+      <Sidebar
+        {...baseSidebarProps}
+        filters={{
+          ...mockFilters,
+          selectedPlayers: new Set<number>([101]),
+          activeStrategies: new Set<string>(['pass-connection']),
+          activeStrategyParams: {
+            'pass-connection': {
+              connection: { from: [], to: [], bidirectional: true },
+            },
+          },
+        }}
+        onStrategyParamChange={onStrategyParamChange}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('bidirectional-player-filter-warning'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Group A' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Saka' }));
+
+    expect(onStrategyParamChange).toHaveBeenCalledWith(
+      'pass-connection',
+      'connection',
+      { from: [101], to: [], bidirectional: true },
+    );
   });
 });

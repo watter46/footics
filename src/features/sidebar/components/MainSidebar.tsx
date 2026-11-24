@@ -224,6 +224,7 @@ export function Sidebar({
               activeStrategyParams={activeStrategyParams}
               teams={teams}
               selectedTeam={selectedTeam}
+              hasActivePlayerFilter={selectedPlayers.size > 0}
               onStrategyToggle={onStrategyToggle}
               onStrategyParamChange={onStrategyParamChange}
             />
