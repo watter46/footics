@@ -46,6 +46,7 @@ export interface MultiSlideVideoExportOptions {
   quality?: 'low' | 'medium' | 'high';
   bitrate?: number;
   h264Profile?: 'baseline' | 'main' | 'high';
+  fullCodecString?: string;
   transitionDurationMs?: number;
   pauseMs?: number;
   easing?: DomainSlide['easing'];
@@ -136,6 +137,8 @@ export async function exportMultiSlideMp4Video(
       scale: options.scale ?? 1,
       quality: options.quality ?? 'high',
       bitrate: options.bitrate,
+      h264Profile: options.h264Profile,
+      fullCodecString: options.fullCodecString,
       keyFrameIntervalSec: options.keyFrameIntervalSec ?? 2,
       latencyMode: options.latencyMode ?? 'realtime',
       maxQueueSize: options.maxQueueSize ?? 60,
@@ -218,6 +221,8 @@ export async function exportMultiSlideWebmVideo(
       scale: options.scale ?? 1,
       quality: options.quality ?? 'high',
       bitrate: options.bitrate,
+      h264Profile: options.h264Profile,
+      fullCodecString: options.fullCodecString,
       keyFrameIntervalSec: options.keyFrameIntervalSec ?? 2,
       latencyMode: options.latencyMode ?? 'realtime',
       maxQueueSize: options.maxQueueSize ?? 60,

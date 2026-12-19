@@ -21,7 +21,7 @@ export interface IosEncoderPreset {
   readonly maxQueueSize: number;
   readonly bitrateMbps: 24 | 14;
   readonly fps: 60;
-  readonly latencyMode: 'quality';
+  readonly latencyMode: 'realtime';
   readonly keyFrameIntervalSec: 2 | 1;
 }
 
@@ -34,7 +34,7 @@ export const IOS_PRESET_24MBPS: IosEncoderPreset = {
   maxQueueSize: 2,
   bitrateMbps: 24,
   fps: 60,
-  latencyMode: 'quality',
+  latencyMode: 'realtime',
   keyFrameIntervalSec: 2,
 };
 
@@ -47,7 +47,7 @@ export const IOS_PRESET_14MBPS: IosEncoderPreset = {
   maxQueueSize: 2,
   bitrateMbps: 14,
   fps: 60,
-  latencyMode: 'quality',
+  latencyMode: 'realtime',
   keyFrameIntervalSec: 1,
 };
 

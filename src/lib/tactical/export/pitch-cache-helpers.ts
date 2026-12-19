@@ -3,6 +3,19 @@ import type { AnyCanvasRenderingContext2D } from './renderers/renderer-context';
 export interface PitchCacheEntry {
   key: string;
   canvas: OffscreenCanvas | HTMLCanvasElement;
+  ctx: AnyCanvasRenderingContext2D;
+  width: number;
+  height: number;
+}
+
+export function releasePitchCacheEntry(entry: PitchCacheEntry | null): void {
+  if (!entry) return;
+  try {
+    entry.canvas.width = 0;
+    entry.canvas.height = 0;
+  } catch {
+    /* ignore */
+  }
 }
 
 export function wrapContextSafe(

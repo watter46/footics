@@ -81,14 +81,14 @@ export async function exportVideoWithMediabunny(
     codec,
     bitrate,
     keyFrameInterval,
-    latencyMode: options.latencyMode ?? 'quality',
+    latencyMode: options.latencyMode ?? 'realtime',
     hardwareAcceleration: 'prefer-hardware',
     ...(options.fullCodecString
       ? { fullCodecString: options.fullCodecString }
       : {}),
   });
 
-  output.addVideoTrack(canvasSource);
+  output.addVideoTrack(canvasSource, { frameRate: options.fps });
   await output.start();
 
   const fps = options.fps;
@@ -120,6 +120,7 @@ export async function exportVideoWithMediabunny(
       : undefined;
 
   try {
+    let lastRenderedPaused = false;
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
       if (options.checkCancelled?.()) {
         await output.cancel();
@@ -142,7 +143,11 @@ export async function exportVideoWithMediabunny(
         );
 
         const shouldSkipRender =
-          frameIdx > 0 && isPaused && !hasDynamicEffect && !hasDirectorCamera;
+          frameIdx > 0 &&
+          isPaused &&
+          lastRenderedPaused &&
+          !hasDynamicEffect &&
+          !hasDirectorCamera;
 
         if (!shouldSkipRender) {
           renderTacticalPhaseFrameToCanvas({
@@ -166,6 +171,7 @@ export async function exportVideoWithMediabunny(
             teamVisibility: options.teamVisibility,
             applyEffects: true,
           });
+          lastRenderedPaused = isPaused;
         }
       } else {
         await options.onRenderFrame?.(timeMs);

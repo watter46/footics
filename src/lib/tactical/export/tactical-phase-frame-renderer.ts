@@ -29,6 +29,7 @@ import {
 import {
   createPitchCanvasAndContext,
   type PitchCacheEntry,
+  releasePitchCacheEntry,
 } from './pitch-cache-helpers';
 import {
   _resetSharedOffscreenCanvas,
@@ -45,6 +46,11 @@ import { calculateBoundaryCrop, isBoundaryCropActive } from './video-crop-calc';
 export { _resetSharedOffscreenCanvas };
 
 let pitchCache: PitchCacheEntry | null = null;
+
+export function _resetPitchCache(): void {
+  releasePitchCacheEntry(pitchCache);
+  pitchCache = null;
+}
 
 export interface RenderTacticalPhaseFrameOptions {
   ctx: AnyCanvasRenderingContext2D;
@@ -195,6 +201,28 @@ export function renderTacticalPhaseFrameToCanvas(
 
   let pitchDrawn = false;
   if (pitchCache && pitchCache.key === cacheKey) {
+    pitchDrawn = true;
+  } else if (
+    pitchCache &&
+    pitchCache.width === baseWidth &&
+    pitchCache.height === baseHeight
+  ) {
+    pitchCache.ctx.clearRect(0, 0, baseWidth, baseHeight);
+    drawPitchTo(pitchCache.ctx);
+    pitchCache.key = cacheKey;
+    pitchDrawn = true;
+  } else {
+    releasePitchCacheEntry(pitchCache);
+    const created = createPitchCanvasAndContext(baseWidth, baseHeight);
+    pitchCache = created
+      ? { key: cacheKey, ...created, width: baseWidth, height: baseHeight }
+      : null;
+    if (pitchCache) {
+      drawPitchTo(pitchCache.ctx);
+      pitchDrawn = true;
+    }
+  }
+  if (pitchDrawn && pitchCache) {
     ctx.drawImage(
       pitchCache.canvas as CanvasImageSource,
       0,
@@ -202,23 +230,9 @@ export function renderTacticalPhaseFrameToCanvas(
       baseWidth,
       baseHeight,
     );
-    pitchDrawn = true;
   } else {
-    const created = createPitchCanvasAndContext(baseWidth, baseHeight);
-    if (created) {
-      drawPitchTo(created.ctx);
-      pitchCache = { key: cacheKey, canvas: created.canvas };
-      ctx.drawImage(
-        created.canvas as CanvasImageSource,
-        0,
-        0,
-        baseWidth,
-        baseHeight,
-      );
-      pitchDrawn = true;
-    }
+    drawPitchTo(ctx);
   }
-  if (!pitchDrawn) drawPitchTo(ctx);
 
   let players = evaluated.slide.players;
   if (teamVisibility === 'home' || teamVisibility === 'away') {

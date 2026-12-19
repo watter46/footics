@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  IOS_PRESET_14MBPS,
+  IOS_PRESET_24MBPS,
+} from '@/features/tactical-unified/panels/export/ios-export-presets';
 import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { DomainPlayer } from '@/lib/types/tactical/domain-entities';
 import type { DomainSlide } from '@/lib/types/tactical/domain-hierarchy';
@@ -12,6 +16,10 @@ import {
   exportMultiSlideWebmVideo,
   matchSlidePlayers,
 } from '../export/tactical-video-exporter';
+
+const capturedCanvasSourceConfigs: Array<Record<string, unknown>> = [];
+const capturedVideoTrackOptions: Array<Record<string, unknown> | undefined> =
+  [];
 
 vi.mock('mediabunny', () => {
   class MockBufferTarget {
@@ -27,8 +35,9 @@ vi.mock('mediabunny', () => {
       this.options = options;
     }
 
-    addVideoTrack(track: any) {
+    addVideoTrack(track: any, trackOptions?: Record<string, unknown>) {
       this.tracks.push(track);
+      capturedVideoTrackOptions.push(trackOptions);
       return track;
     }
 
@@ -57,6 +66,7 @@ vi.mock('mediabunny', () => {
     constructor(canvas: any, config: any) {
       this.canvas = canvas;
       this.config = config;
+      capturedCanvasSourceConfigs.push(config);
     }
 
     async add(timestamp: number, duration?: number) {
@@ -624,6 +634,69 @@ describe('tactical-video-exporter', () => {
       expect(mockMarble.close).toHaveBeenCalled();
 
       preloadMarbleSpy.mockRestore();
+
+      delete (globalThis as unknown as { EncodedVideoChunk?: unknown })
+        .EncodedVideoChunk;
+      delete (globalThis as unknown as { VideoEncoder?: unknown }).VideoEncoder;
+      delete (globalThis as unknown as { VideoFrame?: unknown }).VideoFrame;
+      delete (globalThis as unknown as { OffscreenCanvas?: unknown })
+        .OffscreenCanvas;
+    });
+
+    it('uses realtime latencyMode and avc1.64002a codec for iOS presets', () => {
+      expect(IOS_PRESET_24MBPS.latencyMode).toBe('realtime');
+      expect(IOS_PRESET_24MBPS.codec).toBe('avc1.64002a');
+      expect(IOS_PRESET_14MBPS.latencyMode).toBe('realtime');
+      expect(IOS_PRESET_14MBPS.codec).toBe('avc1.64002a');
+    });
+
+    it('forwards fullCodecString, latencyMode, bitrate to CanvasSource and fps as frameRate to addVideoTrack', async () => {
+      capturedCanvasSourceConfigs.length = 0;
+      capturedVideoTrackOptions.length = 0;
+
+      (
+        globalThis as unknown as { EncodedVideoChunk: unknown }
+      ).EncodedVideoChunk = MockEncodedVideoChunk;
+      (globalThis as unknown as { VideoEncoder: unknown }).VideoEncoder =
+        MockVideoEncoder;
+      (globalThis as unknown as { VideoFrame: unknown }).VideoFrame =
+        MockVideoFrame;
+      (globalThis as unknown as { OffscreenCanvas: unknown }).OffscreenCanvas =
+        MockOffscreenCanvas;
+
+      const slides = [
+        createSampleSlide(
+          's1',
+          [createMockPlayer('p1', 'home', 20, 30, '10', 'Messi')],
+          100,
+          0,
+        ),
+        createSampleSlide(
+          's2',
+          [createMockPlayer('p1', 'home', 60, 70, '10', 'Messi')],
+          100,
+          0,
+        ),
+      ];
+
+      const blob = await exportMultiSlideMp4Video({
+        slides,
+        fullCodecString: 'avc1.64002a',
+        latencyMode: 'realtime',
+        fps: 60,
+        bitrate: 14_000_000,
+      });
+
+      expect(blob.type).toBe('video/mp4');
+      expect(capturedCanvasSourceConfigs[0]).toEqual(
+        expect.objectContaining({
+          codec: 'avc',
+          fullCodecString: 'avc1.64002a',
+          latencyMode: 'realtime',
+          bitrate: 14_000_000,
+        }),
+      );
+      expect(capturedVideoTrackOptions[0]).toEqual({ frameRate: 60 });
 
       delete (globalThis as unknown as { EncodedVideoChunk?: unknown })
         .EncodedVideoChunk;

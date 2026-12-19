@@ -133,6 +133,7 @@ export function useSharePageExport(options?: UseSharePageExportOptions) {
         quality: 'high',
         bitrate: activePreset.bitrateMbps * 1_000_000,
         h264Profile: 'high',
+        fullCodecString: activePreset.codec,
         keyFrameIntervalSec: activePreset.keyFrameIntervalSec,
         latencyMode: activePreset.latencyMode,
         maxQueueSize: activePreset.maxQueueSize,

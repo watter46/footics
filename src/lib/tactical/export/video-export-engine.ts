@@ -79,6 +79,53 @@ export async function exportVideoDirect(
 }
 
 /**
+ * Clones ImageBitmaps in VideoExportOptions for transfer to a Web Worker so the
+ * caller's original bitmaps stay usable if the worker fails and falls back to
+ * main-thread exportVideoDirect.
+ */
+async function cloneBitmapsForWorker(options: VideoExportOptions): Promise<{
+  playerPhotos: VideoExportOptions['playerPhotos'];
+  marbleTexture: VideoExportOptions['marbleTexture'];
+  transferList: Transferable[];
+}> {
+  const transferList: Transferable[] = [];
+  let playerPhotos = options.playerPhotos;
+  let marbleTexture = options.marbleTexture;
+
+  if (typeof ImageBitmap === 'undefined') {
+    return { playerPhotos, marbleTexture, transferList };
+  }
+
+  const canClone = typeof globalThis.createImageBitmap === 'function';
+
+  if (options.playerPhotos) {
+    const clonedPhotos: NonNullable<VideoExportOptions['playerPhotos']> = {};
+    for (const [key, photo] of Object.entries(options.playerPhotos)) {
+      if (photo instanceof ImageBitmap) {
+        const transferable = canClone
+          ? await globalThis.createImageBitmap(photo)
+          : photo;
+        clonedPhotos[key] = transferable;
+        transferList.push(transferable);
+      } else {
+        clonedPhotos[key] = photo;
+      }
+    }
+    playerPhotos = clonedPhotos;
+  }
+
+  if (options.marbleTexture instanceof ImageBitmap) {
+    const transferable = canClone
+      ? await globalThis.createImageBitmap(options.marbleTexture)
+      : options.marbleTexture;
+    marbleTexture = transferable;
+    transferList.push(transferable);
+  }
+
+  return { playerPhotos, marbleTexture, transferList };
+}
+
+/**
  * Exports video using a dedicated Web Worker with zero main-thread freeze,
  * falling back automatically to direct Mediabunny execution on failure.
  */
@@ -89,22 +136,16 @@ export async function exportVideoWithWorker(
   if (!worker) return exportVideoDirect(options);
 
   try {
-    return await new Promise<Blob>((resolve, reject) => {
-      const { onProgress, ...serializablePayload } = options;
-      const transferList: Transferable[] = [];
+    const { playerPhotos, marbleTexture, transferList } =
+      await cloneBitmapsForWorker(options);
 
-      if (typeof ImageBitmap !== 'undefined') {
-        if (options.playerPhotos) {
-          for (const photo of Object.values(options.playerPhotos)) {
-            if (photo instanceof ImageBitmap) {
-              transferList.push(photo);
-            }
-          }
-        }
-        if (options.marbleTexture instanceof ImageBitmap) {
-          transferList.push(options.marbleTexture);
-        }
-      }
+    return await new Promise<Blob>((resolve, reject) => {
+      const { onProgress, ...restPayload } = options;
+      const serializablePayload = {
+        ...restPayload,
+        playerPhotos,
+        marbleTexture,
+      };
 
       worker.onmessage = (event: MessageEvent) => {
         const data = event.data;
@@ -204,8 +245,12 @@ export async function exportTacticalVideo(
   }
 
   if (options.format === 'mp4') {
-    return exportMp4Video(options);
+    return exportVideoWithMediaRecorder({ ...options, format: 'mp4' });
   }
 
-  return exportTransparentWebm(options);
+  return exportVideoWithMediaRecorder({
+    ...options,
+    format: 'webm',
+    transparent: options.transparent ?? true,
+  });
 }

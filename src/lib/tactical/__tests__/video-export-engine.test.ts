@@ -4,6 +4,7 @@ import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { DomainSlide } from '@/lib/types/tactical/domain-hierarchy';
 import { normalizePhases } from '../acl/slide-normalizer';
 import type { AnyCanvasRenderingContext2D } from '../export/renderers/renderer-context';
+import { isPauseFrame } from '../export/tactical-frame-effects';
 import { renderTacticalPhaseFrameToCanvas } from '../export/tactical-phase-frame-renderer';
 import {
   calculateBoundaryCrop,
@@ -17,6 +18,12 @@ import {
   getSupportedVP9Codec,
   getSupportedVP9EncoderConfig,
 } from '../export/video-export-engine';
+
+const mediabunnySpies = vi.hoisted(() => ({
+  canvasSourceConfigs: [] as Array<Record<string, unknown>>,
+  addVideoTrackCalls: [] as Array<{ track: unknown; options?: unknown }>,
+  canvasSourceCanvases: [] as unknown[],
+}));
 
 vi.mock('mediabunny', () => {
   class MockBufferTarget {
@@ -32,8 +39,9 @@ vi.mock('mediabunny', () => {
       this.options = options;
     }
 
-    addVideoTrack(track: any) {
+    addVideoTrack(track: any, options?: any) {
       this.tracks.push(track);
+      mediabunnySpies.addVideoTrackCalls.push({ track, options });
       return track;
     }
 
@@ -62,6 +70,8 @@ vi.mock('mediabunny', () => {
     constructor(canvas: any, config: any) {
       this.canvas = canvas;
       this.config = config;
+      mediabunnySpies.canvasSourceConfigs.push(config);
+      mediabunnySpies.canvasSourceCanvases.push(canvas);
     }
 
     async add(timestamp: number, duration?: number) {
@@ -84,6 +94,9 @@ vi.mock('mediabunny', () => {
 
 describe('video-export-engine & pipeline', () => {
   beforeEach(() => {
+    mediabunnySpies.canvasSourceConfigs.length = 0;
+    mediabunnySpies.addVideoTrackCalls.length = 0;
+    mediabunnySpies.canvasSourceCanvases.length = 0;
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       () => {
         return createMockCanvasContext() as unknown as RenderingContext;
@@ -512,8 +525,11 @@ describe('video-export-engine & pipeline', () => {
           };
           class MockImageBitmap {}
           const originalImageBitmap = globalThis.ImageBitmap;
+          const originalCreateImageBitmap = globalThis.createImageBitmap;
           // @ts-expect-error test mock
           globalThis.ImageBitmap = MockImageBitmap;
+          // @ts-expect-error test override to exercise direct transfer path
+          delete globalThis.createImageBitmap;
           Object.setPrototypeOf(fakeBitmap, MockImageBitmap.prototype);
 
           const blob = await exportVideoWithWorker({
@@ -549,6 +565,11 @@ describe('video-export-engine & pipeline', () => {
           else delete (globalThis as any).Worker;
           if (originalImageBitmap) globalThis.ImageBitmap = originalImageBitmap;
           else delete (globalThis as any).ImageBitmap;
+          if (originalCreateImageBitmap) {
+            globalThis.createImageBitmap = originalCreateImageBitmap;
+          } else {
+            delete (globalThis as any).createImageBitmap;
+          }
         });
 
         it('falls back to exportVideoDirect when Worker posts ERROR and terminates worker', async () => {
@@ -831,6 +852,237 @@ describe('video-export-engine & pipeline', () => {
           pixelRatio: 2,
         }),
       );
+    });
+
+    it('passes realtime latencyMode, fullCodecString to CanvasSource and frameRate to addVideoTrack', async () => {
+      const mockSlide: DomainSlide = {
+        id: 'slide-1',
+        index: 0,
+        transitionDurationMs: 500,
+        pauseMs: 200,
+        easing: 'ease-in-out',
+        players: [],
+        ball: {
+          x: clampToScreenNorm(50),
+          y: clampToScreenNorm(50),
+          visible: true,
+        },
+        arrows: [],
+        zones: [],
+        texts: [],
+      };
+
+      await exportVideoWithMediabunny({
+        format: 'mp4',
+        fps: 60,
+        scale: 1,
+        totalDurationMs: 100,
+        stageWidth: 1920,
+        stageHeight: 1080,
+        slides: [mockSlide],
+        fullCodecString: 'avc1.64002a',
+        latencyMode: 'realtime',
+      });
+
+      expect(mediabunnySpies.canvasSourceConfigs[0]).toEqual(
+        expect.objectContaining({
+          latencyMode: 'realtime',
+          fullCodecString: 'avc1.64002a',
+        }),
+      );
+      expect(mediabunnySpies.addVideoTrackCalls[0]?.options).toEqual({
+        frameRate: 60,
+      });
+
+      // Default latencyMode when omitted should also be 'realtime'
+      await exportVideoWithMediabunny({
+        format: 'mp4',
+        fps: 60,
+        scale: 1,
+        totalDurationMs: 100,
+        stageWidth: 1920,
+        stageHeight: 1080,
+        slides: [mockSlide],
+      });
+
+      expect(mediabunnySpies.canvasSourceConfigs[1]).toEqual(
+        expect.objectContaining({
+          latencyMode: 'realtime',
+        }),
+      );
+      expect(mediabunnySpies.addVideoTrackCalls[1]?.options).toEqual({
+        frameRate: 60,
+      });
+    });
+
+    it('renders the first pause boundary frame and skips only consecutive pause frames', async () => {
+      const drawImageSpy = vi.fn();
+      const ctx = createMockCanvasContext();
+      ctx.drawImage = drawImageSpy;
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        () => ctx as unknown as RenderingContext,
+      );
+      if (typeof OffscreenCanvas !== 'undefined') {
+        vi.spyOn(OffscreenCanvas.prototype, 'getContext').mockImplementation(
+          () => ctx as unknown as OffscreenCanvasRenderingContext2D,
+        );
+      }
+
+      const slides: DomainSlide[] = [
+        {
+          id: 'slide-1',
+          index: 0,
+          transitionDurationMs: 0,
+          pauseMs: 0,
+          easing: 'linear',
+          players: [],
+          ball: {
+            x: clampToScreenNorm(20),
+            y: clampToScreenNorm(50),
+            visible: true,
+          },
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 'slide-2',
+          index: 1,
+          transitionDurationMs: 200,
+          pauseMs: 200,
+          easing: 'linear',
+          players: [],
+          ball: {
+            x: clampToScreenNorm(80),
+            y: clampToScreenNorm(50),
+            visible: true,
+          },
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ];
+
+      // Verify pause frame sequence explicitly:
+      // t=0ms (transition), t=100ms (transition), t=200ms (first pause), t=300ms (consecutive pause)
+      expect(isPauseFrame(slides, 0)).toBe(false);
+      expect(isPauseFrame(slides, 100)).toBe(false);
+      expect(isPauseFrame(slides, 200)).toBe(true);
+      expect(isPauseFrame(slides, 300)).toBe(true);
+
+      const blob = await exportVideoWithMediabunny({
+        format: 'mp4',
+        fps: 10,
+        scale: 1,
+        totalDurationMs: 400,
+        stageWidth: 1280,
+        stageHeight: 720,
+        slides,
+        transparent: true,
+      });
+
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob.type).toBe('video/mp4');
+      // Frame 0 (transition), frame 1 (transition), and frame 2 (first pause boundary) render;
+      // only frame 3 (consecutive pause) is skipped.
+      expect(drawImageSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('isolates ImageBitmap for Worker transfer so fallback exportVideoDirect receives intact original bitmap', async () => {
+      let workerInstance: any = null;
+      let transferredList: any[] = [];
+
+      class ErrorWorker {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onerror: ((event: any) => void) | null = null;
+        postMessage = vi.fn((_message: any, transfer: any[]) => {
+          transferredList = transfer;
+          setTimeout(() => {
+            this.onmessage?.({
+              data: {
+                type: 'ERROR',
+                error: 'Simulated worker error for bitmap isolation test',
+              },
+            } as MessageEvent);
+          }, 0);
+        });
+        terminate = vi.fn();
+        constructor() {
+          workerInstance = this;
+        }
+      }
+
+      class MockImageBitmap {
+        closed = false;
+        width = 16;
+        height = 16;
+        close() {
+          this.closed = true;
+        }
+      }
+
+      const originalWorker = globalThis.Worker;
+      const originalImageBitmap = globalThis.ImageBitmap;
+      const originalCreateImageBitmap = globalThis.createImageBitmap;
+
+      // @ts-expect-error test override
+      globalThis.Worker = ErrorWorker;
+      globalThis.ImageBitmap = MockImageBitmap;
+
+      const originalBitmap = new MockImageBitmap();
+      const clonedBitmap = new MockImageBitmap();
+      const createImageBitmapSpy = vi.fn(async () => clonedBitmap);
+      globalThis.createImageBitmap = createImageBitmapSpy;
+
+      try {
+        const mockSlide: DomainSlide = {
+          id: 'slide-1',
+          index: 0,
+          transitionDurationMs: 500,
+          pauseMs: 200,
+          easing: 'ease-in-out',
+          players: [],
+          ball: {
+            x: clampToScreenNorm(50),
+            y: clampToScreenNorm(50),
+            visible: true,
+          },
+          arrows: [],
+          zones: [],
+          texts: [],
+        };
+
+        const blob = await exportVideoWithWorker({
+          format: 'mp4',
+          fps: 30,
+          scale: 1,
+          totalDurationMs: 100,
+          stageWidth: 1280,
+          stageHeight: 720,
+          slides: [mockSlide],
+          aspectRatio: '16:9',
+          marbleTexture: originalBitmap as unknown as CanvasImageSource,
+        });
+
+        expect(blob).toBeInstanceOf(Blob);
+        expect(blob.type).toBe('video/mp4');
+        expect(createImageBitmapSpy).toHaveBeenCalledWith(originalBitmap);
+        expect(transferredList).toContain(clonedBitmap);
+        expect(transferredList).not.toContain(originalBitmap);
+        expect(originalBitmap.closed).toBe(false);
+        expect(workerInstance.terminate).toHaveBeenCalled();
+        expect(mediabunnySpies.canvasSourceConfigs.length).toBe(1);
+      } finally {
+        if (originalWorker) globalThis.Worker = originalWorker;
+        else delete (globalThis as any).Worker;
+        if (originalImageBitmap) globalThis.ImageBitmap = originalImageBitmap;
+        else delete (globalThis as any).ImageBitmap;
+        if (originalCreateImageBitmap) {
+          globalThis.createImageBitmap = originalCreateImageBitmap;
+        } else {
+          delete (globalThis as any).createImageBitmap;
+        }
+      }
     });
   });
 });
