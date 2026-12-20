@@ -68,18 +68,16 @@ export function FormationPanel() {
     return { home, away };
   }, [activeSlide]);
 
-  const targetTeamPlayers = useMemo(() => {
-    if (!activeSlide) return [];
-    return activeSlide.players.filter(
-      (p) => activeTeam === 'both' || p.team === activeTeam,
-    );
-  }, [activeSlide, activeTeam]);
+  const findTeamRep = (team: 'home' | 'away') =>
+    activeSlide?.players.find((p) => p.team === team && p.area === 'pitch') ??
+    activeSlide?.players.find((p) => p.team === team);
 
-  const targetPitchPlayers = useMemo(() => {
-    return targetTeamPlayers.filter((p) => p.area === 'pitch');
-  }, [targetTeamPlayers]);
-
-  const representativePlayer = targetPitchPlayers[0] ?? targetTeamPlayers[0];
+  const homeRepresentative = findTeamRep('home');
+  const awayRepresentative = findTeamRep('away');
+  const representativePlayer =
+    activeTeam === 'away'
+      ? awayRepresentative
+      : (homeRepresentative ?? awayRepresentative);
 
   const currentInsideContent =
     representativePlayer?.style.insideContent ?? 'number';
@@ -108,36 +106,29 @@ export function FormationPanel() {
     });
   };
 
-  const applyBatchPlayerStyle = (
+  const applyTeamPlayerStyle = (
+    team: 'home' | 'away' | 'both',
     stylePatch: Partial<{
       insideContent: 'number' | 'photo' | 'none';
       bottomLabel: 'name' | 'number' | 'none';
       sizeScale: number;
+      strokeColor: string;
+      strokeWidth: number;
+      transparentBackground: boolean;
     }>,
   ) => {
     if (!activePhaseId || !activeSlideId || !activeSlide) return;
-    const nextPlayers = activeSlide.players.map((p) => {
-      if (activeTeam !== 'both' && p.team !== activeTeam) return p;
-      return { ...p, style: { ...p.style, ...stylePatch } };
-    });
+    const nextPlayers = activeSlide.players.map((p) =>
+      team !== 'both' && p.team !== team
+        ? p
+        : { ...p, style: { ...p.style, ...stylePatch } },
+    );
     dispatch({
       type: 'APPLY_SLIDE_COMMAND',
       phaseId: activePhaseId,
       slideId: activeSlideId,
       command: { type: 'REPLACE_PLAYERS', players: nextPlayers },
     });
-  };
-
-  const handleDisplayModeChange = (mode: 'number' | 'photo' | 'none') => {
-    applyBatchPlayerStyle({ insideContent: mode });
-  };
-
-  const handleBottomLabelChange = (label: 'name' | 'number' | 'none') => {
-    applyBatchPlayerStyle({ bottomLabel: label });
-  };
-
-  const handleMarkerScaleChange = (scale: number) => {
-    applyBatchPlayerStyle({ sizeScale: scale });
   };
 
   const handleBallScaleChange = (scale: number) => {
@@ -150,18 +141,29 @@ export function FormationPanel() {
     });
   };
 
+  const buildPhaseStylePatch = (rep: typeof representativePlayer) => ({
+    insideContent: rep?.style.insideContent ?? ('number' as const),
+    bottomLabel: rep?.style.bottomLabel ?? ('name' as const),
+    sizeScale: rep?.style.sizeScale ?? 1.0,
+    strokeColor: rep?.style.strokeColor ?? '#ffffff',
+    strokeWidth: rep?.style.strokeWidth ?? 0,
+    transparentBackground: Boolean(rep?.style.transparentBackground),
+  });
+
   const handleApplyToAllPhaseSlides = () => {
     if (!activePhaseId) return;
-    dispatch({
-      type: 'APPLY_PLAYER_STYLE_TO_PHASE_SLIDES',
-      phaseId: activePhaseId,
-      stylePatch: {
-        insideContent: currentInsideContent,
-        bottomLabel: currentBottomLabel,
-        sizeScale: currentMarkerScale,
-      },
-      targetTeam: activeTeam,
-    });
+    const targets: Array<'home' | 'away'> =
+      activeTeam === 'both' ? ['home', 'away'] : [activeTeam];
+    for (const team of targets) {
+      dispatch({
+        type: 'APPLY_PLAYER_STYLE_TO_PHASE_SLIDES',
+        phaseId: activePhaseId,
+        stylePatch: buildPhaseStylePatch(
+          team === 'home' ? homeRepresentative : awayRepresentative,
+        ),
+        targetTeam: team,
+      });
+    }
     dispatch({
       type: 'APPLY_BALL_SCALE_TO_PHASE_SLIDES',
       phaseId: activePhaseId,
@@ -181,13 +183,38 @@ export function FormationPanel() {
           onColorChange={(team, color) =>
             dispatch({ type: 'SET_TEAM_COLOR', team, primary: color })
           }
+          homeIsTransparent={Boolean(
+            homeRepresentative?.style.transparentBackground,
+          )}
+          awayIsTransparent={Boolean(
+            awayRepresentative?.style.transparentBackground,
+          )}
+          onSelectTransparent={(team) =>
+            applyTeamPlayerStyle(team, { transparentBackground: true })
+          }
+          homeStrokeColor={homeRepresentative?.style.strokeColor ?? '#ffffff'}
+          awayStrokeColor={awayRepresentative?.style.strokeColor ?? '#ffffff'}
+          homeStrokeOff={(homeRepresentative?.style.strokeWidth ?? 0) === 0}
+          awayStrokeOff={(awayRepresentative?.style.strokeWidth ?? 0) === 0}
+          onBorderColorChange={(team, color) =>
+            applyTeamPlayerStyle(team, { strokeColor: color, strokeWidth: 2 })
+          }
+          onSelectBorderOff={(team) =>
+            applyTeamPlayerStyle(team, { strokeWidth: 0 })
+          }
           teamPlayersCount={teamPlayersCount}
           currentInsideContent={currentInsideContent}
-          onDisplayModeChange={handleDisplayModeChange}
+          onDisplayModeChange={(mode) =>
+            applyTeamPlayerStyle(activeTeam, { insideContent: mode })
+          }
           currentBottomLabel={currentBottomLabel}
-          onBottomLabelChange={handleBottomLabelChange}
+          onBottomLabelChange={(label) =>
+            applyTeamPlayerStyle(activeTeam, { bottomLabel: label })
+          }
           currentMarkerScale={currentMarkerScale}
-          onMarkerScaleChange={handleMarkerScaleChange}
+          onMarkerScaleChange={(scale) =>
+            applyTeamPlayerStyle(activeTeam, { sizeScale: scale })
+          }
           currentBallScale={currentBallScale}
           onBallScaleChange={handleBallScaleChange}
           onApplyToPhaseSlides={handleApplyToAllPhaseSlides}

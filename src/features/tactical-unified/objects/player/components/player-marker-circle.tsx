@@ -18,9 +18,17 @@ export function PlayerMarkerCircle({
   isSelected,
   loadedImage,
 }: PlayerMarkerCircleProps) {
+  const customStrokeWidth = player.style.strokeWidth ?? 0;
+  const strokeWidth = isSelected ? 3 : customStrokeWidth;
+  const stroke = isSelected
+    ? '#60a5fa'
+    : customStrokeWidth > 0
+      ? (player.style.strokeColor ?? '#ffffff')
+      : 'transparent';
+  const photoClipRadius = Math.max(0, radius - strokeWidth / 2);
+
   return (
     <Group>
-      {/* 写真表示時は周りの境界線（border/stroke）を無くし、選択時のみ選択枠を表示 */}
       <Circle
         radius={radius}
         fill={
@@ -28,20 +36,8 @@ export function PlayerMarkerCircle({
             ? 'transparent'
             : player.style.color
         }
-        stroke={
-          isSelected
-            ? '#60a5fa'
-            : player.style.insideContent === 'photo'
-              ? 'transparent'
-              : (player.style.strokeColor ?? '#ffffff')
-        }
-        strokeWidth={
-          isSelected
-            ? 3
-            : player.style.insideContent === 'photo'
-              ? 0
-              : (player.style.strokeWidth ?? 2)
-        }
+        stroke={stroke}
+        strokeWidth={strokeWidth}
         shadowColor={isSelected ? '#3b82f6' : 'rgba(0,0,0,0)'}
         shadowBlur={isSelected ? 8 : 0}
         shadowOffset={{ x: 0, y: isSelected ? 2 : 0 }}
@@ -54,7 +50,7 @@ export function PlayerMarkerCircle({
         <Group
           listening={false}
           clipFunc={(ctx) => {
-            ctx.arc(0, 0, radius, 0, Math.PI * 2, false);
+            ctx.arc(0, 0, photoClipRadius, 0, Math.PI * 2, false);
           }}
         >
           <KonvaImage

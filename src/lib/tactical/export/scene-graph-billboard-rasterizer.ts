@@ -147,14 +147,12 @@ export function renderPlayerItem(
       }
     }
 
-    const isPhotoMarker = player.style?.insideContent === 'photo';
+    const customStrokeWidth = player.style?.strokeWidth ?? 0;
     const isSelected = item.selected;
-    if (
-      !photoRendered &&
-      (!isPhotoMarker || isSelected) &&
-      (player.style?.strokeWidth ?? 2) > 0
-    ) {
-      const strokeWidth = isSelected ? 3 : (player.style?.strokeWidth ?? 2);
+    if (isSelected || customStrokeWidth > 0) {
+      const strokeWidth = isSelected ? 3 : customStrokeWidth;
+      ctx.beginPath();
+      ctx.arc(px, py, radius, 0, Math.PI * 2);
       ctx.lineWidth = Math.max(1.5, strokeWidth);
       ctx.strokeStyle = isSelected
         ? '#60a5fa'

@@ -43,6 +43,7 @@ export function PlayerInfoPopover({
     getFloatingProps: getInfoFloatingProps,
   } = useInteractions([infoClick, infoDismiss]);
 
+  const currentInsideContent = player.style?.insideContent ?? 'number';
   const currentBottomLabel = player.style?.bottomLabel ?? 'name';
   const isTransparentBg = player.style?.transparentBackground ?? false;
 
@@ -117,6 +118,43 @@ export function PlayerInfoPopover({
               aria-label="選手名"
             />
           </div>
+
+          {/* 表示モード トグル (Num / Photo / Empty) (!isRing 時のみ) */}
+          {!isRing && (
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] text-white/60">表示モード</label>
+              <div className="grid grid-cols-3 gap-1 bg-[#121214] p-0.5 rounded border border-white/[0.08]">
+                {(['number', 'photo', 'none'] as const).map((mode) => {
+                  const labelText =
+                    mode === 'number'
+                      ? 'Num'
+                      : mode === 'photo'
+                        ? 'Photo'
+                        : 'Empty';
+                  const isActive = currentInsideContent === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-label={`表示モード ${labelText}`}
+                      onClick={() => {
+                        updateMarker(player.id, {
+                          style: { ...player.style, insideContent: mode },
+                        });
+                      }}
+                      className={`py-0.5 text-[10px] font-medium rounded transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#FF8100] text-white font-semibold'
+                          : 'text-white/60 hover:text-white hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {labelText}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Bottom Label トグル (Name / Num / None) */}
           <div className="flex flex-col gap-1">

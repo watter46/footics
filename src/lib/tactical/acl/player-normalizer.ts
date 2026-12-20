@@ -20,7 +20,7 @@ function normalizeMarkerStyle(
       bottomLabel: 'name',
       color: defaultColor,
       strokeColor: '#ffffff',
-      strokeWidth: 2,
+      strokeWidth: 0,
       sizeScale: 1.0,
       numberSizeScale: 1.0,
       labelSizeScale: 1.0,
@@ -55,7 +55,7 @@ function normalizeMarkerStyle(
     strokeWidth:
       typeof s.strokeWidth === 'number'
         ? Math.max(0, Math.min(5, s.strokeWidth))
-        : 2,
+        : 0,
     sizeScale:
       typeof s.sizeScale === 'number'
         ? Math.max(0.4, Math.min(2.0, s.sizeScale))

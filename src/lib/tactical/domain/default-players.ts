@@ -37,7 +37,7 @@ function buildTeamPlayers(
         bottomLabel: 'name',
         color: primaryColor,
         strokeColor: '#ffffff',
-        strokeWidth: 2,
+        strokeWidth: 0,
         sizeScale: 1.0,
         numberSizeScale: 1.0,
         labelSizeScale: 1.0,

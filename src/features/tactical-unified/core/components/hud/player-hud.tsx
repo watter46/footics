@@ -64,12 +64,24 @@ export function PlayerHud({ playerId }: PlayerHudProps) {
         <MiniColorPicker
           value={player.style?.strokeColor ?? '#ffffff'}
           onChange={(strokeColor) => {
+            const currentStrokeWidth = player.style?.strokeWidth ?? 0;
             updateMarker(player.id, {
-              style: { ...player.style, strokeColor },
+              style: {
+                ...player.style,
+                strokeColor,
+                strokeWidth: currentStrokeWidth > 0 ? currentStrokeWidth : 2,
+              },
             });
           }}
           title="枠線カラー"
           isRing
+          allowNone
+          isNone={(player.style?.strokeWidth ?? 0) === 0}
+          onSelectNone={() => {
+            updateMarker(player.id, {
+              style: { ...player.style, strokeWidth: 0 },
+            });
+          }}
         />
       )}
 

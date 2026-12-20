@@ -98,7 +98,7 @@ function createPlayerMarkerEntity(
       markerType,
       color,
       strokeColor: '#ffffff',
-      strokeWidth: 2,
+      strokeWidth: 0,
       sizeScale: 1,
       numberSizeScale: 1,
       labelSizeScale: 1,

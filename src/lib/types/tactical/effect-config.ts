@@ -69,7 +69,7 @@ export const MarkerStyleSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default('#ffffff'),
-  strokeWidth: z.number().min(0).max(5).default(2),
+  strokeWidth: z.number().min(0).max(5).default(0),
   sizeScale: z.number().min(0.4).max(2.0).default(1.0),
   numberSizeScale: z.number().min(0.6).max(1.8).default(1.0),
   labelSizeScale: z.number().min(0.6).max(1.8).default(1.0),

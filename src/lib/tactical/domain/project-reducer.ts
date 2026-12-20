@@ -218,7 +218,14 @@ export function applyTacticalCommand(
             ...s,
             players: s.players.map((pl) =>
               pl.team === command.team
-                ? { ...pl, style: { ...pl.style, color: command.primary } }
+                ? {
+                    ...pl,
+                    style: {
+                      ...pl.style,
+                      color: command.primary,
+                      transparentBackground: false,
+                    },
+                  }
                 : pl,
             ),
           })),

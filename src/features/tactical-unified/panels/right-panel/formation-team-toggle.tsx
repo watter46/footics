@@ -2,7 +2,10 @@
 
 import { Circle, Hash, ImageIcon, Layers, Palette } from 'lucide-react';
 import { useState } from 'react';
-import { FormationTeamColorPicker } from './formation-team-color-picker';
+import {
+  FormationTeamColorPicker,
+  TeamColorDots,
+} from './formation-team-color-picker';
 import { ScaleSlider } from './scale-slider';
 
 export interface FormationTeamToggleProps {
@@ -11,6 +14,15 @@ export interface FormationTeamToggleProps {
   homeColor: string;
   awayColor: string;
   onColorChange: (team: 'home' | 'away', color: string) => void;
+  homeIsTransparent?: boolean;
+  awayIsTransparent?: boolean;
+  onSelectTransparent?: (team: 'home' | 'away') => void;
+  homeStrokeColor?: string;
+  awayStrokeColor?: string;
+  homeStrokeOff?: boolean;
+  awayStrokeOff?: boolean;
+  onBorderColorChange?: (team: 'home' | 'away', color: string) => void;
+  onSelectBorderOff?: (team: 'home' | 'away') => void;
   teamPlayersCount: { home: number; away: number };
   currentInsideContent: 'number' | 'photo' | 'none';
   onDisplayModeChange: (mode: 'number' | 'photo' | 'none') => void;
@@ -23,99 +35,39 @@ export interface FormationTeamToggleProps {
   onApplyToPhaseSlides?: () => void;
 }
 
-function TeamDots({
-  team,
-  homeColor,
-  awayColor,
-}: {
-  team: 'home' | 'away' | 'both';
-  homeColor: string;
-  awayColor: string;
-}) {
-  if (team === 'both') {
-    return (
-      <span className="flex items-center -space-x-0.5 shrink-0">
-        <span
-          className="w-2.5 h-2.5 rounded-full border border-white/30 z-10"
-          style={{ backgroundColor: homeColor }}
-        />
-        <span
-          className="w-2.5 h-2.5 rounded-full border border-white/30"
-          style={{ backgroundColor: awayColor }}
-        />
-      </span>
-    );
-  }
-  return (
-    <span
-      className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
-      style={{ backgroundColor: team === 'home' ? homeColor : awayColor }}
-    />
-  );
-}
+const PICKER_BTN_BASE =
+  'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-colors cursor-pointer shrink-0';
+const pickerBtnClass = (active: boolean) =>
+  `${PICKER_BTN_BASE} ${
+    active
+      ? 'bg-white/15 border-blue-500/60 text-white'
+      : 'bg-white/5 hover:bg-white/10 border-white/[0.08] text-white/70 hover:text-white'
+  }`;
+
+const chipBtnClass = (selected: boolean) =>
+  `flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] uppercase font-medium cursor-pointer transition-colors ${
+    selected
+      ? 'bg-[#FF8100]/24 text-[#FFA336] border border-[#FF8100]/80'
+      : 'text-white/70 hover:text-white hover:bg-white/10 border border-transparent'
+  }`;
 
 const TEAMS = [
-  {
-    id: 'home' as const,
-    label: 'HOME',
-    activeClass: 'bg-blue-600 text-white shadow-sm font-semibold',
-  },
-  {
-    id: 'away' as const,
-    label: 'AWAY',
-    activeClass: 'bg-red-600 text-white shadow-sm font-semibold',
-  },
-  {
-    id: 'both' as const,
-    label: 'BOTH',
-    activeClass: 'bg-purple-600 text-white shadow-sm font-semibold',
-  },
-];
+  ['home', 'HOME', 'bg-blue-600 text-white shadow-sm font-semibold'],
+  ['away', 'AWAY', 'bg-red-600 text-white shadow-sm font-semibold'],
+  ['both', 'BOTH', 'bg-purple-600 text-white shadow-sm font-semibold'],
+] as const;
 
 const DISPLAY_MODES = [
-  {
-    id: 'number' as const,
-    label: 'Num',
-    icon: Hash,
-    title: 'Set Number',
-    ariaLabel: 'Display Mode Number',
-  },
-  {
-    id: 'photo' as const,
-    label: 'Photo',
-    icon: ImageIcon,
-    title: 'Set Photo',
-    ariaLabel: 'Display Mode Photo',
-  },
-  {
-    id: 'none' as const,
-    label: 'Empty',
-    icon: Circle,
-    title: 'Set Empty',
-    ariaLabel: 'Display Mode Empty',
-  },
-];
+  ['number', 'Num', Hash, 'Set Number', 'Display Mode Number'],
+  ['photo', 'Photo', ImageIcon, 'Set Photo', 'Display Mode Photo'],
+  ['none', 'Empty', Circle, 'Set Empty', 'Display Mode Empty'],
+] as const;
 
 const BOTTOM_LABELS = [
-  {
-    id: 'name' as const,
-    label: 'Name',
-    title: 'Set Name label',
-    ariaLabel: 'Bottom Label Name',
-  },
-  {
-    id: 'number' as const,
-    label: 'Num',
-    title: 'Set Number label',
-    ariaLabel: 'Bottom Label Number',
-  },
-  {
-    id: 'none' as const,
-    label: 'None',
-    title: 'Hide bottom label',
-    ariaLabel: 'Bottom Label None',
-  },
-];
+  ['name', 'Name', 'Set Name label', 'Bottom Label Name'],
+  ['number', 'Num', 'Set Number label', 'Bottom Label Number'],
+  ['none', 'None', 'Hide bottom label', 'Bottom Label None'],
+] as const;
 
 export function FormationTeamToggle({
   activeTeam,
@@ -123,6 +75,15 @@ export function FormationTeamToggle({
   homeColor,
   awayColor,
   onColorChange,
+  homeIsTransparent = false,
+  awayIsTransparent = false,
+  onSelectTransparent,
+  homeStrokeColor = '#ffffff',
+  awayStrokeColor = '#ffffff',
+  homeStrokeOff = true,
+  awayStrokeOff = true,
+  onBorderColorChange,
+  onSelectBorderOff,
   teamPlayersCount,
   currentInsideContent,
   onDisplayModeChange,
@@ -134,7 +95,9 @@ export function FormationTeamToggle({
   onBallScaleChange,
   onApplyToPhaseSlides,
 }: FormationTeamToggleProps) {
-  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [activePicker, setActivePicker] = useState<'none' | 'color' | 'border'>(
+    'none',
+  );
 
   const getTeamCount = (team: 'home' | 'away' | 'both') =>
     team === 'home'
@@ -147,32 +110,38 @@ export function FormationTeamToggle({
     <div className="p-2.5 space-y-2.5">
       {/* 1段目: 独立したチーム選択ボタン (Home | Away | Both) */}
       <div className="grid grid-cols-3 gap-1.5 p-0.5 rounded-lg bg-white/5 border border-white/[0.08]">
-        {TEAMS.map((t) => (
+        {TEAMS.map(([id, label, activeClass]) => (
           <button
-            key={t.id}
+            key={id}
             type="button"
-            onClick={() => onTeamChange(t.id)}
+            onClick={() => onTeamChange(id)}
             className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md font-medium text-xs transition-all cursor-pointer ${
-              activeTeam === t.id
-                ? t.activeClass
+              activeTeam === id
+                ? activeClass
                 : 'text-white/60 hover:text-white hover:bg-white/5'
             }`}
           >
-            <TeamDots team={t.id} homeColor={homeColor} awayColor={awayColor} />
-            <span>{t.label}</span>
-            <span className="text-[10px] opacity-75">
-              ({getTeamCount(t.id)})
-            </span>
+            <TeamColorDots
+              team={id}
+              homeColor={homeColor}
+              awayColor={awayColor}
+              homeIsNone={homeIsTransparent}
+              awayIsNone={awayIsTransparent}
+            />
+            <span>{label}</span>
+            <span className="text-[10px] opacity-75">({getTeamCount(id)})</span>
           </button>
         ))}
       </div>
 
-      {/* 2段目: チーム色 (ピッチ表示フィルタAll/H/Aは削除) */}
-      <div className="flex items-center justify-between gap-2 pt-0.5">
+      {/* 2段目: チーム色・枠線色 */}
+      <div className="flex items-center gap-2 pt-0.5">
         <button
           type="button"
-          onClick={() => setShowColorPicker((v) => !v)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/[0.08] text-white/70 hover:text-white text-xs transition-colors cursor-pointer shrink-0"
+          onClick={() =>
+            setActivePicker((v) => (v === 'color' ? 'none' : 'color'))
+          }
+          className={pickerBtnClass(activePicker === 'color')}
           title={
             activeTeam === 'both'
               ? 'Home & Away Colors'
@@ -181,21 +150,64 @@ export function FormationTeamToggle({
         >
           <Palette size={13} className="text-blue-400" />
           <span className="text-[11px] font-medium text-white/60">Color</span>
-          <TeamDots
+          <TeamColorDots
             team={activeTeam}
             homeColor={homeColor}
             awayColor={awayColor}
+            homeIsNone={homeIsTransparent}
+            awayIsNone={awayIsTransparent}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setActivePicker((v) => (v === 'border' ? 'none' : 'border'))
+          }
+          aria-label="Border Color"
+          className={pickerBtnClass(activePicker === 'border')}
+          title={
+            activeTeam === 'both'
+              ? 'Home & Away Border Colors'
+              : `${activeTeam === 'home' ? 'Home' : 'Away'} Border Color`
+          }
+        >
+          <Circle size={13} className="text-amber-400" />
+          <span className="text-[11px] font-medium text-white/60">Border</span>
+          <TeamColorDots
+            team={activeTeam}
+            homeColor={homeStrokeColor}
+            awayColor={awayStrokeColor}
+            homeIsNone={homeStrokeOff}
+            awayIsNone={awayStrokeOff}
           />
         </button>
       </div>
 
-      {/* Inline Color Picker Accordion */}
-      {showColorPicker && (
+      {/* Inline Color / Border Picker Accordion */}
+      {activePicker !== 'none' && (
         <FormationTeamColorPicker
           activeTeam={activeTeam}
-          homeColor={homeColor}
-          awayColor={awayColor}
-          onColorChange={onColorChange}
+          homeColor={activePicker === 'color' ? homeColor : homeStrokeColor}
+          awayColor={activePicker === 'color' ? awayColor : awayStrokeColor}
+          onColorChange={
+            activePicker === 'color'
+              ? onColorChange
+              : (team, color) => onBorderColorChange?.(team, color)
+          }
+          labelPrefix={activePicker === 'color' ? 'Team Color' : 'Border Color'}
+          homeIsNone={
+            activePicker === 'color' ? homeIsTransparent : homeStrokeOff
+          }
+          awayIsNone={
+            activePicker === 'color' ? awayIsTransparent : awayStrokeOff
+          }
+          onSelectNone={
+            activePicker === 'color' ? onSelectTransparent : onSelectBorderOff
+          }
+          noneLabel={
+            activePicker === 'color' ? 'カラー無し (透明)' : '枠線なし (OFF)'
+          }
         />
       )}
 
@@ -203,27 +215,19 @@ export function FormationTeamToggle({
       <div className="flex items-center justify-between text-[11px] px-0.5">
         <span className="text-white/60 font-medium">Display Mode</span>
         <div className="flex items-center gap-0.5 bg-black/50 rounded border border-white/[0.08] p-0.5">
-          {DISPLAY_MODES.map((mode) => {
-            const Icon = mode.icon;
-            const isSelected = currentInsideContent === mode.id;
-            return (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => onDisplayModeChange(mode.id)}
-                aria-label={mode.ariaLabel}
-                className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] uppercase font-medium cursor-pointer transition-colors ${
-                  isSelected
-                    ? 'bg-[#FF8100]/24 text-[#FFA336] border border-[#FF8100]/80'
-                    : 'text-white/70 hover:text-white hover:bg-white/10 border border-transparent'
-                }`}
-                title={`${mode.title} for selected team`}
-              >
-                <Icon size={9} />
-                <span>{mode.label}</span>
-              </button>
-            );
-          })}
+          {DISPLAY_MODES.map(([id, label, Icon, title, ariaLabel]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onDisplayModeChange(id)}
+              aria-label={ariaLabel}
+              className={chipBtnClass(currentInsideContent === id)}
+              title={`${title} for selected team`}
+            >
+              <Icon size={9} />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -231,25 +235,18 @@ export function FormationTeamToggle({
       <div className="flex items-center justify-between text-[11px] px-0.5">
         <span className="text-white/60 font-medium">Bottom Label</span>
         <div className="flex items-center gap-0.5 bg-black/50 rounded border border-white/[0.08] p-0.5">
-          {BOTTOM_LABELS.map((label) => {
-            const isSelected = currentBottomLabel === label.id;
-            return (
-              <button
-                key={label.id}
-                type="button"
-                onClick={() => onBottomLabelChange(label.id)}
-                aria-label={label.ariaLabel}
-                className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] uppercase font-medium cursor-pointer transition-colors ${
-                  isSelected
-                    ? 'bg-[#FF8100]/24 text-[#FFA336] border border-[#FF8100]/80'
-                    : 'text-white/70 hover:text-white hover:bg-white/10 border border-transparent'
-                }`}
-                title={`${label.title} for selected team`}
-              >
-                <span>{label.label}</span>
-              </button>
-            );
-          })}
+          {BOTTOM_LABELS.map(([id, label, title, ariaLabel]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onBottomLabelChange(id)}
+              aria-label={ariaLabel}
+              className={chipBtnClass(currentBottomLabel === id)}
+              title={`${title} for selected team`}
+            >
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 

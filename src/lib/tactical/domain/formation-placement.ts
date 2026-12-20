@@ -25,7 +25,7 @@ export const DEFAULT_DOMAIN_MARKER_STYLE = {
   insideContent: 'number' as const,
   bottomLabel: 'name' as const,
   strokeColor: '#ffffff',
-  strokeWidth: 2,
+  strokeWidth: 0,
   sizeScale: 1.0,
   numberSizeScale: 1.0,
   labelSizeScale: 1.0,

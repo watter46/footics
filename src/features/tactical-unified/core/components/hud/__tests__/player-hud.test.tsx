@@ -158,4 +158,49 @@ describe('PlayerHud', () => {
     expect(screen.queryByRole('textbox', { name: '背番号' })).toBeNull();
     expect(screen.queryByLabelText('背番号')).toBeNull();
   });
+
+  it('選手情報ポップオーバーから表示モード (Num / Photo / Empty) を切り替えられること', () => {
+    const { getPlayer } = renderWithStores(<PlayerHud playerId="p1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: '選手情報変更' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '表示モード Photo' }));
+    expect(getPlayer()?.style?.insideContent).toBe('photo');
+
+    fireEvent.click(screen.getByRole('button', { name: '表示モード Empty' }));
+    expect(getPlayer()?.style?.insideContent).toBe('none');
+
+    fireEvent.click(screen.getByRole('button', { name: '表示モード Num' }));
+    expect(getPlayer()?.style?.insideContent).toBe('number');
+  });
+
+  it('枠線カラーピッカーで色選択すると枠線が自動ONになり、「枠線なし (OFF)」でOFFになること', () => {
+    const player = createTestPlayer({
+      style: {
+        color: '#38bdf8',
+        strokeColor: '#ffffff',
+        strokeWidth: 0,
+        markerType: 'circle',
+        insideContent: 'number',
+        bottomLabel: 'name',
+        sizeScale: 1.0,
+        numberSizeScale: 1.0,
+        labelSizeScale: 1.0,
+      },
+    });
+    const { getPlayer } = renderWithStores(<PlayerHud playerId="p1" />, player);
+
+    // 枠線カラーピッカーを開いて黄色 (#eab308) を選択
+    fireEvent.click(screen.getByRole('button', { name: '枠線カラー' }));
+    fireEvent.click(screen.getByTitle('#eab308'));
+
+    expect(getPlayer()?.style?.strokeColor).toBe('#eab308');
+    expect(getPlayer()?.style?.strokeWidth).toBe(2);
+
+    // 再度ピッカーを開いて「枠線なし (OFF)」を選択
+    fireEvent.click(screen.getByRole('button', { name: '枠線カラー' }));
+    fireEvent.click(screen.getByRole('button', { name: '枠線なし (OFF)' }));
+
+    expect(getPlayer()?.style?.strokeWidth).toBe(0);
+  });
 });

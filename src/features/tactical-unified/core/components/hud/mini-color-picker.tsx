@@ -31,6 +31,10 @@ export interface MiniColorPickerProps {
   onChange: (color: string) => void;
   title: string;
   isRing?: boolean;
+  allowNone?: boolean;
+  isNone?: boolean;
+  onSelectNone?: () => void;
+  noneLabel?: string;
 }
 
 export function MiniColorPicker({
@@ -38,6 +42,10 @@ export function MiniColorPicker({
   onChange,
   title,
   isRing = false,
+  allowNone = false,
+  isNone = false,
+  onSelectNone,
+  noneLabel,
 }: MiniColorPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const customColor = useSessionStore((s) => s.customColor);
@@ -68,21 +76,45 @@ export function MiniColorPicker({
         title={title}
         aria-label={title}
         className={`w-5 h-5 rounded-full cursor-pointer transition-transform hover:scale-110 shadow-xs flex items-center justify-center shrink-0 overflow-hidden ${
-          isRing ? 'border-2 border-white/80' : 'border border-white/30'
+          isNone
+            ? 'border-2 border-dashed border-white/40 bg-[#18181B]/80'
+            : isRing
+              ? 'border-2 border-white/80'
+              : 'border border-white/30'
         }`}
         style={{
           colorScheme: 'only light',
-          backgroundImage: `linear-gradient(${normalizedValue}, ${normalizedValue})`,
+          backgroundImage: isNone
+            ? undefined
+            : `linear-gradient(${normalizedValue}, ${normalizedValue})`,
         }}
       >
-        <svg
-          className="w-full h-full block pointer-events-none"
-          viewBox="0 0 20 20"
-          style={{ colorScheme: 'only light' }}
-        >
-          <rect width="20" height="20" fill={normalizedValue} />
-        </svg>
-        {isRing && (
+        {isNone ? (
+          <svg
+            className="w-full h-full block pointer-events-none"
+            viewBox="0 0 20 20"
+            style={{ colorScheme: 'only light' }}
+          >
+            <line
+              x1="3"
+              y1="17"
+              x2="17"
+              y2="3"
+              stroke="rgba(255, 255, 255, 0.65)"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        ) : (
+          <svg
+            className="w-full h-full block pointer-events-none"
+            viewBox="0 0 20 20"
+            style={{ colorScheme: 'only light' }}
+          >
+            <rect width="20" height="20" fill={normalizedValue} />
+          </svg>
+        )}
+        {isRing && !isNone && (
           <div className="absolute w-1.5 h-1.5 rounded-full bg-[#18181B] pointer-events-none" />
         )}
       </button>
@@ -107,10 +139,26 @@ export function MiniColorPicker({
             colorScheme: 'only light',
           }}
         >
+          {allowNone && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectNone?.();
+                setIsOpen(false);
+              }}
+              className={`w-full py-1 px-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                isNone
+                  ? 'bg-[#FF8100]/20 border-[#FF8100] text-white font-semibold'
+                  : 'bg-[#18181B] border-white/10 text-white/70 hover:text-white hover:border-white/30'
+              }`}
+            >
+              {noneLabel ?? '枠線なし (OFF)'}
+            </button>
+          )}
           <div className="grid grid-cols-5 gap-1.5">
             {HUD_COLOR_PALETTE.map((c) => {
               const isSelected =
-                normalizedValue.toLowerCase() === c.toLowerCase();
+                !isNone && normalizedValue.toLowerCase() === c.toLowerCase();
               const isWhite = c.toLowerCase() === '#ffffff';
               return (
                 <button
