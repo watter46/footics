@@ -99,7 +99,11 @@ export function TacticalBoardComposition(
   const pitchDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(resolved.pitchSvg)}`;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: resolved.pitchBackgroundColor }}>
+    <AbsoluteFill
+      style={{
+        backgroundColor: resolved.pitchBackgroundColor,
+      }}
+    >
       <svg
         width={width}
         height={height}
