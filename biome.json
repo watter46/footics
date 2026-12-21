@@ -10,7 +10,11 @@
       "tests/**",
       "biome.json",
       "package.json",
-      "tsconfig.json"
+      "tsconfig.json",
+      "video-studio/src/**",
+      "video-studio/package.json",
+      "video-studio/tsconfig.json",
+      "video-studio/remotion.config.ts"
     ]
   },
   "assist": { "actions": { "source": { "organizeImports": "on" } } },

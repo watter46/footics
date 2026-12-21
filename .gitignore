@@ -104,3 +104,8 @@ scratch/
 dist/
 dist/*
 
+# Remotion video-studio outputs & caches
+video-studio/node_modules/
+video-studio/out/
+video-studio/input/
+

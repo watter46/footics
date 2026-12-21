@@ -32,7 +32,9 @@
     "test": "rtk vitest run",
     "test:coverage": "rtk vitest run --coverage",
     "test:agents": "bun test ./.agents",
-    "task:validate": "bun .agents/scripts/validate-task.ts"
+    "task:validate": "bun .agents/scripts/validate-task.ts",
+    "studio": "npm --prefix video-studio run studio",
+    "video:render": "npm --prefix video-studio run render --"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

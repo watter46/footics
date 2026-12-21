@@ -10,6 +10,14 @@ module.exports = {
       to: { path: '^extension/' },
     },
     {
+      name: 'no-src-to-video-studio',
+      comment:
+        'Web (src/) から video-studio/ への逆方向依存は禁止です (一方向依存: video-studio -> src)。',
+      severity: 'error',
+      from: { path: '^src/' },
+      to: { path: '^video-studio/' },
+    },
+    {
       name: 'no-level1-ui-to-domain',
       comment:
         'Level 1 Primitive (src/components/ui/) から Feature 層や DB 層への依存は禁止です。',
