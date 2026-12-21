@@ -1,0 +1,217 @@
+{
+  "id": "sample-project-001",
+  "version": "3.0.0",
+  "title": "Sample Pressing Trap (4:5)",
+  "createdAt": "2026-12-21T00:00:00.000Z",
+  "updatedAt": "2026-12-21T00:00:00.000Z",
+  "homeColor": { "primary": "#034694" },
+  "awayColor": { "primary": "#ef4444" },
+  "pitchAppearance": {
+    "pitchBackgroundType": "solid",
+    "overlayColor": "#0B303E",
+    "overlayOpacity": 1,
+    "lineColor": "#ffffff",
+    "lineWidth": 2.5,
+    "lineOpacity": 1
+  },
+  "tags": ["sample", "mvp"],
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "Build-up vs High Press",
+      "aspectRatio": "4:5",
+      "boundaryBox": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100,
+        "enabled": false
+      },
+      "backgroundType": "pitch",
+      "slides": [
+        {
+          "id": "slide-0",
+          "index": 0,
+          "label": "Initial Shape",
+          "transitionDurationMs": 1000,
+          "pauseMs": 500,
+          "easing": "ease-in-out",
+          "ball": { "x": 50, "y": 78, "visible": true },
+          "players": [
+            {
+              "id": "h-4",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "4",
+              "x": 38,
+              "y": 76,
+              "style": {
+                "color": "#034694",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "h-6",
+              "area": "pitch",
+              "team": "home",
+              "name": "DM",
+              "shirtNo": "6",
+              "x": 50,
+              "y": 62,
+              "style": {
+                "color": "#034694",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "h-10",
+              "area": "pitch",
+              "team": "home",
+              "name": "AM",
+              "shirtNo": "10",
+              "x": 62,
+              "y": 46,
+              "style": {
+                "color": "#034694",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "a-9",
+              "area": "pitch",
+              "team": "away",
+              "name": "ST",
+              "shirtNo": "9",
+              "x": 45,
+              "y": 68,
+              "style": {
+                "color": "#ef4444",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "a-8",
+              "area": "pitch",
+              "team": "away",
+              "name": "CM",
+              "shirtNo": "8",
+              "x": 58,
+              "y": 54,
+              "style": {
+                "color": "#ef4444",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            }
+          ]
+        },
+        {
+          "id": "slide-1",
+          "index": 1,
+          "label": "Line-Breaking Pass",
+          "transitionDurationMs": 1000,
+          "pauseMs": 500,
+          "easing": "ease-in-out",
+          "ball": { "x": 62, "y": 44, "visible": true },
+          "players": [
+            {
+              "id": "h-4",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "4",
+              "x": 38,
+              "y": 72,
+              "style": {
+                "color": "#034694",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "h-6",
+              "area": "pitch",
+              "team": "home",
+              "name": "DM",
+              "shirtNo": "6",
+              "x": 46,
+              "y": 54,
+              "style": {
+                "color": "#034694",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "h-10",
+              "area": "pitch",
+              "team": "home",
+              "name": "AM",
+              "shirtNo": "10",
+              "x": 62,
+              "y": 42,
+              "style": {
+                "color": "#034694",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "a-9",
+              "area": "pitch",
+              "team": "away",
+              "name": "ST",
+              "shirtNo": "9",
+              "x": 40,
+              "y": 64,
+              "style": {
+                "color": "#ef4444",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            },
+            {
+              "id": "a-8",
+              "area": "pitch",
+              "team": "away",
+              "name": "CM",
+              "shirtNo": "8",
+              "x": 54,
+              "y": 50,
+              "style": {
+                "color": "#ef4444",
+                "strokeColor": "#ffffff",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "name"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
