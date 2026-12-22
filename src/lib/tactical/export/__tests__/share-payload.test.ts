@@ -3,17 +3,19 @@ import * as playerPhotosDb from '@/lib/db/player-photos';
 import * as queries from '@/lib/db/queries';
 import { db } from '@/lib/db/schema';
 import {
+  TacticalExportSharePayloadSchema,
+  type TacticalPlayerLike,
+  type TacticalSceneLike,
+} from '../share-payload';
+import {
   blobToBase64,
   createBitmapFromUrlOrBase64,
   packPlayerPhotos,
   preloadMarbleTextureBitmap,
   preloadPlayerPhotos,
   preloadSlidePlayerPhotos,
-  TacticalExportSharePayloadSchema,
-  type TacticalPlayerLike,
-  type TacticalSceneLike,
   unpackPlayerPhotos,
-} from '../share-payload';
+} from '../share-photos';
 
 describe('src/lib/tactical/export/share-payload', () => {
   beforeEach(async () => {
@@ -529,6 +531,44 @@ describe('src/lib/tactical/export/share-payload', () => {
     expect(getPlayerPhotosSpy).not.toHaveBeenCalled();
     expect(getMasterSpy).not.toHaveBeenCalled();
     expect(findByNameSpy).not.toHaveBeenCalled();
+  });
+
+  it('defaults resolution to 1080p and exportFps to 60 when omitted', () => {
+    const result = TacticalExportSharePayloadSchema.safeParse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      scenes: [{ id: 'scene-1', players: {} }],
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.resolution).toBe('1080p');
+      expect(result.data.exportFps).toBe(60);
+    }
+  });
+
+  it('preserves resolution 2k and rejects invalid resolution values', () => {
+    const validResult = TacticalExportSharePayloadSchema.safeParse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      resolution: '2k',
+      scenes: [{ id: 'scene-1', players: {} }],
+    });
+    expect(validResult.success).toBe(true);
+    if (validResult.success) {
+      expect(validResult.data.resolution).toBe('2k');
+    }
+
+    const invalidResult = TacticalExportSharePayloadSchema.safeParse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      resolution: '4k',
+      scenes: [{ id: 'scene-1', players: {} }],
+    });
+    expect(invalidResult.success).toBe(false);
   });
 
   it('packs player photos via name matching when playerId has no photo in packPlayerPhotos', async () => {

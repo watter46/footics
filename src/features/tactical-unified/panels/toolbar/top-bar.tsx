@@ -24,10 +24,8 @@ import {
   useSessionStore,
   useTacticalStoresContext,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
-import {
-  preloadSlidePlayerPhotos,
-  type TacticalSceneLike,
-} from '@/lib/tactical/export/share-payload';
+import type { TacticalSceneLike } from '@/lib/tactical/export/share-payload';
+import { preloadSlidePlayerPhotos } from '@/lib/tactical/export/share-photos';
 import { renderTacticalPhaseFrameToCanvas } from '@/lib/tactical/export/tactical-phase-frame-renderer';
 import { calculateBoundaryCrop } from '@/lib/tactical/export/video-crop-calc';
 import { TopBarCenter } from './top-bar-center';

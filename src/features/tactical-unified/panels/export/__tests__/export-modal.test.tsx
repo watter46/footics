@@ -214,4 +214,48 @@ describe('ExportModal Fullscreen & Compact Bottom Bar', () => {
       }),
     );
   });
+
+  it('Videoタブで2Kを選択しクラウド送信するとresolution: 2kで送信されること', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        shareId: 'share-2k-id',
+        shareUrl: '/tactical-export/share/share-2k-id',
+      }),
+    } as Response);
+
+    const { initialProject, sessionStore } = createInitialStores();
+    let renderResult: any;
+    await act(async () => {
+      renderResult = render(
+        <TacticalStoreProvider
+          initialProject={initialProject}
+          stores={{ sessionStore }}
+        >
+          <ExportModal />
+        </TacticalStoreProvider>,
+      );
+    });
+
+    await act(async () => {
+      fireEvent.click(renderResult.getByRole('radio', { name: /video/i }));
+    });
+    await act(async () => {
+      fireEvent.click(renderResult.getByRole('button', { name: '2K' }));
+    });
+    await act(async () => {
+      fireEvent.click(
+        renderResult.getByRole('button', { name: 'クラウドに送信' }),
+      );
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/tactical-export/share',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"resolution":"2k"'),
+      }),
+    );
+    expect(renderResult.getByText('share-2k-id')).toBeDefined();
+  });
 });

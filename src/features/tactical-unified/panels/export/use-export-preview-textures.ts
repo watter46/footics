@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { preloadSlidePlayerPhotos } from '@/lib/tactical/export/share-payload';
+import { preloadSlidePlayerPhotos } from '@/lib/tactical/export/share-photos';
 import type { DomainSlide } from '@/lib/types/tactical/domain-hierarchy';
 import type { PitchAppearanceConfig } from '@/lib/types/tactical/pitch-config';
 import { getCachedMarbleImage, loadMarbleTexture } from './load-marble-texture';

@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, Smartphone, Upload } from 'lucide-react';
+import { Copy, Download, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,12 @@ import {
 } from '@/features/tactical-unified/stores/tactical-store-provider';
 import { hasActiveDirectorCameraTrack } from '@/lib/tactical/engine/director-camera';
 import { ExportPreviewPlayer } from './export-preview-player';
+import { ExportVideoControls } from './export-video-controls';
 import type { ExportModalState } from './use-export-modal-state';
+
+const SPINNER = (
+  <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+);
 
 interface ExportModalBodyProps {
   state: ExportModalState;
@@ -26,6 +31,8 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
     setSelectedFormat,
     imageScale,
     setImageScale,
+    videoResolution,
+    setVideoResolution,
     isExporting,
     closeExportModal,
     handleExport,
@@ -56,8 +63,17 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
     [allPhasePlayers, playerPhotoMap],
   );
 
-  const isBusy = isExporting || share.isCreatingShareLink;
+  const isBusy =
+    isExporting || share.isCreatingShareLink || share.isDownloadingStudioJson;
 
+  const copyText = (text: string, okMsg: string, errMsg: string) => {
+    try {
+      navigator.clipboard.writeText(text);
+      toast.success(okMsg);
+    } catch (_err) {
+      toast.error(errMsg);
+    }
+  };
   const handleExportJson = () => {
     try {
       exportJson();
@@ -66,14 +82,19 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
       toast.error('Failed to export project JSON');
     }
   };
-
-  const handleCopyJson = () => {
-    try {
-      navigator.clipboard.writeText(JSON.stringify(project, null, 2));
-      toast.success('JSON copied to clipboard');
-    } catch (_err) {
-      toast.error('Failed to copy JSON');
-    }
+  const handleCopyJson = () =>
+    copyText(
+      JSON.stringify(project, null, 2),
+      'JSON copied to clipboard',
+      'Failed to copy JSON',
+    );
+  const handleCopyShareId = () => {
+    if (!share.shareId) return;
+    copyText(
+      share.shareId,
+      '共有IDをコピーしました',
+      '共有IDのコピーに失敗しました',
+    );
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -93,61 +114,42 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
   };
 
   const renderBottomControls = () => {
+    const tabBtnClass = (active: boolean, activeBg = 'bg-blue-600') =>
+      `px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+        active
+          ? `${activeBg} text-white shadow-sm`
+          : 'text-white/60 hover:text-white'
+      }`;
+
     if (activeTab === 'image') {
       return (
         <div className="flex items-center gap-3">
-          {/* Format Selector (PNG / ZIP) */}
           <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/10 text-xs">
-            <button
-              type="button"
-              onClick={() => setSelectedFormat('png')}
-              disabled={isExporting}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                selectedFormat === 'png'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-white/60 hover:text-white'
-              }`}
-            >
-              PNG
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedFormat('zip')}
-              disabled={isExporting}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                selectedFormat === 'zip'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-white/60 hover:text-white'
-              }`}
-            >
-              ZIP
-            </button>
+            {(['png', 'zip'] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setSelectedFormat(fmt)}
+                disabled={isExporting}
+                className={tabBtnClass(selectedFormat === fmt)}
+              >
+                {fmt.toUpperCase()}
+              </button>
+            ))}
           </div>
-
-          {/* Scale Selector (1x / 2x / 4x) */}
           <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/10 text-xs">
-            {[
-              { value: 1, label: '1x' },
-              { value: 2, label: '2x' },
-              { value: 4, label: '4x' },
-            ].map(({ value, label }) => (
+            {[1, 2, 4].map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setImageScale(value)}
                 disabled={isExporting}
-                className={`px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  imageScale === value
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-white/60 hover:text-white'
-                }`}
+                className={tabBtnClass(imageScale === value)}
               >
-                {label}
+                {value}x
               </button>
             ))}
           </div>
-
-          {/* Actions */}
           <div className="flex items-center gap-2 pl-2 border-l border-white/10">
             <Button
               variant="secondary"
@@ -162,11 +164,7 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
               size="sm"
               onClick={handleExport}
               disabled={isExporting}
-              icon={
-                isExporting ? (
-                  <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : undefined
-              }
+              icon={isExporting ? SPINNER : undefined}
             >
               {isExporting
                 ? 'Exporting...'
@@ -179,39 +177,18 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
 
     if (activeTab === 'video') {
       return (
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-medium">
-            1080p • 60fps FHD
-          </span>
-          <div className="flex items-center gap-2 pl-2 border-l border-white/10">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={closeExportModal}
-              disabled={isBusy}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={share.createShareLink}
-              disabled={isBusy}
-              className="bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white"
-              icon={
-                share.isCreatingShareLink ? (
-                  <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <Smartphone size={14} />
-                )
-              }
-            >
-              {share.isCreatingShareLink
-                ? '送信リンク生成中...'
-                : 'iPhoneに送信'}
-            </Button>
-          </div>
-        </div>
+        <ExportVideoControls
+          videoResolution={videoResolution}
+          setVideoResolution={setVideoResolution}
+          shareId={share.shareId}
+          isBusy={isBusy}
+          isCreatingShareLink={share.isCreatingShareLink}
+          isDownloadingStudioJson={share.isDownloadingStudioJson}
+          onCancel={closeExportModal}
+          onCopyShareId={handleCopyShareId}
+          onDownloadStudioJson={() => share.downloadStudioJson(videoResolution)}
+          onCreateShareLink={() => share.createShareLink(videoResolution)}
+        />
       );
     }
 

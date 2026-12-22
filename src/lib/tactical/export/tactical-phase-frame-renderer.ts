@@ -93,10 +93,10 @@ export function renderTacticalPhaseFrameToCanvas(
   if (isBoundaryCropActive(boundaryBox)) {
     const canonicalW =
       options.baseWidth ??
-      Math.max(1, Math.round(w / Math.max(0.01, boundaryBox.width)));
+      Math.max(1, Math.round(w / Math.max(0.01, boundaryBox.width / 100)));
     const canonicalH =
       options.baseHeight ??
-      Math.max(1, Math.round(h / Math.max(0.01, boundaryBox.height)));
+      Math.max(1, Math.round(h / Math.max(0.01, boundaryBox.height / 100)));
     const offscreen = getOffscreenCanvas(canonicalW, canonicalH);
     if (offscreen) {
       renderTacticalPhaseFrameToCanvas({

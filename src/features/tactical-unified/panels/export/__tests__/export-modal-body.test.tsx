@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TacticalStoreProvider } from '@/features/tactical-unified/stores/tactical-store-provider';
 import { normalizeTacticalProject } from '@/lib/tactical/acl/legacy-project-translator';
@@ -78,7 +78,9 @@ describe('ExportModalBody screenBackground transmission', () => {
     type: 'cinematic',
   };
 
-  const createMockState = (): ExportModalState => {
+  const createMockState = (
+    overrides: Partial<ExportModalState> = {},
+  ): ExportModalState => {
     const activeSlide = {
       id: 'slide-1',
       index: 0,
@@ -99,6 +101,8 @@ describe('ExportModalBody screenBackground transmission', () => {
       setSelectedFormat: vi.fn(),
       imageScale: 2,
       setImageScale: vi.fn(),
+      videoResolution: '1080p',
+      setVideoResolution: vi.fn(),
       exportError: null,
       setExportError: vi.fn(),
       activeSlide,
@@ -113,14 +117,18 @@ describe('ExportModalBody screenBackground transmission', () => {
       importJson: vi.fn().mockResolvedValue('Untitled'),
       share: {
         isCreatingShareLink: false,
+        isDownloadingStudioJson: false,
+        shareId: null,
         shareUrl: null,
         createShareLink: vi.fn().mockResolvedValue(undefined),
+        downloadStudioJson: vi.fn().mockResolvedValue(undefined),
         clearShareLink: vi.fn(),
       },
+      ...overrides,
     };
   };
 
-  it('passes project.screenBackground to ExportPreviewPlayer', () => {
+  const renderWithProvider = (state: ExportModalState) => {
     const bundle = normalizeTacticalProject({
       id: 'proj-1',
       title: 'Tactics Test',
@@ -135,7 +143,7 @@ describe('ExportModalBody screenBackground transmission', () => {
       ],
     });
 
-    const { container } = render(
+    return render(
       <TacticalStoreProvider
         initialProject={bundle.project}
         initialSession={{
@@ -143,13 +151,78 @@ describe('ExportModalBody screenBackground transmission', () => {
           activeSlideId: bundle.activeSlideId,
         }}
       >
-        <ExportModalBody state={createMockState()} />
+        <ExportModalBody state={state} />
       </TacticalStoreProvider>,
     );
+  };
+
+  it('passes project.screenBackground to ExportPreviewPlayer', () => {
+    const { container } = renderWithProvider(createMockState());
 
     const canvas = container.querySelector('canvas');
     expect(canvas).not.toBeNull();
     expect(mockCtx.createRadialGradient).toHaveBeenCalled();
     expect(mockCtx.fillRect).toHaveBeenCalled();
+  });
+
+  it('Videoタブで解像度切替・クラウド送信・Studio JSON保存が選択解像度で呼ばれること', () => {
+    const setVideoResolution = vi.fn();
+    const createShareLink = vi.fn().mockResolvedValue(undefined);
+    const downloadStudioJson = vi.fn().mockResolvedValue(undefined);
+
+    renderWithProvider(
+      createMockState({
+        activeTab: 'video',
+        videoResolution: '2k',
+        setVideoResolution,
+        share: {
+          isCreatingShareLink: false,
+          isDownloadingStudioJson: false,
+          shareId: null,
+          shareUrl: null,
+          createShareLink,
+          downloadStudioJson,
+          clearShareLink: vi.fn(),
+        },
+      }),
+    );
+
+    expect(screen.getByText('60fps')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: '1080p' }));
+    expect(setVideoResolution).toHaveBeenCalledWith('1080p');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Studio JSON保存' }));
+    expect(downloadStudioJson).toHaveBeenCalledWith('2k');
+
+    fireEvent.click(screen.getByRole('button', { name: 'クラウドに送信' }));
+    expect(createShareLink).toHaveBeenCalledWith('2k');
+  });
+
+  it('shareId存在時にIDバッジとコピーボタンを表示し、クリックでクリップボードへコピーすること', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderWithProvider(
+      createMockState({
+        activeTab: 'video',
+        share: {
+          isCreatingShareLink: false,
+          isDownloadingStudioJson: false,
+          shareId: 'share-abc-123',
+          shareUrl: 'https://example.com/share/share-abc-123',
+          createShareLink: vi.fn().mockResolvedValue(undefined),
+          downloadStudioJson: vi.fn().mockResolvedValue(undefined),
+          clearShareLink: vi.fn(),
+        },
+      }),
+    );
+
+    expect(screen.getByText('share-abc-123')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '共有IDをコピー' }));
+    expect(writeText).toHaveBeenCalledWith('share-abc-123');
   });
 });

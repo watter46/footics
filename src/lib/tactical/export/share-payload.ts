@@ -22,6 +22,9 @@ import type { AspectRatio } from '@/lib/types/tactical/primitives';
 export const AspectRatioSchema = z.enum(['16:9', '4:5', '1:1', '9:16']);
 export type { AspectRatio };
 
+export const VideoExportResolutionSchema = z.enum(['1080p', '2k']);
+export type VideoExportResolution = z.infer<typeof VideoExportResolutionSchema>;
+
 export type AnimationOrientation = 'vertical' | 'horizontal';
 
 export interface TacticalPlayerLike {
@@ -63,10 +66,11 @@ export const TacticalExportSharePayloadSchema = z
     orientation: z.enum(['vertical', 'horizontal']),
     teamVisibility: z.enum(['both', 'home', 'away']).optional().default('both'),
     photos: z.record(z.string(), z.string()).optional().default({}), // playerId -> base64 DataURL or Image URL
+    resolution: VideoExportResolutionSchema.optional().default('1080p'),
     exportFps: z
       .union([z.literal(30), z.literal(60)])
       .optional()
-      .default(30),
+      .default(60),
     aspectRatio: AspectRatioSchema.optional(),
     boundaryBox: BoundaryBoxSchema.nullable().optional(),
     pitchTransform: PitchTransformSchema.nullable().optional(),
@@ -85,6 +89,7 @@ export type TacticalExportSharePayload = z.infer<
 > & {
   scenes: TacticalSceneLike[];
   orientation: AnimationOrientation;
+  resolution: VideoExportResolution;
   exportFps: 30 | 60;
   aspectRatio: AspectRatio;
   boundaryBox?: BoundaryBox | null;
@@ -128,13 +133,3 @@ export function sharePayloadToNormalizedProject(
   };
   return normalizeTacticalProject(rawProject);
 }
-
-export {
-  blobToBase64,
-  createBitmapFromUrlOrBase64,
-  packPlayerPhotos,
-  preloadMarbleTextureBitmap,
-  preloadPlayerPhotos,
-  preloadSlidePlayerPhotos,
-  unpackPlayerPhotos,
-} from './share-photos';

@@ -21,6 +21,7 @@ import {
   useSessionStore,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
 import { normalizeTacticalProject } from '@/lib/tactical/acl/legacy-project-translator';
+import type { VideoExportResolution } from '@/lib/tactical/export/share-payload';
 import { useExportShare } from './use-export-share';
 
 export type ExportTab = 'video' | 'image' | 'json';
@@ -61,6 +62,8 @@ export function useExportModalState() {
     initFmt === 'zip' ? 'zip' : 'png',
   );
   const [imageScale, setImageScale] = useState<number>(2);
+  const [videoResolution, setVideoResolution] =
+    useState<VideoExportResolution>('1080p');
   const [exportError, setExportError] = useState<string | null>(null);
 
   const share = useExportShare({ onError: setExportError });
@@ -130,6 +133,8 @@ export function useExportModalState() {
     setSelectedFormat,
     imageScale,
     setImageScale,
+    videoResolution,
+    setVideoResolution,
     exportError,
     setExportError,
     handleExport,

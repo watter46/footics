@@ -5,7 +5,7 @@
 
 import { zipSync } from 'fflate';
 import { normalizePhases } from '@/lib/tactical/acl/slide-normalizer';
-import { preloadSlidePlayerPhotos } from '@/lib/tactical/export/share-payload';
+import { preloadSlidePlayerPhotos } from '@/lib/tactical/export/share-photos';
 import { renderTacticalPhaseFrameToCanvas } from '@/lib/tactical/export/tactical-phase-frame-renderer';
 import { calculateBoundaryCrop } from '@/lib/tactical/export/video-crop-calc';
 import type {
