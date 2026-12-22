@@ -52,6 +52,8 @@ describe('ExportModalBody & ExportPreviewPlayer camera sync', () => {
       setSelectedFormat: vi.fn(),
       imageScale: 2,
       setImageScale: vi.fn(),
+      videoResolution: '1080p',
+      setVideoResolution: vi.fn(),
       exportError: null,
       setExportError: vi.fn(),
       activeSlide,
@@ -66,8 +68,10 @@ describe('ExportModalBody & ExportPreviewPlayer camera sync', () => {
       importJson: vi.fn().mockResolvedValue('Untitled'),
       share: {
         isCreatingShareLink: false,
-        shareUrl: null,
+        isDownloadingStudioJson: false,
+        shareId: null,
         createShareLink: vi.fn().mockResolvedValue(undefined),
+        downloadStudioJson: vi.fn().mockResolvedValue(undefined),
         clearShareLink: vi.fn(),
       },
     };

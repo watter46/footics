@@ -4,7 +4,6 @@ import {
   type PlayerPhotoTarget,
   resolvePlayerPhotoSources,
 } from '@/lib/tactical/player-photo-resolver';
-import type { PitchAppearanceConfig } from '@/lib/types/tactical-unified';
 import type { TacticalPlayerLike, TacticalSceneLike } from './share-payload';
 
 /**
@@ -45,31 +44,6 @@ export async function createBitmapFromUrlOrBase64(
     console.warn('[share-payload] Failed to create bitmap from image:', err);
     return null;
   }
-}
-
-export const MARBLE_TEXTURE_PATH = '/assets/pitch-marble-texture.jpg';
-
-/**
- * 大理石テクスチャ画像をプリロードして ImageBitmap を返す
- */
-export async function preloadMarbleTextureBitmap(
-  pitchAppearance?:
-    | PitchAppearanceConfig
-    | { texture?: string; pitchBackgroundType?: string },
-): Promise<ImageBitmap | null> {
-  const texture =
-    (
-      pitchAppearance as
-        | { texture?: string; pitchBackgroundType?: string }
-        | undefined
-    )?.texture ?? pitchAppearance?.pitchBackgroundType;
-  if (
-    texture !== 'marble' ||
-    typeof globalThis.createImageBitmap !== 'function'
-  ) {
-    return null;
-  }
-  return await createBitmapFromUrlOrBase64(MARBLE_TEXTURE_PATH);
 }
 
 function extractTargetPlayers(
@@ -261,28 +235,3 @@ export async function preloadPlayerPhotos(
 }
 
 export const preloadSlidePlayerPhotos = preloadPlayerPhotos;
-
-/**
- * 共有ペイロードの photos 辞書から ImageBitmap 辞書を復元する
- */
-export async function unpackPlayerPhotos(
-  photos: Record<string, string>,
-): Promise<Record<string, ImageBitmap>> {
-  const result: Record<string, ImageBitmap> = {};
-  if (!photos || Object.keys(photos).length === 0) {
-    return result;
-  }
-
-  const promises = Object.entries(photos).map(
-    async ([playerId, urlOrBase64]) => {
-      if (!urlOrBase64) return;
-      const bitmap = await createBitmapFromUrlOrBase64(urlOrBase64);
-      if (bitmap) {
-        result[playerId] = bitmap;
-      }
-    },
-  );
-
-  await Promise.allSettled(promises);
-  return result;
-}

@@ -11,10 +11,8 @@ import {
   blobToBase64,
   createBitmapFromUrlOrBase64,
   packPlayerPhotos,
-  preloadMarbleTextureBitmap,
   preloadPlayerPhotos,
   preloadSlidePlayerPhotos,
-  unpackPlayerPhotos,
 } from '../share-photos';
 
 describe('src/lib/tactical/export/share-payload', () => {
@@ -164,11 +162,6 @@ describe('src/lib/tactical/export/share-payload', () => {
   it('handles empty scenes in packPlayerPhotos', async () => {
     const photos = await packPlayerPhotos([]);
     expect(photos).toEqual({});
-  });
-
-  it('handles empty photos in unpackPlayerPhotos', async () => {
-    const bitmaps = await unpackPlayerPhotos({});
-    expect(bitmaps).toEqual({});
   });
 
   it('packs player photos from db.player_photos when style.insideContent === "photo"', async () => {
@@ -341,40 +334,6 @@ describe('src/lib/tactical/export/share-payload', () => {
         globalThis.window = originalWindow;
       }
     }
-  });
-
-  it('preloads marble texture bitmap when texture is marble', async () => {
-    const mockBitmap = { width: 100, height: 100 } as unknown as ImageBitmap;
-    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(mockBitmap));
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        blob: vi.fn().mockResolvedValue(new Blob(['bytes'])),
-      }),
-    );
-
-    // With texture: 'marble'
-    const result1 = await preloadMarbleTextureBitmap({
-      texture: 'marble',
-    } as any);
-    expect(result1).toBe(mockBitmap);
-
-    // With pitchBackgroundType: 'marble'
-    const result2 = await preloadMarbleTextureBitmap({
-      pitchBackgroundType: 'marble',
-    } as any);
-    expect(result2).toBe(mockBitmap);
-
-    // With flat / solid
-    const result3 = await preloadMarbleTextureBitmap({
-      texture: 'flat',
-    } as any);
-    expect(result3).toBeNull();
-
-    // With undefined
-    const result4 = await preloadMarbleTextureBitmap(undefined);
-    expect(result4).toBeNull();
   });
 
   it('packs player photos for negative temporary playerIds from db.player_photos', async () => {

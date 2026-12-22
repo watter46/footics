@@ -38,7 +38,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       shareId,
-      shareUrl: `/export/share/${shareId}`,
       expiresInSeconds: 86400,
     });
   } catch (err) {

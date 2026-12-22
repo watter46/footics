@@ -1,11 +1,27 @@
 import { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type {
+  KVListResultLike,
+  KVNamespaceLike,
+} from '@/lib/tactical/export/share-kv';
 import { clearSharedExportMemoryStore } from '@/lib/tactical/export/share-store';
 import { DELETE, GET, POST } from '../route';
+
+const SHARE_ID_PATTERN =
+  /^[23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ]{10}$/;
+
+const globalWithKv = globalThis as typeof globalThis & {
+  TACTICAL_SHARE_KV?: KVNamespaceLike;
+};
 
 describe('src/app/api/tactical-export/share/route', () => {
   beforeEach(() => {
     clearSharedExportMemoryStore();
+    delete globalWithKv.TACTICAL_SHARE_KV;
+  });
+
+  afterEach(() => {
+    delete globalWithKv.TACTICAL_SHARE_KV;
   });
 
   const mockPayload = {
@@ -75,9 +91,11 @@ describe('src/app/api/tactical-export/share/route', () => {
     expect(postRes.status).toBe(200);
 
     const postData = await postRes.json();
-    expect(postData.success).toBe(true);
-    expect(postData.shareId).toBeDefined();
-    expect(postData.shareUrl).toBe(`/export/share/${postData.shareId}`);
+    expect(postData).toEqual({
+      success: true,
+      shareId: expect.stringMatching(SHARE_ID_PATTERN),
+      expiresInSeconds: 86400,
+    });
 
     // 2. GET でデータを取得
     const getReq = new NextRequest(
@@ -208,5 +226,132 @@ describe('src/app/api/tactical-export/share/route', () => {
 
     const getRes = await GET(getReq);
     expect(getRes.status).toBe(404);
+  });
+
+  it('stores metadata via KV put once, lists with cursor filtering invalid metadata, and deletes without extra put', async () => {
+    const entries = new Map<
+      string,
+      {
+        value: string;
+        options?: { expirationTtl?: number; metadata?: unknown };
+      }
+    >();
+    const putCalls: Array<{
+      key: string;
+      options?: { expirationTtl?: number; metadata?: unknown };
+    }> = [];
+    const deletedKeys: string[] = [];
+
+    const fakeKv: KVNamespaceLike = {
+      async put(key, value, options) {
+        putCalls.push({ key, options });
+        entries.set(key, { value, options });
+      },
+      async get(key, options) {
+        const entry = entries.get(key);
+        if (!entry) return null;
+        return options?.type === 'json' ? JSON.parse(entry.value) : entry.value;
+      },
+      async list(options): Promise<KVListResultLike> {
+        if (!options?.cursor) {
+          return {
+            keys: [
+              { name: 'no-meta' },
+              {
+                name: 'bad-meta',
+                metadata: { shareId: 'bad', createdAt: 'not-a-number' },
+              },
+              {
+                name: 'valid-old',
+                metadata: {
+                  shareId: 'valid-old',
+                  title: 'Older Item',
+                  createdAt: 1000,
+                  sceneCount: 2,
+                  aspectRatio: '9:16',
+                  orientation: 'vertical',
+                  hasBoundaryCrop: false,
+                },
+              },
+            ],
+            list_complete: false,
+            cursor: 'page-2',
+          };
+        }
+        return {
+          keys: [
+            {
+              name: 'valid-new',
+              metadata: {
+                shareId: 'valid-new',
+                title: 'Newer Item',
+                createdAt: 2000,
+                sceneCount: 3,
+                aspectRatio: '16:9',
+                orientation: 'horizontal',
+                hasBoundaryCrop: true,
+              },
+            },
+          ],
+          list_complete: true,
+        };
+      },
+      async delete(key) {
+        deletedKeys.push(key);
+        entries.delete(key);
+      },
+    };
+
+    globalWithKv.TACTICAL_SHARE_KV = fakeKv;
+
+    // POST saves once with TTL and summary metadata
+    const postRes = await POST(
+      new NextRequest('http://localhost:3000/api/tactical-export/share', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...mockPayload,
+          title: 'KV Share Test',
+          createdAt: 3000,
+        }),
+      }),
+    );
+    expect(postRes.status).toBe(200);
+    const postData = await postRes.json();
+    expect(putCalls).toHaveLength(1);
+    expect(putCalls[0].key).toBe(postData.shareId);
+    expect(putCalls[0].options?.expirationTtl).toBe(86400);
+    expect(putCalls[0].options?.metadata).toEqual({
+      shareId: postData.shareId,
+      title: 'KV Share Test',
+      createdAt: 3000,
+      sceneCount: 2,
+      aspectRatio: '9:16',
+      orientation: 'vertical',
+      hasBoundaryCrop: false,
+    });
+
+    // GET list paginates across cursors and filters invalid metadata
+    const listRes = await GET(
+      new NextRequest('http://localhost:3000/api/tactical-export/share', {
+        method: 'GET',
+      }),
+    );
+    expect(listRes.status).toBe(200);
+    const listData = await listRes.json();
+    expect(
+      listData.items.map((item: { shareId: string }) => item.shareId),
+    ).toEqual(['valid-new', 'valid-old']);
+
+    // DELETE removes only the target key without extra kv.put calls
+    putCalls.length = 0;
+    const delRes = await DELETE(
+      new NextRequest(
+        `http://localhost:3000/api/tactical-export/share?id=${postData.shareId}`,
+        { method: 'DELETE' },
+      ),
+    );
+    expect(delRes.status).toBe(200);
+    expect(deletedKeys).toEqual([postData.shareId]);
+    expect(putCalls).toHaveLength(0);
   });
 });

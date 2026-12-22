@@ -1,12 +1,29 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 
+export interface KVListKeyLike {
+  name: string;
+  expiration?: number;
+  metadata?: unknown;
+}
+
+export interface KVListResultLike {
+  keys: KVListKeyLike[];
+  list_complete?: boolean;
+  cursor?: string;
+}
+
 export interface KVNamespaceLike {
   put(
     key: string,
     value: string,
-    options?: { expirationTtl?: number },
+    options?: { expirationTtl?: number; metadata?: unknown },
   ): Promise<void>;
   get(key: string, options?: { type?: 'text' | 'json' }): Promise<unknown>;
+  list?(options?: {
+    prefix?: string;
+    limit?: number;
+    cursor?: string;
+  }): Promise<KVListResultLike>;
   delete?(key: string): Promise<void>;
 }
 

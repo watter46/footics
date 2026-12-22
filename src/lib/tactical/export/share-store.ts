@@ -1,8 +1,13 @@
+import { customAlphabet } from 'nanoid';
 import { getKVBinding, type KVNamespaceLike } from './share-kv';
 import type {
   TacticalExportSharePayload,
   TacticalExportShareSummary,
 } from './share-payload';
+
+const SHARE_ID_ALPHABET =
+  '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
+const generateShareId = customAlphabet(SHARE_ID_ALPHABET, 10);
 
 // メモリ内フォールバックストア (開発環境 / KV未設定時 / テスト用)
 interface MemoryEntry {
@@ -33,6 +38,22 @@ function createSummary(
   };
 }
 
+function isShareSummary(value: unknown): value is TacticalExportShareSummary {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.shareId === 'string' &&
+    typeof candidate.title === 'string' &&
+    typeof candidate.createdAt === 'number' &&
+    Number.isFinite(candidate.createdAt) &&
+    typeof candidate.sceneCount === 'number' &&
+    Number.isFinite(candidate.sceneCount) &&
+    typeof candidate.aspectRatio === 'string' &&
+    typeof candidate.orientation === 'string' &&
+    typeof candidate.hasBoundaryCrop === 'boolean'
+  );
+}
+
 /**
  * 共有データを保存し、共有ID (8〜10文字) を発行する
  */
@@ -50,24 +71,8 @@ export async function saveSharedExportData(
     if (kv) {
       await kv.put(shareId, serialized, {
         expirationTtl: ttlSeconds,
+        metadata: summary,
       });
-
-      // __index__ にサマリーを追加・更新
-      try {
-        const rawIndex = await kv.get('__index__', { type: 'json' });
-        const existingIndex: TacticalExportShareSummary[] = Array.isArray(
-          rawIndex,
-        )
-          ? rawIndex
-          : [];
-        const filtered = existingIndex.filter(
-          (item) => item.shareId !== shareId,
-        );
-        filtered.unshift(summary);
-        await kv.put('__index__', JSON.stringify(filtered.slice(0, 50)));
-      } catch (idxErr) {
-        console.warn('[share-store] Failed to update KV __index__:', idxErr);
-      }
 
       return shareId;
     }
@@ -135,13 +140,24 @@ export async function listSharedExportData(): Promise<
   // Cloudflare KV バインディングを試行
   try {
     const kv = await getKVBinding();
-    if (kv) {
-      const rawIndex = await kv.get('__index__', { type: 'json' });
-      if (Array.isArray(rawIndex)) {
-        return [...rawIndex]
-          .sort((a, b) => b.createdAt - a.createdAt)
-          .slice(0, 50);
-      }
+    if (kv && typeof kv.list === 'function') {
+      const summaries: TacticalExportShareSummary[] = [];
+      let cursor: string | undefined;
+
+      do {
+        const result = await kv.list({ limit: 1000, cursor });
+        for (const key of result.keys) {
+          if (isShareSummary(key.metadata)) {
+            summaries.push(key.metadata);
+          }
+        }
+        if (result.list_complete === true || !result.cursor) {
+          break;
+        }
+        cursor = result.cursor;
+      } while (cursor);
+
+      return summaries.sort((a, b) => b.createdAt - a.createdAt).slice(0, 50);
     }
   } catch (err) {
     console.warn(
@@ -176,20 +192,7 @@ export async function deleteSharedExportData(
     if (kv) {
       const existing = await kv.get(shareId);
       if (existing) {
-        if (typeof kv.delete === 'function') {
-          await kv.delete(shareId);
-        }
-        try {
-          const rawIndex = await kv.get('__index__', { type: 'json' });
-          if (Array.isArray(rawIndex)) {
-            const filtered = rawIndex.filter(
-              (item: TacticalExportShareSummary) => item.shareId !== shareId,
-            );
-            await kv.put('__index__', JSON.stringify(filtered));
-          }
-        } catch (_e) {
-          // ignore
-        }
+        await kv.delete?.(shareId);
         return true;
       }
       return false;
@@ -215,24 +218,6 @@ export async function deleteSharedExportData(
  */
 export function clearSharedExportMemoryStore(): void {
   memoryStore.clear();
-}
-
-function generateShareId(): string {
-  // 10桁の安全な英数字ID
-  const chars = '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
-  let result = '';
-  const bytes = new Uint8Array(10);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-    for (let i = 0; i < 10; i++) {
-      result += chars[bytes[i] % chars.length];
-    }
-  } else {
-    for (let i = 0; i < 10; i++) {
-      result += chars[Math.floor(Math.random() * chars.length)];
-    }
-  }
-  return result;
 }
 
 function cleanupExpiredMemoryEntries(): void {

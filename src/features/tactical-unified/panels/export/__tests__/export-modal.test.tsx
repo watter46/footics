@@ -220,7 +220,6 @@ describe('ExportModal Fullscreen & Compact Bottom Bar', () => {
       ok: true,
       json: async () => ({
         shareId: 'share-2k-id',
-        shareUrl: '/tactical-export/share/share-2k-id',
       }),
     } as Response);
 

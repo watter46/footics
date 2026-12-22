@@ -28,7 +28,6 @@ export function useExportShare({ onError }: ShareOptions) {
   const [isCreatingShareLink, setIsCreatingShareLink] = useState(false);
   const [isDownloadingStudioJson, setIsDownloadingStudioJson] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
 
   const preparePayload = async (resolution: VideoExportResolution) => {
     const currentProject = documentStore.getState().project;
@@ -61,7 +60,6 @@ export function useExportShare({ onError }: ShareOptions) {
     }
     setIsCreatingShareLink(true);
     setShareId(null);
-    setShareUrl(null);
 
     try {
       const { payload } = await preparePayload(resolution);
@@ -82,11 +80,7 @@ export function useExportShare({ onError }: ShareOptions) {
         typeof data.shareId === 'string' && data.shareId.length > 0
           ? data.shareId
           : null;
-      const url = data.shareUrl
-        ? `${window.location.origin}${data.shareUrl}`
-        : null;
       setShareId(nextShareId);
-      setShareUrl(url);
       toast.success(
         nextShareId
           ? `クラウドに送信しました（ID: ${nextShareId}）`
@@ -123,14 +117,12 @@ export function useExportShare({ onError }: ShareOptions) {
 
   const clearShareLink = () => {
     setShareId(null);
-    setShareUrl(null);
   };
 
   return {
     isCreatingShareLink,
     isDownloadingStudioJson,
     shareId,
-    shareUrl,
     createShareLink,
     downloadStudioJson,
     clearShareLink,

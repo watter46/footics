@@ -93,7 +93,6 @@ describe('useExportShare', () => {
       json: async () => ({
         success: true,
         shareId: 'test-share-123',
-        shareUrl: '/export/share/test-share-123',
       }),
     });
     global.fetch = fetchMock as any;
@@ -158,10 +157,14 @@ describe('useExportShare', () => {
     expect(body.scenes).toHaveLength(2);
 
     expect(result.current.shareId).toBe('test-share-123');
-    expect(result.current.shareUrl).toContain('/export/share/test-share-123');
     expect(toast.success).toHaveBeenCalledWith(
       expect.stringContaining('test-share-123'),
     );
+
+    act(() => {
+      result.current.clearShareLink();
+    });
+    expect(result.current.shareId).toBeNull();
   });
 
   it('uses activePhase.boundaryBox and session teamVisibility in share payload', async () => {
@@ -170,7 +173,6 @@ describe('useExportShare', () => {
       json: async () => ({
         success: true,
         shareId: 'test-share-456',
-        shareUrl: '/export/share/test-share-456',
       }),
     });
     global.fetch = fetchMock as any;
@@ -230,7 +232,6 @@ describe('useExportShare', () => {
       json: async () => ({
         success: true,
         shareId: 'single-slide-share',
-        shareUrl: '/export/share/single-slide-share',
       }),
     });
     global.fetch = fetchMock as any;
