@@ -1,126 +1,146 @@
+import { loadFont } from '@remotion/google-fonts/NotoSansJP';
 import type React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
-import type {
-  ResolvedBillboardBallItem,
-  ResolvedBillboardPlayerItem,
-} from '@/lib/tactical/compiler/scene-graph-dto';
-import { SOCCER_BALL_SVG } from '@/lib/tactical/shared/soccer-ball-svg';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  resolveTacticalVideoFrame,
+  cancelRender,
+  continueRender,
+  delayRender,
+  staticFile,
+  useCurrentFrame,
+} from 'remotion';
+import { hasActiveDirectorCameraTrack } from '@/lib/tactical/engine/director-camera';
+import { renderTacticalPhaseFrameToCanvas } from '@/lib/tactical/export/tactical-phase-frame-renderer';
+import {
   resolveTacticalVideoMetadata,
   type TacticalVideoProps,
 } from './tactical-video-adapter';
 
-const BALL_DATA_URI = `data:image/svg+xml;utf8,${encodeURIComponent(SOCCER_BALL_SVG)}`;
-
-function renderPlayer(item: ResolvedBillboardPlayerItem): React.JSX.Element {
-  const { player, positionPx, radiusPx, opacity } = item;
-  const { style, shirtNo, name } = player;
-  const fillColor = style.transparentBackground ? 'none' : style.color;
-  const strokeColor = style.strokeColor ?? '#ffffff';
-  const strokeWidth = style.strokeWidth ?? 2;
-  const showNumber = style.insideContent === 'number' && Boolean(shirtNo);
-  const bottomText =
-    style.bottomLabel === 'name'
-      ? name
-      : style.bottomLabel === 'number'
-        ? shirtNo
-        : undefined;
-
-  return (
-    <g
-      key={item.id}
-      transform={`translate(${positionPx.x}, ${positionPx.y})`}
-      opacity={opacity}
-    >
-      <circle
-        r={radiusPx}
-        fill={fillColor}
-        stroke={strokeColor}
-        strokeWidth={strokeWidth}
-      />
-      {showNumber ? (
-        <text
-          textAnchor="middle"
-          dominantBaseline="central"
-          fill="#ffffff"
-          fontSize={radiusPx * 0.9}
-          fontWeight={700}
-          fontFamily="sans-serif"
-        >
-          {shirtNo}
-        </text>
-      ) : null}
-      {bottomText ? (
-        <text
-          y={radiusPx + radiusPx * 0.85}
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize={radiusPx * 0.65}
-          fontWeight={600}
-          fontFamily="sans-serif"
-        >
-          {bottomText}
-        </text>
-      ) : null}
-    </g>
-  );
+interface LoadedAssets {
+  readonly ready: boolean;
+  readonly playerPhotos: Record<string, HTMLImageElement>;
+  readonly marbleTexture: HTMLImageElement | null;
 }
 
-function renderBall(item: ResolvedBillboardBallItem): React.JSX.Element {
-  const size = item.radiusPx * 2;
-  return (
-    <image
-      key={`ball-${item.positionPx.x}-${item.positionPx.y}`}
-      href={BALL_DATA_URI}
-      x={item.positionPx.x - item.radiusPx}
-      y={item.positionPx.y - item.radiusPx}
-      width={size}
-      height={size}
-      opacity={item.opacity}
-    />
-  );
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }
 
 export function TacticalBoardComposition(
   props: TacticalVideoProps,
 ): React.JSX.Element {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frame = useCurrentFrame();
-  const { width, height, fps } = useVideoConfig();
-  const metadata = resolveTacticalVideoMetadata(props);
-  const resolved = resolveTacticalVideoFrame(
-    metadata.phase,
-    frame,
-    width,
-    height,
-    fps,
-    metadata.pitchAppearance,
-  );
-  const pitchDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(resolved.pitchSvg)}`;
+  const meta = useMemo(() => resolveTacticalVideoMetadata(props), [props]);
+  const timeMs = (frame / meta.fps) * 1000;
+
+  const needsMarble = meta.pitchAppearance.pitchBackgroundType === 'marble';
+
+  const [assets, setAssets] = useState<LoadedAssets>({
+    ready: false,
+    playerPhotos: {},
+    marbleTexture: null,
+  });
+
+  useEffect(() => {
+    const handle = delayRender('Loading tactical board assets');
+    let cancelled = false;
+
+    const loadAll = async () => {
+      const fontPromise = loadFont('normal', {
+        weights: ['400', '700'],
+        subsets: ['japanese', 'latin'],
+      }).waitUntilDone();
+
+      const photoEntries = Object.entries(meta.photos);
+      const photoPromises = photoEntries.map(async ([key, dataUrl]) => {
+        const img = await loadImage(dataUrl);
+        return img ? ([key, img] as const) : null;
+      });
+
+      const marblePromise = needsMarble
+        ? loadImage(staticFile('assets/pitch-marble-texture.jpg'))
+        : Promise.resolve(null);
+
+      const [, resolvedPhotos, marbleTexture] = await Promise.all([
+        fontPromise,
+        Promise.all(photoPromises),
+        marblePromise,
+      ]);
+
+      if (cancelled) return;
+
+      const photoMap: Record<string, HTMLImageElement> = {};
+      for (const entry of resolvedPhotos) {
+        if (entry) {
+          photoMap[entry[0]] = entry[1];
+        }
+      }
+
+      setAssets({
+        ready: true,
+        playerPhotos: photoMap,
+        marbleTexture,
+      });
+      continueRender(handle);
+    };
+
+    loadAll().catch((err: unknown) => {
+      if (!cancelled) {
+        cancelRender(err);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [meta.photos, needsMarble]);
+
+  useLayoutEffect(() => {
+    if (!assets.ready) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    renderTacticalPhaseFrameToCanvas({
+      ctx,
+      phase: meta.phase,
+      timeMs,
+      width: meta.width,
+      height: meta.height,
+      baseWidth: meta.renderBaseWidth,
+      baseHeight: meta.renderBaseHeight,
+      boundaryBox: meta.boundaryBox,
+      playerPhotos: assets.playerPhotos,
+      marbleTexture: assets.marbleTexture,
+      pitchAppearance: meta.pitchAppearance,
+      screenBackground: meta.screenBackground ?? undefined,
+      teamVisibility: meta.teamVisibility,
+      pitchTransform: hasActiveDirectorCameraTrack(meta.phase.directorCamera)
+        ? null
+        : meta.pitchTransform,
+      directorCamera: meta.phase.directorCamera ?? null,
+      applyEffects: true,
+      effectTimeMs: timeMs,
+    });
+  }, [assets, meta, timeMs]);
 
   return (
-    <AbsoluteFill
+    <canvas
+      ref={canvasRef}
+      width={meta.width}
+      height={meta.height}
       style={{
-        backgroundColor: resolved.pitchBackgroundColor,
+        width: meta.width,
+        height: meta.height,
+        display: 'block',
       }}
-    >
-      <svg
-        width={width}
-        height={height}
-        viewBox={resolved.viewBox}
-        preserveAspectRatio="xMidYMid meet"
-      >
-        <image x={0} y={0} width={width} height={height} href={pitchDataUri} />
-        {resolved.sceneGraph.billboardItems.map((item) => {
-          if (!item.visible || item.kind === 'text') {
-            return null;
-          }
-          if (item.kind === 'player') {
-            return renderPlayer(item);
-          }
-          return renderBall(item);
-        })}
-      </svg>
-    </AbsoluteFill>
+    />
   );
 }

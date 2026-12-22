@@ -3,6 +3,7 @@ import { Config } from '@remotion/cli/config';
 
 Config.setVideoImageFormat('jpeg');
 Config.setOverwriteOutput(true);
+Config.setPublicDir(path.resolve(process.cwd(), '../public'));
 
 Config.overrideWebpackConfig((currentConfig) => {
   const srcPath = path.resolve(process.cwd(), '../src');
