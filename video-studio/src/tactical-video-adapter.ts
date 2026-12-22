@@ -1,3 +1,4 @@
+import { hasActiveDirectorCameraTrack } from '@/lib/tactical/engine/director-camera';
 import { calculateUnifiedTotalDuration } from '@/lib/tactical/engine/slide-timing';
 import {
   sharePayloadToNormalizedProject,
@@ -6,7 +7,6 @@ import {
   type VideoExportResolution,
 } from '@/lib/tactical/export/share-payload';
 import { isBoundaryCropActive } from '@/lib/tactical/export/video-crop-calc';
-import { PITCH_BOUNDARY_CONFIGS } from '@/lib/tactical/shared/pitch-geometry';
 import {
   type DomainTacticalPhase,
   type DomainTacticalProject,
@@ -27,15 +27,28 @@ export type TacticalVideoProps =
 
 export const VIDEO_FPS = 60 as const;
 
-const TWO_K_BASE_DIMENSIONS: Record<
-  keyof typeof PITCH_BOUNDARY_CONFIGS,
+export const CANONICAL_BASE_DIMENSIONS: Record<
+  VideoExportResolution,
   { readonly width: number; readonly height: number }
 > = {
-  '4:5': { width: 1440, height: 1800 },
-  '16:9': { width: 2560, height: 1440 },
-  '9:16': { width: 1440, height: 2560 },
-  '1:1': { width: 1440, height: 1440 },
+  '1080p': { width: 1920, height: 1080 },
+  '2k': { width: 2560, height: 1440 },
 };
+
+export const MAX_RENDER_BASE_EDGE = 8192;
+
+export function resolveFramePitchTransformOverride(
+  phase: DomainTacticalPhase,
+  fallbackPitchTransform: PitchTransform | null,
+): PitchTransform | null {
+  if (hasActiveDirectorCameraTrack(phase.directorCamera)) {
+    return null;
+  }
+  if (phase.slides.some((s) => s.pitchTransform !== undefined)) {
+    return null;
+  }
+  return fallbackPitchTransform;
+}
 
 export interface ResolvedVideoMetadata {
   readonly width: number;
@@ -68,7 +81,6 @@ function isSharePayloadInput(rawProps: unknown): boolean {
 }
 
 function resolveDimensions(
-  aspectRatio: keyof typeof PITCH_BOUNDARY_CONFIGS,
   resolution: VideoExportResolution,
   boundaryBox: BoundaryBox | null,
 ): {
@@ -77,41 +89,63 @@ function resolveDimensions(
   renderBaseWidth: number;
   renderBaseHeight: number;
 } {
-  const base =
-    resolution === '2k'
-      ? (TWO_K_BASE_DIMENSIONS[aspectRatio] ?? TWO_K_BASE_DIMENSIONS['4:5'])
-      : (PITCH_BOUNDARY_CONFIGS[aspectRatio] ?? PITCH_BOUNDARY_CONFIGS['4:5']);
-  const targetW = 'width' in base ? base.width : base.widthPx;
-  const targetH = 'height' in base ? base.height : base.heightPx;
+  const base = CANONICAL_BASE_DIMENSIONS[resolution];
 
   if (!boundaryBox) {
     return {
-      width: targetW,
-      height: targetH,
-      renderBaseWidth: targetW,
-      renderBaseHeight: targetH,
+      width: base.width,
+      height: base.height,
+      renderBaseWidth: base.width,
+      renderBaseHeight: base.height,
     };
   }
 
-  const cropW = (boundaryBox.width / 100) * targetW;
-  const cropH = (boundaryBox.height / 100) * targetH;
+  const cropW = (boundaryBox.width / 100) * base.width;
+  const cropH = (boundaryBox.height / 100) * base.height;
   const cropAspect = cropW / Math.max(1, cropH);
-  const longEdge = Math.max(targetW, targetH);
+  const shortTarget = base.height;
+  const longCap = base.width;
 
-  const rawW = cropAspect >= 1 ? longEdge : longEdge * cropAspect;
-  const rawH = cropAspect >= 1 ? longEdge / cropAspect : longEdge;
+  let rawW: number;
+  let rawH: number;
+  if (cropAspect >= 1) {
+    rawH = shortTarget;
+    rawW = shortTarget * cropAspect;
+    if (rawW > longCap) {
+      rawW = longCap;
+      rawH = longCap / cropAspect;
+    }
+  } else {
+    rawW = shortTarget;
+    rawH = shortTarget / cropAspect;
+    if (rawH > longCap) {
+      rawH = longCap;
+      rawW = longCap * cropAspect;
+    }
+  }
+
   const width = snapTo8Px(rawW);
   const height = snapTo8Px(rawH);
+
+  let renderBaseWidth = Math.round(
+    width / Math.max(0.01, boundaryBox.width / 100),
+  );
+  let renderBaseHeight = Math.round(
+    height / Math.max(0.01, boundaryBox.height / 100),
+  );
+
+  const maxEdge = Math.max(renderBaseWidth, renderBaseHeight);
+  if (maxEdge > MAX_RENDER_BASE_EDGE) {
+    const factor = MAX_RENDER_BASE_EDGE / maxEdge;
+    renderBaseWidth = Math.max(64, Math.round(renderBaseWidth * factor));
+    renderBaseHeight = Math.max(64, Math.round(renderBaseHeight * factor));
+  }
 
   return {
     width,
     height,
-    renderBaseWidth: Math.round(
-      width / Math.max(0.01, boundaryBox.width / 100),
-    ),
-    renderBaseHeight: Math.round(
-      height / Math.max(0.01, boundaryBox.height / 100),
-    ),
+    renderBaseWidth,
+    renderBaseHeight,
   };
 }
 
@@ -125,9 +159,6 @@ export function resolveTacticalVideoMetadata(
     if (!phase) {
       throw new Error('Share payload must contain at least one phase.');
     }
-    const aspectRatio = (phase.aspectRatio ??
-      payload.aspectRatio ??
-      '4:5') as keyof typeof PITCH_BOUNDARY_CONFIGS;
     const resolution: VideoExportResolution = payload.resolution ?? '1080p';
     const fps: 30 | 60 = payload.exportFps ?? VIDEO_FPS;
     const rawBox = phase.boundaryBox ?? payload.boundaryBox ?? null;
@@ -135,7 +166,7 @@ export function resolveTacticalVideoMetadata(
       rawBox && isBoundaryCropActive(rawBox) && rawBox.enabled !== false
         ? rawBox
         : null;
-    const dims = resolveDimensions(aspectRatio, resolution, boundaryBox);
+    const dims = resolveDimensions(resolution, boundaryBox);
     const slidesDurationMs = calculateUnifiedTotalDuration(phase.slides);
     const cameraDurationMs =
       phase.directorCamera?.enabled &&
@@ -181,8 +212,6 @@ export function resolveTacticalVideoMetadata(
   if (!phase) {
     throw new Error('Project must contain at least one phase.');
   }
-  const aspectRatio = (phase.aspectRatio ??
-    '4:5') as keyof typeof PITCH_BOUNDARY_CONFIGS;
   const resolution: VideoExportResolution = '1080p';
   const fps: 30 | 60 = VIDEO_FPS;
   const rawBox = phase.boundaryBox ?? null;
@@ -190,7 +219,7 @@ export function resolveTacticalVideoMetadata(
     rawBox && isBoundaryCropActive(rawBox) && rawBox.enabled !== false
       ? rawBox
       : null;
-  const dims = resolveDimensions(aspectRatio, resolution, boundaryBox);
+  const dims = resolveDimensions(resolution, boundaryBox);
   const slidesDurationMs = calculateUnifiedTotalDuration(phase.slides);
   const cameraDurationMs =
     phase.directorCamera?.enabled &&

@@ -23,8 +23,8 @@ export function RemotionRoot(): React.JSX.Element {
         };
       }}
       defaultProps={sampleProject as unknown as TacticalVideoProps}
-      width={1080}
-      height={1350}
+      width={1920}
+      height={1080}
       fps={VIDEO_FPS}
       durationInFrames={90}
     />

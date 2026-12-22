@@ -8,9 +8,9 @@ import {
   staticFile,
   useCurrentFrame,
 } from 'remotion';
-import { hasActiveDirectorCameraTrack } from '@/lib/tactical/engine/director-camera';
 import { renderTacticalPhaseFrameToCanvas } from '@/lib/tactical/export/tactical-phase-frame-renderer';
 import {
+  resolveFramePitchTransformOverride,
   resolveTacticalVideoMetadata,
   type TacticalVideoProps,
 } from './tactical-video-adapter';
@@ -122,12 +122,13 @@ export function TacticalBoardComposition(
       pitchAppearance: meta.pitchAppearance,
       screenBackground: meta.screenBackground ?? undefined,
       teamVisibility: meta.teamVisibility,
-      pitchTransform: hasActiveDirectorCameraTrack(meta.phase.directorCamera)
-        ? null
-        : meta.pitchTransform,
+      aspectRatio: meta.phase.aspectRatio,
+      pitchTransform: resolveFramePitchTransformOverride(
+        meta.phase,
+        meta.pitchTransform,
+      ),
       directorCamera: meta.phase.directorCamera ?? null,
       applyEffects: true,
-      effectTimeMs: timeMs,
     });
   }, [assets, meta, timeMs]);
 
