@@ -2,10 +2,10 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Footics Export Studio',
-    short_name: 'Footics Export',
-    description: 'Footics Tactical Video Export Studio',
-    start_url: '/export',
+    name: 'Footics',
+    short_name: 'Footics',
+    description: 'Footics Tactical Analysis Platform',
+    start_url: '/',
     display: 'standalone',
     background_color: '#020617',
     theme_color: '#020617',

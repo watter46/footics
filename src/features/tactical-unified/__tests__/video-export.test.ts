@@ -9,14 +9,10 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExportPreviewPlayer } from '@/features/tactical-unified/panels/export/export-preview-player';
 import { useExportPreviewAnimation } from '@/features/tactical-unified/panels/export/use-export-preview-animation';
-import * as sharePayload from '@/lib/tactical/export/share-payload';
+import * as sharePhotos from '@/lib/tactical/export/share-photos';
 import { hasActiveFrameEffects } from '@/lib/tactical/export/tactical-frame-effects';
 import * as tacticalPhaseFrameRenderer from '@/lib/tactical/export/tactical-phase-frame-renderer';
-import {
-  calculateBoundaryCrop,
-  getSupportedH264Codec,
-} from '@/lib/tactical/export/video-export-engine';
-import { exportVideoWithMediabunny } from '@/lib/tactical/export/video-mediabunny-export';
+import { calculateBoundaryCrop } from '@/lib/tactical/export/video-crop-calc';
 import { toScreenNormCoord } from '@/lib/types/tactical/branded';
 import type { DomainSlide } from '@/lib/types/tactical/domain-hierarchy';
 import type { BoundaryBox } from '@/lib/types/tactical/pitch-config';
@@ -45,30 +41,6 @@ function createTestSlide(
     ...overrides,
   };
 }
-
-vi.mock('mediabunny', () => {
-  class BufferTarget {
-    buffer = new Uint8Array([1, 2, 3]).buffer;
-  }
-  class CanvasSource {
-    add = vi.fn().mockResolvedValue(undefined);
-  }
-  class Mp4OutputFormat {}
-  class WebMOutputFormat {}
-  class Output {
-    addVideoTrack = vi.fn();
-    start = vi.fn().mockResolvedValue(undefined);
-    finalize = vi.fn().mockResolvedValue(undefined);
-    cancel = vi.fn().mockResolvedValue(undefined);
-  }
-  return {
-    BufferTarget,
-    CanvasSource,
-    Mp4OutputFormat,
-    WebMOutputFormat,
-    Output,
-  };
-});
 
 describe('Video Export Engine & Boundary Crop', () => {
   describe('calculateBoundaryCrop', () => {
@@ -162,13 +134,6 @@ describe('Video Export Engine & Boundary Crop', () => {
         expect(parsed.data.format).toBe('webm');
         expect((parsed.data as any).transparent).toBe(true);
       }
-    });
-  });
-
-  describe('Codec Detection Fallback', () => {
-    it('returns high profile default codec in non-browser environments', async () => {
-      const codec = await getSupportedH264Codec(2560, 1440, 60, 30_000_000);
-      expect(codec).toBe('avc1.64002a');
     });
   });
 
@@ -308,98 +273,6 @@ describe('Dynamic Camera Work in Video Export & Preview', () => {
     }
   });
 
-  it('マルチスライド動画出力時、renderTacticalPhaseFrameToCanvas に phase と pitchTransform が渡され各フレーム動的カメラワークが使われること', async () => {
-    const slide1: DomainSlide = {
-      ...createTestSlide(0, 'slide-1'),
-      pitchTransform: {
-        tilt: 10,
-        zoom: 1.1,
-        panX: 5,
-        panY: 0,
-        isLocked: false,
-      },
-    };
-    const slide2: DomainSlide = {
-      ...createTestSlide(1, 'slide-2'),
-      pitchTransform: {
-        tilt: 35,
-        zoom: 1.8,
-        panX: -20,
-        panY: 10,
-        isLocked: false,
-      },
-    };
-
-    const spyRender = vi.spyOn(
-      tacticalPhaseFrameRenderer,
-      'renderTacticalPhaseFrameToCanvas',
-    );
-
-    const pitchTransform = {
-      tilt: 10,
-      zoom: 1.1,
-      panX: 5,
-      panY: 0,
-      isLocked: false,
-    };
-
-    await exportVideoWithMediabunny({
-      format: 'mp4',
-      fps: 30,
-      totalDurationMs: 100,
-      stageWidth: 800,
-      stageHeight: 450,
-      slides: [slide1, slide2],
-      pitchTransform,
-    });
-
-    expect(spyRender).toHaveBeenCalled();
-    const callArgs = spyRender.mock.calls[0][0];
-    expect(callArgs.phase).toBeDefined();
-    expect(callArgs.pitchTransform).toEqual(pitchTransform);
-  });
-
-  it('単一スライド時は renderTacticalPhaseFrameToCanvas に phase と options.pitchTransform が渡されること', async () => {
-    const slide1: DomainSlide = {
-      ...createTestSlide(0, 'slide-1'),
-      pitchTransform: {
-        tilt: 20,
-        zoom: 1.5,
-        panX: 10,
-        panY: 5,
-        isLocked: false,
-      },
-    };
-
-    const spyRender = vi.spyOn(
-      tacticalPhaseFrameRenderer,
-      'renderTacticalPhaseFrameToCanvas',
-    );
-
-    const pitchTransform = {
-      tilt: 20,
-      zoom: 1.5,
-      panX: 10,
-      panY: 5,
-      isLocked: false,
-    };
-
-    await exportVideoWithMediabunny({
-      format: 'mp4',
-      fps: 30,
-      totalDurationMs: 100,
-      stageWidth: 800,
-      stageHeight: 450,
-      slides: [slide1],
-      pitchTransform,
-    });
-
-    expect(spyRender).toHaveBeenCalled();
-    const callArgs = spyRender.mock.calls[0][0];
-    expect(callArgs.phase).toBeDefined();
-    expect(callArgs.pitchTransform).toEqual(pitchTransform);
-  });
-
   it('useExportPreviewAnimation で複数スライド再生時は renderTacticalPhaseFrameToCanvas に phase と pitchTransform が渡されること', () => {
     const slide1 = {
       ...createTestSlide(0, 's1'),
@@ -476,7 +349,7 @@ describe('Dynamic Camera Work in Video Export & Preview', () => {
       } as unknown as ImageBitmap;
 
       let callCount = 0;
-      vi.spyOn(sharePayload, 'preloadSlidePlayerPhotos').mockImplementation(
+      vi.spyOn(sharePhotos, 'preloadSlidePlayerPhotos').mockImplementation(
         async (): Promise<Record<string, ImageBitmap>> => {
           callCount++;
           if (callCount === 1) {
@@ -603,64 +476,6 @@ describe('Dynamic Camera Work in Video Export & Preview', () => {
         ],
       };
       expect(hasActiveFrameEffects([slideWithZone])).toBe(true);
-    });
-
-    it('exportVideoWithMediabunny renders every frame during pauseMs when arrow effect is active', async () => {
-      const baseSlide = createTestSlide(0, 's1');
-      const slide1: DomainSlide = {
-        ...baseSlide,
-        transitionDurationMs: 100,
-        pauseMs: 200,
-        arrows: [
-          {
-            id: 'a1',
-            annotationType: 'arrow',
-            arrowType: 'move',
-            curveType: 'straight',
-            points: [
-              { x: toScreenNormCoord(10), y: toScreenNormCoord(10) },
-              { x: toScreenNormCoord(20), y: toScreenNormCoord(20) },
-            ],
-            color: '#38bdf8',
-            strokeWidth: 3,
-            dashArray: [],
-            startMarker: 'none',
-            endMarker: 'arrow',
-            effect: {
-              type: 'flow',
-              duration: 1,
-              delay: 0,
-              holdDuration: 0,
-              exitAction: 'keep',
-              fadeDuration: 0,
-              easing: 'linear',
-            },
-          },
-        ],
-      };
-      const slide2: DomainSlide = {
-        ...createTestSlide(1, 's2'),
-        transitionDurationMs: 100,
-        pauseMs: 200,
-      };
-
-      const spyRender = vi.spyOn(
-        tacticalPhaseFrameRenderer,
-        'renderTacticalPhaseFrameToCanvas',
-      );
-
-      // total 600ms @ 30fps = 18 frames
-      await exportVideoWithMediabunny({
-        format: 'mp4',
-        fps: 30,
-        totalDurationMs: 600,
-        stageWidth: 800,
-        stageHeight: 450,
-        slides: [slide1, slide2],
-      });
-
-      // All frames should be rendered (not skipped during pauseMs)
-      expect(spyRender).toHaveBeenCalledTimes(18);
     });
   });
 });

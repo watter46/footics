@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { matchSlidePlayers } from '@/lib/tactical/engine/player-matching';
 import {
   calculateBezierPoint,
   getBezierControlPoint,
@@ -8,7 +9,6 @@ import type {
   DomainPlayer,
   DomainPlayerTrajectory,
 } from '@/lib/types/tactical/domain-entities';
-import { matchSlidePlayers } from '../export/tactical-video-exporter';
 
 describe('trajectory utility', () => {
   const p0 = { x: 20, y: 80 };
