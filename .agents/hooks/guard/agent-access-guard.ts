@@ -280,24 +280,29 @@ export function checkAgentAccessGuard(
       };
     }
     // 保護対象: package.json は無断依存追加防止のため禁止
-    if (relPath === 'package.json' || relPath === 'extension/package.json') {
+    if (
+      relPath === 'package.json' ||
+      relPath === 'extension/package.json' ||
+      relPath === 'video-studio/package.json'
+    ) {
       return {
         decision: 'deny',
         reason: `[GUARD] Access Denied: Worker is prohibited from modifying '${relPath}' without explicit user confirmation.`,
       };
     }
 
-    // 許可対象: src/**, extension/**, tests/**, tasks/**
+    // 許可対象: src/**, extension/**, tests/**, tasks/**, video-studio/**
     const isAllowedScope =
       relPath.startsWith('src/') ||
       relPath.startsWith('extension/') ||
       relPath.startsWith('tests/') ||
-      relPath.startsWith('tasks/');
+      relPath.startsWith('tasks/') ||
+      relPath.startsWith('video-studio/');
 
     if (!isAllowedScope) {
       return {
         decision: 'deny',
-        reason: `[GUARD] Access Denied: Worker can only modify files in 'src/', 'extension/', 'tests/', or 'tasks/' ('${relPath}').`,
+        reason: `[GUARD] Access Denied: Worker can only modify files in 'src/', 'extension/', 'tests/', 'tasks/', or 'video-studio/' ('${relPath}').`,
       };
     }
 
