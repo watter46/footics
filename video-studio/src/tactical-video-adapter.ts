@@ -11,6 +11,11 @@ import {
   type DomainTacticalPhase,
   type DomainTacticalProject,
   DomainTacticalProjectSchema,
+  type Tactical25DOverlayOverrides,
+  type VideoCameraPreset,
+  type VideoRenderMode,
+  type VideoRenderPresetConfig,
+  type VideoVisualTheme,
 } from '@/lib/types/tactical/domain-hierarchy';
 import {
   type BoundaryBox,
@@ -18,6 +23,7 @@ import {
   type PitchAppearanceConfig,
   type ScreenBackgroundConfig,
 } from '@/lib/types/tactical/pitch-config';
+import type { AspectRatio } from '@/lib/types/tactical/primitives';
 
 type PitchTransform = NonNullable<TacticalExportSharePayload['pitchTransform']>;
 
@@ -36,6 +42,65 @@ export const CANONICAL_BASE_DIMENSIONS: Record<
 };
 
 export const MAX_RENDER_BASE_EDGE = 8192;
+
+export const TACTICAL_25D_NATIVE_DIMENSIONS: Record<
+  AspectRatio,
+  Record<
+    VideoExportResolution,
+    { readonly width: number; readonly height: number }
+  >
+> = {
+  '4:5': {
+    '1080p': { width: 1080, height: 1350 },
+    '2k': { width: 1440, height: 1800 },
+  },
+  '9:16': {
+    '1080p': { width: 1080, height: 1920 },
+    '2k': { width: 1440, height: 2560 },
+  },
+  '16:9': {
+    '1080p': { width: 1920, height: 1080 },
+    '2k': { width: 2560, height: 1440 },
+  },
+  '1:1': {
+    '1080p': { width: 1080, height: 1080 },
+    '2k': { width: 1440, height: 1440 },
+  },
+};
+
+export interface ResolvedVideoBrandMark {
+  readonly prefix: string;
+  readonly rest: string;
+  readonly visible: boolean;
+}
+
+const DEFAULT_VIDEO_BRAND: ResolvedVideoBrandMark = {
+  prefix: 'wa',
+  rest: 'ta',
+  visible: true,
+};
+
+function resolveVideoPreset(candidate?: VideoRenderPresetConfig): {
+  readonly renderMode: VideoRenderMode;
+  readonly visualTheme: VideoVisualTheme;
+  readonly cameraPreset: VideoCameraPreset;
+  readonly brand: ResolvedVideoBrandMark;
+  readonly autoSlideLabelCard: boolean;
+} {
+  return {
+    renderMode: candidate?.renderMode ?? 'classic_2d',
+    visualTheme: candidate?.theme ?? 'blue_charcoal_v2',
+    cameraPreset: candidate?.cameraPreset ?? 'auto_cinematic',
+    brand: candidate?.brand
+      ? {
+          prefix: candidate.brand.prefix,
+          rest: candidate.brand.rest,
+          visible: candidate.brand.visible,
+        }
+      : DEFAULT_VIDEO_BRAND,
+    autoSlideLabelCard: candidate?.autoSlideLabelCard ?? false,
+  };
+}
 
 export function resolveFramePitchTransformOverride(
   phase: DomainTacticalPhase,
@@ -65,6 +130,12 @@ export interface ResolvedVideoMetadata {
   readonly photos: Record<string, string>;
   readonly teamVisibility: 'both' | 'home' | 'away';
   readonly resolution: VideoExportResolution;
+  readonly renderMode: VideoRenderMode;
+  readonly visualTheme: VideoVisualTheme;
+  readonly cameraPreset: VideoCameraPreset;
+  readonly brand: ResolvedVideoBrandMark;
+  readonly autoSlideLabelCard: boolean;
+  readonly overlayOverrides: Tactical25DOverlayOverrides | null;
 }
 
 function snapTo8Px(value: number): number {
@@ -149,6 +220,29 @@ function resolveDimensions(
   };
 }
 
+function resolveDimensionsForMode(
+  renderMode: VideoRenderMode,
+  aspectRatio: AspectRatio,
+  resolution: VideoExportResolution,
+  boundaryBox: BoundaryBox | null,
+): {
+  width: number;
+  height: number;
+  renderBaseWidth: number;
+  renderBaseHeight: number;
+} {
+  if (renderMode === 'tactical_25d' && boundaryBox === null) {
+    const native = TACTICAL_25D_NATIVE_DIMENSIONS[aspectRatio][resolution];
+    return {
+      width: native.width,
+      height: native.height,
+      renderBaseWidth: native.width,
+      renderBaseHeight: native.height,
+    };
+  }
+  return resolveDimensions(resolution, boundaryBox);
+}
+
 export function resolveTacticalVideoMetadata(
   rawProps: unknown,
 ): ResolvedVideoMetadata {
@@ -166,7 +260,17 @@ export function resolveTacticalVideoMetadata(
       rawBox && isBoundaryCropActive(rawBox) && rawBox.enabled !== false
         ? rawBox
         : null;
-    const dims = resolveDimensions(resolution, boundaryBox);
+    const preset = resolveVideoPreset(
+      payload.videoPreset ??
+        phase.videoPreset ??
+        normalized.project.videoPreset,
+    );
+    const dims = resolveDimensionsForMode(
+      preset.renderMode,
+      phase.aspectRatio,
+      resolution,
+      boundaryBox,
+    );
     const slidesDurationMs = calculateUnifiedTotalDuration(phase.slides);
     const cameraDurationMs =
       phase.directorCamera?.enabled &&
@@ -191,6 +295,12 @@ export function resolveTacticalVideoMetadata(
       photos: payload.photos ?? {},
       teamVisibility: payload.teamVisibility ?? 'both',
       resolution,
+      renderMode: preset.renderMode,
+      visualTheme: preset.visualTheme,
+      cameraPreset: preset.cameraPreset,
+      brand: preset.brand,
+      autoSlideLabelCard: preset.autoSlideLabelCard,
+      overlayOverrides: payload.overlayOverrides ?? null,
     };
   }
 
@@ -219,7 +329,13 @@ export function resolveTacticalVideoMetadata(
     rawBox && isBoundaryCropActive(rawBox) && rawBox.enabled !== false
       ? rawBox
       : null;
-  const dims = resolveDimensions(resolution, boundaryBox);
+  const preset = resolveVideoPreset(phase.videoPreset ?? project.videoPreset);
+  const dims = resolveDimensionsForMode(
+    preset.renderMode,
+    phase.aspectRatio,
+    resolution,
+    boundaryBox,
+  );
   const slidesDurationMs = calculateUnifiedTotalDuration(phase.slides);
   const cameraDurationMs =
     phase.directorCamera?.enabled &&
@@ -241,5 +357,11 @@ export function resolveTacticalVideoMetadata(
     photos: {},
     teamVisibility: 'both',
     resolution,
+    renderMode: preset.renderMode,
+    visualTheme: preset.visualTheme,
+    cameraPreset: preset.cameraPreset,
+    brand: preset.brand,
+    autoSlideLabelCard: preset.autoSlideLabelCard,
+    overlayOverrides: null,
   };
 }

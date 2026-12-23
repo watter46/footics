@@ -117,6 +117,7 @@ export const EllipseZoneSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   rotation: z.number().optional(),
+  targetPlayerId: z.string().optional(),
 });
 
 export const PolygonZoneSchema = z.object({
@@ -209,3 +210,21 @@ export const DomainTextAnnotationSchema = z.object({
 export type DomainTextAnnotation = Readonly<
   z.infer<typeof DomainTextAnnotationSchema>
 >;
+
+// (e) 2.5D 戦術コールアウト (Callout)
+export const DomainCalloutPhaseSchema = z.enum(['structure', 'trigger']);
+export type DomainCalloutPhase = z.infer<typeof DomainCalloutPhaseSchema>;
+
+export const DomainCalloutSchema = z
+  .object({
+    id: z.string(),
+    lines: z.array(z.string().min(1).max(60)).min(1).max(3),
+    phase: DomainCalloutPhaseSchema.default('structure'),
+    screenX: z.number().min(0.05).max(0.95).default(0.5),
+    screenY: z.number().min(0.08).max(0.85).default(0.32),
+    targetPlayerId: z.string().optional(),
+    targetPitch: ScreenNormPointSchema.optional(),
+    targetRing: z.boolean().default(false),
+  })
+  .strict();
+export type DomainCallout = Readonly<z.infer<typeof DomainCalloutSchema>>;

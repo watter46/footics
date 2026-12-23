@@ -462,4 +462,152 @@ describe('resolveTacticalVideoMetadata', () => {
     const matched = arcCalls.some((call) => Math.abs(call.x - expectedX) < 1);
     expect(matched).toBe(true);
   });
+
+  it('defaults videoPreset to classic_2d for unspecified Share payload and sample-project.json', () => {
+    const shareMeta = resolveTacticalVideoMetadata(
+      createBaseSharePayload({ resolution: '1080p' }),
+    );
+    expect(shareMeta.renderMode).toBe('classic_2d');
+    expect(shareMeta.visualTheme).toBe('blue_charcoal_v2');
+    expect(shareMeta.cameraPreset).toBe('auto_cinematic');
+    expect(shareMeta.brand).toEqual({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+    });
+    expect(shareMeta.autoSlideLabelCard).toBe(false);
+    expect(shareMeta.overlayOverrides).toBeNull();
+    expect([shareMeta.width, shareMeta.height]).toEqual([1920, 1080]);
+
+    const legacyMeta = resolveTacticalVideoMetadata(sampleProject);
+    expect(legacyMeta.renderMode).toBe('classic_2d');
+    expect(legacyMeta.overlayOverrides).toBeNull();
+    expect([legacyMeta.width, legacyMeta.height]).toEqual([1920, 1080]);
+  });
+
+  it('resolves native 2.5D dimensions across all aspect ratios and resolutions when uncropped', () => {
+    const expected: Array<{
+      aspectRatio: '4:5' | '9:16' | '16:9' | '1:1';
+      resolution: '1080p' | '2k';
+      dims: [number, number];
+    }> = [
+      { aspectRatio: '4:5', resolution: '1080p', dims: [1080, 1350] },
+      { aspectRatio: '4:5', resolution: '2k', dims: [1440, 1800] },
+      { aspectRatio: '9:16', resolution: '1080p', dims: [1080, 1920] },
+      { aspectRatio: '9:16', resolution: '2k', dims: [1440, 2560] },
+      { aspectRatio: '16:9', resolution: '1080p', dims: [1920, 1080] },
+      { aspectRatio: '16:9', resolution: '2k', dims: [2560, 1440] },
+      { aspectRatio: '1:1', resolution: '1080p', dims: [1080, 1080] },
+      { aspectRatio: '1:1', resolution: '2k', dims: [1440, 1440] },
+    ];
+
+    for (const c of expected) {
+      const meta = resolveTacticalVideoMetadata(
+        createBaseSharePayload({
+          aspectRatio: c.aspectRatio,
+          resolution: c.resolution,
+          boundaryBox: null,
+          videoPreset: {
+            renderMode: 'tactical_25d',
+            theme: 'blue_charcoal_v2',
+            cameraPreset: 'auto_cinematic',
+            autoSlideLabelCard: false,
+          },
+        }),
+      );
+      expect(meta.renderMode).toBe('tactical_25d');
+      expect(
+        [meta.width, meta.height],
+        `${c.aspectRatio} ${c.resolution}`,
+      ).toEqual(c.dims);
+      expect(meta.renderBaseWidth).toBe(c.dims[0]);
+      expect(meta.renderBaseHeight).toBe(c.dims[1]);
+    }
+  });
+
+  it('prefers explicit custom boundaryBox crop over native 2.5D dimensions', () => {
+    const meta = resolveTacticalVideoMetadata(
+      createBaseSharePayload({
+        aspectRatio: '4:5',
+        resolution: '1080p',
+        boundaryBox: { x: 20, y: 15, width: 60, height: 70, enabled: true },
+        videoPreset: {
+          renderMode: 'tactical_25d',
+          theme: 'blue_charcoal_v2',
+          cameraPreset: 'auto_cinematic',
+          autoSlideLabelCard: false,
+        },
+      }),
+    );
+
+    expect(meta.renderMode).toBe('tactical_25d');
+    expect(meta.boundaryBox).not.toBeNull();
+    expect([meta.width, meta.height]).toEqual([1648, 1080]);
+  });
+
+  it('overrides project.videoPreset with phase.videoPreset and propagates brand, autoSlideLabelCard, and overlayOverrides', () => {
+    const basePhase = sampleProject.phases[0];
+    if (!basePhase) {
+      throw new Error('sample-project.json must contain a phase');
+    }
+    const projectWithOverride = {
+      ...sampleProject,
+      videoPreset: {
+        renderMode: 'classic_2d' as const,
+        theme: 'blue_charcoal_v2' as const,
+        cameraPreset: 'static_tilt' as const,
+        brand: { prefix: 'ol', rest: 'd', visible: false },
+        autoSlideLabelCard: false,
+      },
+      phases: [
+        {
+          ...basePhase,
+          aspectRatio: '4:5' as const,
+          boundaryBox: DEFAULT_BOUNDARY_BOX_16_9,
+          videoPreset: {
+            renderMode: 'tactical_25d' as const,
+            theme: 'blue_charcoal_v2' as const,
+            cameraPreset: 'director_track' as const,
+            brand: { prefix: 'ne', rest: 'w', visible: true },
+            autoSlideLabelCard: true,
+          },
+        },
+      ],
+    };
+
+    const projectMeta = resolveTacticalVideoMetadata(projectWithOverride);
+    expect(projectMeta.renderMode).toBe('tactical_25d');
+    expect(projectMeta.cameraPreset).toBe('director_track');
+    expect(projectMeta.brand).toEqual({
+      prefix: 'ne',
+      rest: 'w',
+      visible: true,
+    });
+    expect(projectMeta.autoSlideLabelCard).toBe(true);
+    expect([projectMeta.width, projectMeta.height]).toEqual([1080, 1350]);
+    expect(projectMeta.overlayOverrides).toBeNull();
+
+    const overlayOverrides = {
+      camera: [{ timeSec: 0, rotateX: 30, rotateZ: 0, scale: 1, tx: 0, ty: 0 }],
+    };
+    const shareMeta = resolveTacticalVideoMetadata(
+      createBaseSharePayload({
+        videoPreset: {
+          renderMode: 'tactical_25d',
+          theme: 'blue_charcoal_v2',
+          cameraPreset: 'static_tilt',
+          brand: { prefix: 'wa', rest: 'ta', visible: true },
+          autoSlideLabelCard: true,
+        },
+        overlayOverrides,
+      }),
+    );
+    expect(shareMeta.overlayOverrides).toEqual(overlayOverrides);
+    expect(shareMeta.autoSlideLabelCard).toBe(true);
+    expect(shareMeta.brand).toEqual({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+    });
+  });
 });

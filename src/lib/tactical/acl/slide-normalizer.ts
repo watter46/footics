@@ -1,6 +1,13 @@
-import type {
-  DomainSlide,
-  DomainTacticalPhase,
+import { toScreenNormPoint } from '@/lib/types/tactical/branded';
+import {
+  type DomainCallout,
+  DomainCalloutSchema,
+} from '@/lib/types/tactical/domain-entities';
+import {
+  type DomainSlide,
+  type DomainTacticalPhase,
+  type VideoRenderPresetConfig,
+  VideoRenderPresetConfigSchema,
 } from '@/lib/types/tactical/domain-hierarchy';
 import {
   type BoundaryBox,
@@ -28,6 +35,80 @@ function isAspectRatio(val: unknown): val is AspectRatio {
   );
 }
 
+function normalizeCallouts(rawCallouts: unknown): DomainCallout[] | undefined {
+  if (!Array.isArray(rawCallouts)) return undefined;
+
+  const callouts: DomainCallout[] = [];
+  for (const raw of rawCallouts) {
+    if (!raw || typeof raw !== 'object') continue;
+    const c = raw as Record<string, unknown>;
+
+    const lines = Array.isArray(c.lines)
+      ? c.lines
+          .filter((line): line is string => typeof line === 'string')
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0)
+          .slice(0, 3)
+      : [];
+    if (lines.length === 0) continue;
+
+    const id = typeof c.id === 'string' && c.id ? c.id : crypto.randomUUID();
+    const phase =
+      c.phase === 'structure' || c.phase === 'trigger' ? c.phase : 'structure';
+    const screenX =
+      typeof c.screenX === 'number' && Number.isFinite(c.screenX)
+        ? Math.max(0.05, Math.min(0.95, c.screenX))
+        : 0.5;
+    const screenY =
+      typeof c.screenY === 'number' && Number.isFinite(c.screenY)
+        ? Math.max(0.08, Math.min(0.85, c.screenY))
+        : 0.32;
+    const targetPlayerId =
+      typeof c.targetPlayerId === 'string' && c.targetPlayerId.length > 0
+        ? c.targetPlayerId
+        : undefined;
+
+    const rawTargetPitch =
+      c.targetPitch && typeof c.targetPitch === 'object'
+        ? (c.targetPitch as Record<string, unknown>)
+        : undefined;
+    const targetPitch =
+      rawTargetPitch &&
+      typeof rawTargetPitch.x === 'number' &&
+      Number.isFinite(rawTargetPitch.x) &&
+      typeof rawTargetPitch.y === 'number' &&
+      Number.isFinite(rawTargetPitch.y)
+        ? toScreenNormPoint(rawTargetPitch.x, rawTargetPitch.y)
+        : undefined;
+
+    const targetRing = typeof c.targetRing === 'boolean' ? c.targetRing : false;
+
+    const parsed = DomainCalloutSchema.safeParse({
+      id,
+      lines,
+      phase,
+      screenX,
+      screenY,
+      ...(targetPlayerId !== undefined ? { targetPlayerId } : {}),
+      ...(targetPitch !== undefined ? { targetPitch } : {}),
+      targetRing,
+    });
+    if (parsed.success) {
+      callouts.push(parsed.data);
+    }
+  }
+
+  return callouts.length > 0 ? callouts : undefined;
+}
+
+export function normalizeVideoPreset(
+  rawPreset: unknown,
+): VideoRenderPresetConfig | undefined {
+  if (rawPreset === undefined || rawPreset === null) return undefined;
+  const parsed = VideoRenderPresetConfigSchema.safeParse(rawPreset);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export function normalizeSlide(raw: unknown, index: number): DomainSlide {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Record<
     string,
@@ -41,6 +122,7 @@ export function normalizeSlide(raw: unknown, index: number): DomainSlide {
   const arrows = normalizeArrows(s.arrows);
   const zones = normalizeZones(s.zones);
   const texts = normalizeTexts(s.texts);
+  const callouts = normalizeCallouts(s.callouts);
   const ball = normalizeBall(s.ball);
 
   const transitionDurationMs =
@@ -84,6 +166,7 @@ export function normalizeSlide(raw: unknown, index: number): DomainSlide {
     arrows,
     zones,
     texts,
+    callouts,
     ball,
     transitionDurationMs,
     pauseMs,
@@ -187,6 +270,8 @@ export function normalizePhases(
         ? (p.directorCamera as DomainTacticalPhase['directorCamera'])
         : undefined;
 
+    const videoPreset = normalizeVideoPreset(p.videoPreset);
+
     const slides: [DomainSlide, ...DomainSlide[]] = [
       normalizeSlide(rawSlidesList[0], 0),
       ...rawSlidesList.slice(1).map((s, idx) => normalizeSlide(s, idx + 1)),
@@ -200,6 +285,7 @@ export function normalizePhases(
       backgroundType,
       backgroundImageUrl,
       directorCamera,
+      videoPreset,
       slides,
     };
   });

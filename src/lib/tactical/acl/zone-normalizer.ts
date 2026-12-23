@@ -117,6 +117,10 @@ export function normalizeZones(rawZones: unknown): DomainZoneAnnotation[] {
     const rotation = typeof z.rotation === 'number' ? z.rotation : undefined;
 
     if (z.shapeType === 'ellipse') {
+      const targetPlayerId =
+        typeof z.targetPlayerId === 'string' && z.targetPlayerId.length > 0
+          ? z.targetPlayerId
+          : undefined;
       zones.push({
         ...baseZone,
         shapeType: 'ellipse',
@@ -125,6 +129,7 @@ export function normalizeZones(rawZones: unknown): DomainZoneAnnotation[] {
         width,
         height,
         rotation,
+        targetPlayerId,
       });
     } else {
       zones.push({

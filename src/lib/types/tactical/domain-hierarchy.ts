@@ -10,6 +10,7 @@ import {
 import {
   DomainArrowAnnotationSchema,
   DomainBallStateSchema,
+  DomainCalloutSchema,
   DomainPlayerSchema,
   DomainTextAnnotationSchema,
   DomainZoneAnnotationSchema,
@@ -24,6 +25,97 @@ import {
 import { AspectRatioSchema } from '@/lib/types/tactical/primitives';
 import { TeamColorSchema } from '@/lib/types/tactical/project-config';
 
+export const VideoRenderModeSchema = z.enum(['classic_2d', 'tactical_25d']);
+export type VideoRenderMode = z.infer<typeof VideoRenderModeSchema>;
+
+export const VideoVisualThemeSchema = z.enum(['blue_charcoal_v2']);
+export type VideoVisualTheme = z.infer<typeof VideoVisualThemeSchema>;
+
+export const VideoCameraPresetSchema = z.enum([
+  'auto_cinematic',
+  'static_tilt',
+  'director_track',
+]);
+export type VideoCameraPreset = z.infer<typeof VideoCameraPresetSchema>;
+
+export const VideoBrandMarkSchema = z
+  .object({
+    prefix: z.string().max(24).default('wa'),
+    rest: z.string().max(24).default('ta'),
+    visible: z.boolean().default(true),
+  })
+  .strict();
+export type VideoBrandMark = Readonly<z.infer<typeof VideoBrandMarkSchema>>;
+
+export const VideoRenderPresetConfigSchema = z
+  .object({
+    renderMode: VideoRenderModeSchema.default('classic_2d'),
+    theme: VideoVisualThemeSchema.default('blue_charcoal_v2'),
+    cameraPreset: VideoCameraPresetSchema.default('auto_cinematic'),
+    brand: VideoBrandMarkSchema.optional(),
+    autoSlideLabelCard: z.boolean().default(false),
+  })
+  .strict();
+export type VideoRenderPresetConfig = Readonly<
+  z.infer<typeof VideoRenderPresetConfigSchema>
+>;
+
+export const Tactical25DCameraKeyframeOverrideSchema = z
+  .object({
+    timeSec: z.number().min(0),
+    rotateX: z.number().min(0).max(75),
+    rotateZ: z.number().min(-180).max(180),
+    scale: z.number().min(0.4).max(2.5),
+    tx: z.number().default(0),
+    ty: z.number().default(0),
+  })
+  .strict();
+export type Tactical25DCameraKeyframeOverride = Readonly<
+  z.infer<typeof Tactical25DCameraKeyframeOverrideSchema>
+>;
+
+export const Tactical25DTimingOverrideSchema = z
+  .object({
+    startSec: z.number().min(0),
+    endSec: z.number().min(0),
+    drawDurationSec: z.number().positive().optional(),
+  })
+  .strict();
+export type Tactical25DTimingOverride = Readonly<
+  z.infer<typeof Tactical25DTimingOverrideSchema>
+>;
+
+export const Tactical25DLineGroupOverrideSchema = z
+  .object({
+    id: z.string(),
+    playerIds: z.array(z.string()).min(2),
+    startSec: z.number().min(0),
+    endSec: z.number().min(0),
+  })
+  .strict();
+export type Tactical25DLineGroupOverride = Readonly<
+  z.infer<typeof Tactical25DLineGroupOverrideSchema>
+>;
+
+export const Tactical25DOverlayOverridesSchema = z
+  .object({
+    camera: z.array(Tactical25DCameraKeyframeOverrideSchema).min(1).optional(),
+    lineGroups: z.array(Tactical25DLineGroupOverrideSchema).optional(),
+    calloutTimings: z
+      .record(z.string(), Tactical25DTimingOverrideSchema)
+      .optional(),
+    arrowTimings: z
+      .record(z.string(), Tactical25DTimingOverrideSchema)
+      .optional(),
+    zoneTimings: z
+      .record(z.string(), Tactical25DTimingOverrideSchema)
+      .optional(),
+  })
+  .strict();
+export type Tactical25DOverlayOverrides = Readonly<
+  z.infer<typeof Tactical25DOverlayOverridesSchema>
+>;
+
 export const DomainSlideSchema = z
   .object({
     id: z.string(),
@@ -33,6 +125,7 @@ export const DomainSlideSchema = z
     arrows: z.array(DomainArrowAnnotationSchema).default([]),
     zones: z.array(DomainZoneAnnotationSchema).default([]),
     texts: z.array(DomainTextAnnotationSchema).default([]),
+    callouts: z.array(DomainCalloutSchema).optional(),
     ball: DomainBallStateSchema.default({
       x: clampToScreenNorm(50),
       y: clampToScreenNorm(50),
@@ -58,6 +151,7 @@ export const DomainTacticalPhaseSchema = z
     backgroundType: z.enum(['pitch', 'image', 'blank']).default('pitch'),
     backgroundImageUrl: z.string().optional(),
     directorCamera: DirectorCameraTrackSchema.optional(),
+    videoPreset: VideoRenderPresetConfigSchema.optional(),
     slides: z.array(DomainSlideSchema).min(1),
   })
   .strict();
@@ -91,6 +185,7 @@ export const DomainTacticalProjectSchema = z
     tags: z.array(z.string()).default([]),
     thumbnail: z.string().optional(),
     screenshotSourceUrl: z.string().optional(),
+    videoPreset: VideoRenderPresetConfigSchema.optional(),
   })
   .strict();
 export type DomainTacticalProject = Readonly<

@@ -4,7 +4,7 @@ import {
   DEFAULT_PITCH_APPEARANCE,
   DEFAULT_SCREEN_BACKGROUND,
 } from '@/lib/types/tactical/pitch-config';
-import { normalizePhases } from './slide-normalizer';
+import { normalizePhases, normalizeVideoPreset } from './slide-normalizer';
 
 export interface NormalizedProjectBundle {
   readonly project: DomainTacticalProject;
@@ -116,6 +116,8 @@ export function normalizeTacticalProject(
       ? (root.matchFormations as DomainTacticalProject['matchFormations'])
       : undefined;
 
+  const videoPreset = normalizeVideoPreset(root.videoPreset);
+
   const phases = normalizePhases(root);
 
   const candidateActivePhaseId =
@@ -148,6 +150,7 @@ export function normalizeTacticalProject(
     tags,
     thumbnail,
     screenshotSourceUrl,
+    videoPreset,
   };
 
   const parsedProject = DomainTacticalProjectSchema.parse(normalizedProject);

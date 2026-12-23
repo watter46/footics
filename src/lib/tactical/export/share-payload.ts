@@ -10,6 +10,12 @@ import {
   PitchTransformSchema,
 } from '@/lib/types/tactical/camera-config';
 import {
+  type Tactical25DOverlayOverrides,
+  Tactical25DOverlayOverridesSchema,
+  type VideoRenderPresetConfig,
+  VideoRenderPresetConfigSchema,
+} from '@/lib/types/tactical/domain-hierarchy';
+import {
   type BoundaryBox,
   BoundaryBoxSchema,
   type PitchAppearanceConfig,
@@ -77,6 +83,8 @@ export const TacticalExportSharePayloadSchema = z
     directorCamera: DirectorCameraTrackSchema.nullable().optional(),
     screenBackground: ScreenBackgroundConfigSchema.nullable().optional(),
     pitchAppearance: PitchAppearanceConfigSchema.optional(),
+    videoPreset: VideoRenderPresetConfigSchema.optional(),
+    overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),
   })
   .transform((data) => ({
     ...data,
@@ -97,6 +105,8 @@ export type TacticalExportSharePayload = z.infer<
   directorCamera?: DirectorCameraTrack | null;
   screenBackground?: ScreenBackgroundConfig | null;
   pitchAppearance?: PitchAppearanceConfig;
+  videoPreset?: VideoRenderPresetConfig;
+  overlayOverrides?: Tactical25DOverlayOverrides;
 };
 
 export interface TacticalExportShareSummary {
@@ -124,12 +134,14 @@ export function sharePayloadToNormalizedProject(
         aspectRatio: payload.aspectRatio,
         boundaryBox: payload.boundaryBox ?? undefined,
         directorCamera: payload.directorCamera ?? undefined,
+        videoPreset: payload.videoPreset,
         backgroundType: 'pitch' as const,
         slides: payload.scenes,
       },
     ],
     pitchAppearance: payload.pitchAppearance,
     screenBackground: payload.screenBackground ?? undefined,
+    videoPreset: payload.videoPreset,
   };
   return normalizeTacticalProject(rawProject);
 }
