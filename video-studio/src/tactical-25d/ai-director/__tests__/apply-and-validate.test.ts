@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { TacticalExportSharePayload } from '@/lib/tactical/export/share-payload';
+import {
+  sharePayloadToNormalizedProject,
+  type TacticalExportSharePayload,
+} from '@/lib/tactical/export/share-payload';
+import type { ConnectLine } from '@/lib/types/tactical/effect-config';
 import type { AspectRatio } from '@/lib/types/tactical/primitives';
 import {
   pitchLocalToScreenNorm,
@@ -154,16 +158,19 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(result.payload).toBeDefined();
     if (!result.payload) return;
 
-    expect(result.payload.videoPreset?.renderMode).toBe('tactical_25d');
-    expect(result.payload.boundaryBox).toBeNull();
-    expect(result.payload.photos).toEqual(base.photos);
+    const payload = result.payload;
+    expect(payload.videoPreset?.renderMode).toBe('tactical_25d');
+    expect(payload.boundaryBox).toBeNull();
+    expect(payload.photos).toEqual(base.photos);
+    expect(() => sharePayloadToNormalizedProject(payload)).not.toThrow();
 
-    const outScene = result.payload.scenes[0] as {
+    const outScene = payload.scenes[0] as {
       players: Array<{
         id: string;
         x: number;
         y: number;
         focus?: { enabled: boolean };
+        connectLines?: ConnectLine[];
       }>;
       ball: { x: number; y: number; visible: boolean };
       arrows: Array<{
@@ -178,6 +185,16 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(outScene.players[0].x).toBe(35);
     expect(outScene.players[0].y).toBe(60);
     expect(outScene.players[0].focus).toEqual({ enabled: true });
+    expect(outScene.players[0].connectLines).toEqual([
+      {
+        id: 'ai-cl-p1-p2',
+        toPlayerId: 'p2',
+        lineStyle: 'solid',
+        color: '#ffffff',
+        strokeWidth: 3.5,
+        visible: true,
+      },
+    ]);
 
     const mmArrow = outScene.arrows.find((a) => a.id === 'arr-mm');
     expect(mmArrow).toMatchObject({
@@ -252,5 +269,99 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(result.ok).toBe(true);
     expect(Array.isArray(result.pinWarnings)).toBe(true);
     expect(result.pinWarnings.length).toBeGreaterThan(0);
+  });
+
+  it('preserves existing ConnectLine objects and deduplicates by toPlayerId', () => {
+    const existingLine: ConnectLine = {
+      id: 'existing-cl-1',
+      toPlayerId: 'p2',
+      lineStyle: 'dashed',
+      color: '#00ff00',
+      strokeWidth: 4,
+      visible: true,
+    };
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-existing-cl',
+          index: 0,
+          label: 'Build-up',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 50, y: 50, visible: true },
+          players: [
+            {
+              id: 'p1',
+              team: 'home',
+              area: 'pitch',
+              x: 35,
+              y: 60,
+              name: 'Palmer',
+              shirtNo: '20',
+              connectLines: [existingLine],
+            },
+            {
+              id: 'p2',
+              team: 'home',
+              area: 'pitch',
+              x: 65,
+              y: 55,
+              name: 'Jackson',
+              shirtNo: '15',
+            },
+            {
+              id: 'a1',
+              team: 'away',
+              area: 'pitch',
+              x: 50,
+              y: 45,
+              name: 'Opp',
+              shirtNo: '6',
+            },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      slides: [
+        {
+          slideIndex: 0,
+          connectLines: [
+            { fromPlayerId: 'p1', toPlayerId: 'p2' },
+            { fromPlayerId: 'p1', toPlayerId: 'a1' },
+          ],
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.payload).toBeDefined();
+    if (!result.payload) return;
+
+    const payload = result.payload;
+    expect(() => sharePayloadToNormalizedProject(payload)).not.toThrow();
+
+    const outScene = payload.scenes[0] as {
+      players: Array<{
+        id: string;
+        connectLines?: ConnectLine[];
+      }>;
+    };
+    expect(outScene.players[0].connectLines).toEqual([
+      existingLine,
+      {
+        id: 'ai-cl-p1-a1',
+        toPlayerId: 'a1',
+        lineStyle: 'solid',
+        color: '#ffffff',
+        strokeWidth: 3.5,
+        visible: true,
+      },
+    ]);
   });
 });

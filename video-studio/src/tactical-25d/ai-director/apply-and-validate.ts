@@ -16,6 +16,10 @@ import type {
   DomainCallout,
   DomainZoneAnnotation,
 } from '@/lib/types/tactical/domain-entities';
+import {
+  type ConnectLine,
+  ConnectLineSchema,
+} from '@/lib/types/tactical/effect-config';
 import type { AspectRatio } from '@/lib/types/tactical/primitives';
 import {
   type PinOverlapWarning,
@@ -211,28 +215,89 @@ function convertCalloutPatch(
 }
 
 function mergeConnectLines(
+  fromPlayerId: string,
   existing: unknown,
   additions: readonly string[],
-): string[] {
-  const result = new Set<string>();
+): ConnectLine[] {
+  const result: ConnectLine[] = [];
+  const seenToPlayerIds = new Set<string>();
+
   if (Array.isArray(existing)) {
     for (const item of existing) {
-      if (typeof item === 'string') {
-        result.add(item);
-      } else if (
-        item &&
-        typeof item === 'object' &&
-        'targetId' in item &&
-        typeof (item as { targetId?: unknown }).targetId === 'string'
-      ) {
-        result.add((item as { targetId: string }).targetId);
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        continue;
+      }
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.toPlayerId !== 'string') {
+        continue;
+      }
+      const toPlayerId = rec.toPlayerId;
+      if (seenToPlayerIds.has(toPlayerId)) {
+        continue;
+      }
+      const candidate = {
+        ...rec,
+        id:
+          typeof rec.id === 'string' && rec.id.length > 0
+            ? rec.id
+            : `ai-cl-${fromPlayerId}-${toPlayerId}`,
+        toPlayerId,
+      };
+      const parsed = ConnectLineSchema.safeParse(candidate);
+      if (parsed.success) {
+        result.push(parsed.data);
+        seenToPlayerIds.add(toPlayerId);
       }
     }
   }
-  for (const id of additions) {
-    result.add(id);
+
+  for (const toPlayerId of additions) {
+    if (seenToPlayerIds.has(toPlayerId)) {
+      continue;
+    }
+    result.push({
+      id: `ai-cl-${fromPlayerId}-${toPlayerId}`,
+      toPlayerId,
+      lineStyle: 'solid',
+      color: '#ffffff',
+      strokeWidth: 3.5,
+      visible: true,
+    });
+    seenToPlayerIds.add(toPlayerId);
   }
-  return [...result];
+
+  return result;
+}
+
+function formatNormalizeError(err: unknown): string[] {
+  if (
+    err &&
+    typeof err === 'object' &&
+    'issues' in err &&
+    Array.isArray((err as { issues?: unknown }).issues)
+  ) {
+    const issues = (
+      err as {
+        issues: ReadonlyArray<{ path?: readonly unknown[]; message?: unknown }>;
+      }
+    ).issues;
+    if (issues.length > 0) {
+      return issues.map((issue) => {
+        const pathStr = Array.isArray(issue.path)
+          ? issue.path.map(String).join('.') || 'root'
+          : 'root';
+        const message =
+          typeof issue.message === 'string'
+            ? issue.message
+            : 'Invalid normalized payload';
+        return `normalize:${pathStr}: ${message}`;
+      });
+    }
+  }
+  if (err instanceof Error) {
+    return [`normalize: ${err.message}`];
+  }
+  return [`normalize: ${String(err)}`];
 }
 
 function applyPlayerPatches(
@@ -261,7 +326,7 @@ function applyPlayerPatches(
     }
     if (additions && additions.length > 0) {
       const existingRaw = (p as { connectLines?: unknown }).connectLines;
-      updated.connectLines = mergeConnectLines(existingRaw, additions);
+      updated.connectLines = mergeConnectLines(id, existingRaw, additions);
     }
     return updated;
   };
@@ -504,7 +569,16 @@ export function applyAndValidateAi25DPatch(
   }
 
   const finalPayload = validated.data as TacticalExportSharePayload;
-  const bundle = sharePayloadToNormalizedProject(finalPayload);
+  let bundle: ReturnType<typeof sharePayloadToNormalizedProject>;
+  try {
+    bundle = sharePayloadToNormalizedProject(finalPayload);
+  } catch (err) {
+    return {
+      ok: false,
+      errors: formatNormalizeError(err),
+      pinWarnings: [],
+    };
+  }
   const phase = bundle.project.phases[0];
   const dims = resolveCanvasDims(finalPayload.aspectRatio);
   const pinWarnings = phase
