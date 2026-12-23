@@ -3,6 +3,7 @@ import { getScreenPitchBounds } from '@/lib/tactical/shared/pitch-geometry';
 import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
 import type { AspectRatio } from '@/lib/types/tactical/primitives';
+import sampleProject25d from '../../sample-project-25d.json';
 import { BLUE_CHARCOAL_V2_PALETTE, getTactical25DPalette } from '../palette';
 import {
   buildCssPitchTransform,
@@ -199,5 +200,47 @@ describe('projection', () => {
     expect(st0.rotateX).toBe(43);
     expect(st0.rotateZ).toBe(0);
     expect(st0.scale).toBe(0.98);
+  });
+
+  it('case 6: sample-project-25d coordinates stay within pitch white lines after inverse mapping', () => {
+    const phase = sampleProject25d.phases[0];
+    const aspectRatio = phase.aspectRatio as AspectRatio;
+
+    for (const slide of phase.slides) {
+      for (const player of slide.players) {
+        const local = screenNormToPitchLocal(
+          { x: player.x, y: player.y },
+          aspectRatio,
+        );
+        expect(local.x).toBeGreaterThanOrEqual(2);
+        expect(local.x).toBeLessThanOrEqual(98);
+        expect(local.y).toBeGreaterThanOrEqual(2);
+        expect(local.y).toBeLessThanOrEqual(98);
+      }
+
+      if (slide.ball.visible) {
+        const localBall = screenNormToPitchLocal(
+          { x: slide.ball.x, y: slide.ball.y },
+          aspectRatio,
+        );
+        expect(localBall.x).toBeGreaterThanOrEqual(2);
+        expect(localBall.x).toBeLessThanOrEqual(98);
+        expect(localBall.y).toBeGreaterThanOrEqual(2);
+        expect(localBall.y).toBeLessThanOrEqual(98);
+      }
+
+      for (const arrow of slide.arrows) {
+        for (const pt of arrow.points) {
+          const localPt = screenNormToPitchLocal(
+            { x: pt.x, y: pt.y },
+            aspectRatio,
+          );
+          expect(localPt.x).toBeGreaterThanOrEqual(2);
+          expect(localPt.x).toBeLessThanOrEqual(98);
+          expect(localPt.y).toBeGreaterThanOrEqual(2);
+          expect(localPt.y).toBeLessThanOrEqual(98);
+        }
+      }
+    }
   });
 });
