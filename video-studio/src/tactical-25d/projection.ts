@@ -98,6 +98,35 @@ export function scaleZoneDimsToPitchLocal(
 }
 
 /**
+ * Forward-maps pitch-local coordinates (0..100) into
+ * screen-normalized coordinates (0..100) using getScreenPitchBounds(aspectRatio).
+ */
+export function pitchLocalToScreenNorm(
+  point: PitchLocalPoint,
+  aspectRatio: AspectRatio,
+): { readonly x: number; readonly y: number } {
+  const bounds = getScreenPitchBounds(aspectRatio);
+  return {
+    x: bounds.xMin + (point.x / 100) * bounds.xSpan,
+    y: bounds.yMin + (point.y / 100) * bounds.ySpan,
+  };
+}
+
+/**
+ * Scales pitch-local zone dimensions (0..100) into screen-normalized dimensions.
+ */
+export function scaleZoneDimsFromPitchLocal(
+  dims: { readonly width: number; readonly height: number },
+  aspectRatio: AspectRatio,
+): { readonly width: number; readonly height: number } {
+  const bounds = getScreenPitchBounds(aspectRatio);
+  return {
+    width: (dims.width / 100) * bounds.xSpan,
+    height: (dims.height / 100) * bounds.ySpan,
+  };
+}
+
+/**
  * Computes resolution-proportional 2.5D pitch layout from output canvas dimensions.
  */
 export function resolvePitchLayout25D(
