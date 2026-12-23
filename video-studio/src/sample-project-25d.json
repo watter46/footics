@@ -1,0 +1,718 @@
+{
+  "id": "sample-project-25d-001",
+  "version": "3.0.0",
+  "title": "Sample 2.5D Tactical Analysis (4:5)",
+  "createdAt": "2026-12-23T00:00:00.000Z",
+  "updatedAt": "2026-12-23T00:00:00.000Z",
+  "homeColor": { "primary": "#1D4ED8" },
+  "awayColor": { "primary": "#94A3B8" },
+  "pitchAppearance": {
+    "pitchBackgroundType": "solid",
+    "overlayColor": "#111318",
+    "overlayOpacity": 1,
+    "lineColor": "#E2E8F0",
+    "lineWidth": 2,
+    "lineOpacity": 0.24
+  },
+  "videoPreset": {
+    "renderMode": "tactical_25d",
+    "theme": "blue_charcoal_v2",
+    "cameraPreset": "auto_cinematic",
+    "brand": { "prefix": "wa", "rest": "ta", "visible": true },
+    "autoSlideLabelCard": false
+  },
+  "tags": ["sample", "2.5d"],
+  "phases": [
+    {
+      "id": "phase-25d-1",
+      "name": "Build-up Trap & Switch",
+      "aspectRatio": "4:5",
+      "boundaryBox": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100,
+        "enabled": false
+      },
+      "backgroundType": "pitch",
+      "slides": [
+        {
+          "id": "s25d-0",
+          "index": 0,
+          "label": "4-4-2 Mid-Block Setup",
+          "transitionDurationMs": 900,
+          "pauseMs": 900,
+          "easing": "ease-in-out",
+          "ball": { "x": 42, "y": 76, "visible": true },
+          "players": [
+            {
+              "id": "h-2",
+              "area": "pitch",
+              "team": "home",
+              "name": "RB",
+              "shirtNo": "2",
+              "x": 18,
+              "y": 60,
+              "connectLines": [{ "id": "cl-2-4", "toPlayerId": "h-4" }],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-4",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "4",
+              "x": 38,
+              "y": 68,
+              "connectLines": [
+                { "id": "cl-4-2", "toPlayerId": "h-2" },
+                { "id": "cl-4-5", "toPlayerId": "h-5" }
+              ],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-5",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "5",
+              "x": 62,
+              "y": 68,
+              "connectLines": [
+                { "id": "cl-5-4", "toPlayerId": "h-4" },
+                { "id": "cl-5-3", "toPlayerId": "h-3" }
+              ],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-3",
+              "area": "pitch",
+              "team": "home",
+              "name": "LB",
+              "shirtNo": "3",
+              "x": 82,
+              "y": 60,
+              "connectLines": [{ "id": "cl-3-5", "toPlayerId": "h-5" }],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-6",
+              "area": "pitch",
+              "team": "home",
+              "name": "DM",
+              "shirtNo": "6",
+              "x": 50,
+              "y": 46,
+              "focus": { "enabled": true },
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-9",
+              "area": "pitch",
+              "team": "away",
+              "name": "ST",
+              "shirtNo": "9",
+              "x": 42,
+              "y": 54,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-10",
+              "area": "pitch",
+              "team": "away",
+              "name": "AM",
+              "shirtNo": "10",
+              "x": 60,
+              "y": 42,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-7",
+              "area": "pitch",
+              "team": "away",
+              "name": "RW",
+              "shirtNo": "7",
+              "x": 22,
+              "y": 40,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-11",
+              "area": "pitch",
+              "team": "away",
+              "name": "LW",
+              "shirtNo": "11",
+              "x": 78,
+              "y": 38,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-8",
+              "area": "pitch",
+              "team": "away",
+              "name": "CM",
+              "shirtNo": "8",
+              "x": 52,
+              "y": 24,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            }
+          ],
+          "zones": [
+            {
+              "id": "z-block-1",
+              "shapeType": "rect",
+              "zoneType": "buildup",
+              "x": 14,
+              "y": 54,
+              "width": 72,
+              "height": 22,
+              "label": "BUILD-UP BLOCK"
+            },
+            {
+              "id": "z-space-1",
+              "shapeType": "ellipse",
+              "zoneType": "space",
+              "x": 72,
+              "y": 46,
+              "width": 20,
+              "height": 14
+            }
+          ],
+          "arrows": [
+            {
+              "id": "mm-near",
+              "arrowType": "defend",
+              "sourcePlayerId": "h-6",
+              "targetPlayerId": "a-10",
+              "points": [{ "x": 50, "y": 46 }, { "x": 60, "y": 42 }],
+              "startMarker": "dot",
+              "endMarker": "dot"
+            },
+            {
+              "id": "mm-far",
+              "arrowType": "defend",
+              "sourcePlayerId": "h-2",
+              "targetPlayerId": "a-7",
+              "points": [{ "x": 18, "y": 60 }, { "x": 22, "y": 40 }],
+              "startMarker": "dot",
+              "endMarker": "dot"
+            }
+          ],
+          "callouts": [
+            {
+              "id": "co-structure-1",
+              "lines": ["4枚ラインで", "ビルドアップ開始"],
+              "phase": "structure",
+              "screenX": 0.5,
+              "screenY": 0.2,
+              "targetPlayerId": "h-4",
+              "targetRing": false
+            }
+          ]
+        },
+        {
+          "id": "s25d-1",
+          "index": 1,
+          "label": "Pressing Trigger",
+          "transitionDurationMs": 900,
+          "pauseMs": 900,
+          "easing": "ease-in-out",
+          "ball": { "x": 50, "y": 46, "visible": true },
+          "players": [
+            {
+              "id": "h-2",
+              "area": "pitch",
+              "team": "home",
+              "name": "RB",
+              "shirtNo": "2",
+              "x": 20,
+              "y": 56,
+              "connectLines": [{ "id": "cl-2-4", "toPlayerId": "h-4" }],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-4",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "4",
+              "x": 38,
+              "y": 66,
+              "connectLines": [
+                { "id": "cl-4-2", "toPlayerId": "h-2" },
+                { "id": "cl-4-5", "toPlayerId": "h-5" }
+              ],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-5",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "5",
+              "x": 62,
+              "y": 66,
+              "connectLines": [
+                { "id": "cl-5-4", "toPlayerId": "h-4" },
+                { "id": "cl-5-3", "toPlayerId": "h-3" }
+              ],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-3",
+              "area": "pitch",
+              "team": "home",
+              "name": "LB",
+              "shirtNo": "3",
+              "x": 80,
+              "y": 54,
+              "connectLines": [{ "id": "cl-3-5", "toPlayerId": "h-5" }],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-6",
+              "area": "pitch",
+              "team": "home",
+              "name": "DM",
+              "shirtNo": "6",
+              "x": 50,
+              "y": 44,
+              "focus": { "enabled": true },
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-9",
+              "area": "pitch",
+              "team": "away",
+              "name": "ST",
+              "shirtNo": "9",
+              "x": 44,
+              "y": 54,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-10",
+              "area": "pitch",
+              "team": "away",
+              "name": "AM",
+              "shirtNo": "10",
+              "x": 60,
+              "y": 42,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-7",
+              "area": "pitch",
+              "team": "away",
+              "name": "RW",
+              "shirtNo": "7",
+              "x": 24,
+              "y": 38,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-11",
+              "area": "pitch",
+              "team": "away",
+              "name": "LW",
+              "shirtNo": "11",
+              "x": 76,
+              "y": 34,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-8",
+              "area": "pitch",
+              "team": "away",
+              "name": "CM",
+              "shirtNo": "8",
+              "x": 52,
+              "y": 24,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            }
+          ],
+          "zones": [
+            {
+              "id": "z-danger-1",
+              "shapeType": "ellipse",
+              "zoneType": "danger",
+              "targetPlayerId": "h-6",
+              "x": 50,
+              "y": 44,
+              "width": 20,
+              "height": 14
+            }
+          ],
+          "arrows": [
+            {
+              "id": "arr-pass-1",
+              "arrowType": "pass",
+              "sourcePlayerId": "h-4",
+              "targetPlayerId": "h-6",
+              "points": [{ "x": 38, "y": 66 }, { "x": 50, "y": 44 }],
+              "curveType": "straight"
+            },
+            {
+              "id": "arr-move-1",
+              "arrowType": "move",
+              "sourcePlayerId": "h-3",
+              "points": [{ "x": 80, "y": 54 }, { "x": 84, "y": 32 }],
+              "curveType": "curved"
+            },
+            {
+              "id": "arr-dribble-1",
+              "arrowType": "dribble",
+              "sourcePlayerId": "h-6",
+              "points": [{ "x": 50, "y": 44 }, { "x": 64, "y": 34 }],
+              "curveType": "straight"
+            }
+          ],
+          "callouts": [
+            {
+              "id": "co-trigger-1",
+              "lines": ["縦パスが合図", "SBの背後を狙う"],
+              "phase": "trigger",
+              "screenX": 0.5,
+              "screenY": 0.19,
+              "targetPlayerId": "h-6",
+              "targetRing": true
+            }
+          ]
+        },
+        {
+          "id": "s25d-2",
+          "index": 2,
+          "label": "Line Break Complete",
+          "transitionDurationMs": 900,
+          "pauseMs": 900,
+          "easing": "ease-in-out",
+          "ball": { "x": 82, "y": 30, "visible": true },
+          "players": [
+            {
+              "id": "h-2",
+              "area": "pitch",
+              "team": "home",
+              "name": "RB",
+              "shirtNo": "2",
+              "x": 22,
+              "y": 52,
+              "connectLines": [{ "id": "cl-2-4", "toPlayerId": "h-4" }],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-4",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "4",
+              "x": 38,
+              "y": 62,
+              "connectLines": [
+                { "id": "cl-4-2", "toPlayerId": "h-2" },
+                { "id": "cl-4-5", "toPlayerId": "h-5" }
+              ],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-5",
+              "area": "pitch",
+              "team": "home",
+              "name": "CB",
+              "shirtNo": "5",
+              "x": 62,
+              "y": 62,
+              "connectLines": [
+                { "id": "cl-5-4", "toPlayerId": "h-4" },
+                { "id": "cl-5-3", "toPlayerId": "h-3" }
+              ],
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-3",
+              "area": "pitch",
+              "team": "home",
+              "name": "LB",
+              "shirtNo": "3",
+              "x": 82,
+              "y": 30,
+              "focus": { "enabled": true },
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "h-6",
+              "area": "pitch",
+              "team": "home",
+              "name": "DM",
+              "shirtNo": "6",
+              "x": 58,
+              "y": 38,
+              "style": {
+                "color": "#1D4ED8",
+                "strokeColor": "#60A5FA",
+                "strokeWidth": 2,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-9",
+              "area": "pitch",
+              "team": "away",
+              "name": "ST",
+              "shirtNo": "9",
+              "x": 46,
+              "y": 50,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-10",
+              "area": "pitch",
+              "team": "away",
+              "name": "AM",
+              "shirtNo": "10",
+              "x": 62,
+              "y": 46,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-7",
+              "area": "pitch",
+              "team": "away",
+              "name": "RW",
+              "shirtNo": "7",
+              "x": 28,
+              "y": 34,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-11",
+              "area": "pitch",
+              "team": "away",
+              "name": "LW",
+              "shirtNo": "11",
+              "x": 74,
+              "y": 24,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            },
+            {
+              "id": "a-8",
+              "area": "pitch",
+              "team": "away",
+              "name": "CM",
+              "shirtNo": "8",
+              "x": 52,
+              "y": 20,
+              "style": {
+                "color": "#94A3B8",
+                "strokeColor": "#CBD5E1",
+                "strokeWidth": 1,
+                "insideContent": "number",
+                "bottomLabel": "none"
+              }
+            }
+          ],
+          "zones": [
+            {
+              "id": "z-space-2",
+              "shapeType": "ellipse",
+              "zoneType": "space",
+              "x": 82,
+              "y": 30,
+              "width": 20,
+              "height": 14
+            }
+          ],
+          "arrows": [
+            {
+              "id": "arr-pass-2",
+              "arrowType": "pass",
+              "sourcePlayerId": "h-6",
+              "targetPlayerId": "h-3",
+              "points": [{ "x": 58, "y": 38 }, { "x": 82, "y": 30 }],
+              "curveType": "straight"
+            }
+          ],
+          "callouts": [
+            {
+              "id": "co-trigger-2",
+              "lines": ["大外へ展開完了"],
+              "phase": "trigger",
+              "screenX": 0.5,
+              "screenY": 0.19,
+              "targetPlayerId": "h-3",
+              "targetRing": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
