@@ -192,4 +192,139 @@ describe('gemini-client & prompt-builder', () => {
     expect(summary.slides[0].ball.y).toBeGreaterThanOrEqual(0);
     expect(summary.slides[0].ball.y).toBeLessThanOrEqual(100);
   });
+
+  it('case 5: retries transient 503 twice with exponential backoff without consuming validation attempts', async () => {
+    const validPatch = {
+      slides: [
+        {
+          slideIndex: 0,
+          focusPlayerIds: ['p1'],
+        },
+      ],
+    };
+
+    const sleepDelays: number[] = [];
+    let callCount = 0;
+    const fetchImpl: typeof fetch = async () => {
+      callCount++;
+      if (callCount <= 2) {
+        return new Response('Service Unavailable', {
+          status: 503,
+          statusText: 'Service Unavailable',
+        });
+      }
+      return makeGeminiResponse(JSON.stringify(validPatch));
+    };
+
+    const result = await enhancePayloadWithGemini(createBasePayload(), {
+      apiKey: 'test-key',
+      direction: 'Focus on striker',
+      fetchImpl,
+      sleepImpl: async (ms) => {
+        sleepDelays.push(ms);
+      },
+    });
+
+    expect(result.attempts).toBe(1);
+    expect(callCount).toBe(3);
+    expect(sleepDelays).toEqual([2000, 4000]);
+  });
+
+  it('case 6: rejects when 429 exceeds maxTransientRetries', async () => {
+    const sleepDelays: number[] = [];
+    let callCount = 0;
+    const fetchImpl: typeof fetch = async () => {
+      callCount++;
+      return new Response('Too Many Requests', {
+        status: 429,
+        statusText: 'Too Many Requests',
+      });
+    };
+
+    await expect(
+      enhancePayloadWithGemini(createBasePayload(), {
+        apiKey: 'test-key',
+        direction: 'Focus on striker',
+        maxTransientRetries: 2,
+        fetchImpl,
+        sleepImpl: async (ms) => {
+          sleepDelays.push(ms);
+        },
+      }),
+    ).rejects.toThrow(/Gemini API request failed \(429/);
+
+    expect(callCount).toBe(3);
+    expect(sleepDelays).toEqual([2000, 4000]);
+  });
+
+  it('case 7: does not retry non-transient 404 error and never calls sleepImpl', async () => {
+    const sleepDelays: number[] = [];
+    let callCount = 0;
+    const fetchImpl: typeof fetch = async () => {
+      callCount++;
+      return new Response('Not Found', {
+        status: 404,
+        statusText: 'Not Found',
+      });
+    };
+
+    await expect(
+      enhancePayloadWithGemini(createBasePayload(), {
+        apiKey: 'test-key',
+        direction: 'Focus on striker',
+        fetchImpl,
+        sleepImpl: async (ms) => {
+          sleepDelays.push(ms);
+        },
+      }),
+    ).rejects.toThrow(/Gemini API request failed \(404/);
+
+    expect(callCount).toBe(1);
+    expect(sleepDelays).toEqual([]);
+  });
+
+  it('case 8: respects Retry-After header seconds and caps delay at 30000ms', async () => {
+    const validPatch = {
+      slides: [
+        {
+          slideIndex: 0,
+          focusPlayerIds: ['p1'],
+        },
+      ],
+    };
+
+    const sleepDelays: number[] = [];
+    let callCount = 0;
+    const fetchImpl: typeof fetch = async () => {
+      callCount++;
+      if (callCount === 1) {
+        return new Response('Rate limited', {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': '10' },
+        });
+      }
+      if (callCount === 2) {
+        return new Response('Rate limited', {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': '60' },
+        });
+      }
+      return makeGeminiResponse(JSON.stringify(validPatch));
+    };
+
+    const result = await enhancePayloadWithGemini(createBasePayload(), {
+      apiKey: 'test-key',
+      direction: 'Focus on striker',
+      fetchImpl,
+      sleepImpl: async (ms) => {
+        sleepDelays.push(ms);
+      },
+    });
+
+    expect(result.attempts).toBe(1);
+    expect(callCount).toBe(3);
+    expect(sleepDelays).toEqual([10_000, 30_000]);
+  });
 });
