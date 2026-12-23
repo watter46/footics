@@ -277,6 +277,11 @@ export type TacticalCommand =
     }
   | DirectorCameraCommand
   | {
+      readonly type: 'SET_PHASE_AI_DIRECTION';
+      readonly phaseId: string;
+      readonly aiDirection: string;
+    }
+  | {
       readonly type: 'UPDATE_PROJECT_META';
       readonly patch: Partial<
         Pick<

@@ -240,6 +240,25 @@ export function applyTacticalCommand(
     case 'DELETE_ACTION_CAMERA_CUE':
       return handleDirectorCameraCommand(project, command, now);
 
+    case 'SET_PHASE_AI_DIRECTION': {
+      const targetIndex = project.phases.findIndex(
+        (p) => p.id === command.phaseId,
+      );
+      if (targetIndex === -1) {
+        return project;
+      }
+      const trimmed = command.aiDirection.trim();
+      const nextAiDirection =
+        trimmed.length === 0 ? undefined : command.aiDirection.slice(0, 4000);
+      return {
+        ...project,
+        phases: project.phases.map((p, index) =>
+          index === targetIndex ? { ...p, aiDirection: nextAiDirection } : p,
+        ),
+        updatedAt: now,
+      };
+    }
+
     case 'UPDATE_PROJECT_META':
       return {
         ...project,

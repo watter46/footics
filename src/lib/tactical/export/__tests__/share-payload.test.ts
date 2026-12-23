@@ -3,6 +3,7 @@ import * as playerPhotosDb from '@/lib/db/player-photos';
 import * as queries from '@/lib/db/queries';
 import { db } from '@/lib/db/schema';
 import {
+  sharePayloadToNormalizedProject,
   TacticalExportSharePayloadSchema,
   type TacticalPlayerLike,
   type TacticalSceneLike,
@@ -565,5 +566,44 @@ describe('src/lib/tactical/export/share-payload', () => {
     const photos = await packPlayerPhotos(scenes);
     expect(photos['200']).toBeDefined();
     expect(photos['200']).toMatch(/^data:image\/webp;base64,/);
+  });
+
+  it('preserves aiDirection through schema parse and sharePayloadToNormalizedProject', () => {
+    const payload = TacticalExportSharePayloadSchema.parse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      aiDirection: 'スライド1で4-4-2ブロックを強調',
+      scenes: [{ id: 'scene-1', players: {} }],
+    });
+
+    const { project } = sharePayloadToNormalizedProject(payload);
+    expect(project.phases[0].aiDirection).toBe(
+      'スライド1で4-4-2ブロックを強調',
+    );
+  });
+
+  it('leaves phase aiDirection undefined when omitted from payload', () => {
+    const payload = TacticalExportSharePayloadSchema.parse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      scenes: [{ id: 'scene-1', players: {} }],
+    });
+
+    const { project } = sharePayloadToNormalizedProject(payload);
+    expect(project.phases[0].aiDirection).toBeUndefined();
+  });
+
+  it('rejects aiDirection longer than 4000 characters', () => {
+    const result = TacticalExportSharePayloadSchema.safeParse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      aiDirection: 'a'.repeat(4001),
+      scenes: [{ id: 'scene-1', players: {} }],
+    });
+
+    expect(result.success).toBe(false);
   });
 });

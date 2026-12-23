@@ -12,6 +12,7 @@ import {
   useSessionStore,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
 import { hasActiveDirectorCameraTrack } from '@/lib/tactical/engine/director-camera';
+import { ExportAiDirectionPanel } from './export-ai-direction-panel';
 import { ExportPreviewPlayer } from './export-preview-player';
 import { ExportVideoControls } from './export-video-controls';
 import type { ExportModalState } from './use-export-modal-state';
@@ -47,6 +48,7 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
   } = state;
 
   const project = useDocumentStore((s) => s.project);
+  const dispatch = useDocumentStore((s) => s.dispatch);
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
   const activePhase = selectDomainActivePhase(project, activePhaseId);
   const teamVisibility = useSessionStore((s) => s.teamVisibility);
@@ -258,6 +260,19 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
         teamVisibility={teamVisibility}
         bottomBarSlot={renderBottomControls()}
       />
+      {activeTab === 'video' && (
+        <ExportAiDirectionPanel
+          value={activePhase?.aiDirection ?? ''}
+          disabled={isBusy}
+          onChange={(nextValue) =>
+            dispatch({
+              type: 'SET_PHASE_AI_DIRECTION',
+              phaseId: activePhaseId,
+              aiDirection: nextValue,
+            })
+          }
+        />
+      )}
     </div>
   );
 }

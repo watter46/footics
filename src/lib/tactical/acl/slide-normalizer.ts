@@ -286,6 +286,10 @@ export function normalizePhases(
       backgroundImageUrl,
       directorCamera,
       videoPreset,
+      aiDirection:
+        typeof p.aiDirection === 'string' && p.aiDirection.trim().length > 0
+          ? p.aiDirection.slice(0, 4000)
+          : undefined,
       slides,
     };
   });

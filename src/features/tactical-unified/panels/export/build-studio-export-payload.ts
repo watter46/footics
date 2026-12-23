@@ -1,4 +1,5 @@
 import {
+  selectDomainActivePhase,
   selectDomainActivePhaseSlides,
   selectDomainRenderSnapshot,
 } from '@/features/tactical-unified/stores/domain-selectors';
@@ -42,6 +43,11 @@ export function buildStudioExportPayload(
     input.project,
     input.activePhaseId,
   );
+  const activePhase = selectDomainActivePhase(
+    input.project,
+    input.activePhaseId,
+  );
+  const trimmedAiDirection = activePhase?.aiDirection?.trim();
 
   return {
     version: 1,
@@ -59,5 +65,6 @@ export function buildStudioExportPayload(
     exportFps: input.exportFps ?? 60,
     scenes: currentSlides.map((slide) => ({ ...slide })),
     photos: input.photos,
+    ...(trimmedAiDirection ? { aiDirection: trimmedAiDirection } : {}),
   };
 }

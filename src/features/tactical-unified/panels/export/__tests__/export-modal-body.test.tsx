@@ -1,12 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TacticalStoreProvider } from '@/features/tactical-unified/stores/tactical-store-provider';
+import {
+  TacticalStoreProvider,
+  useDocumentStore,
+} from '@/features/tactical-unified/stores/tactical-store-provider';
 import { normalizeTacticalProject } from '@/lib/tactical/acl/legacy-project-translator';
 import {
   DEFAULT_BOUNDARY_BOX_4_5,
   DEFAULT_PITCH_APPEARANCE,
   type ScreenBackgroundConfig,
 } from '@/lib/types/tactical/pitch-config';
+import { buildStudioExportPayload } from '../build-studio-export-payload';
 import { ExportModalBody } from '../export-modal-body';
 import type { ExportModalState } from '../use-export-modal-state';
 
@@ -221,5 +225,135 @@ describe('ExportModalBody screenBackground transmission', () => {
     expect(screen.getByText('share-abc-123')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: '共有IDをコピー' }));
     expect(writeText).toHaveBeenCalledWith('share-abc-123');
+  });
+
+  it('videoタブ表示時にAI 2.5D演出指示の入力で実documentStoreのaiDirectionが更新されること', () => {
+    let latestAiDirection: string | undefined;
+    function StoreObserver() {
+      latestAiDirection = useDocumentStore(
+        (s) => s.project.phases[0]?.aiDirection,
+      );
+      return null;
+    }
+
+    const bundle = normalizeTacticalProject({
+      id: 'proj-1',
+      title: 'Tactics Test',
+      screenBackground: mockScreenBackground,
+      phases: [
+        {
+          id: 'phase-1',
+          name: 'Phase 1',
+          aspectRatio: '4:5',
+          slides: [{ id: 'slide-1', index: 0 }],
+        },
+      ],
+    });
+
+    render(
+      <TacticalStoreProvider
+        initialProject={bundle.project}
+        initialSession={{
+          activePhaseId: bundle.activePhaseId,
+          activeSlideId: bundle.activeSlideId,
+        }}
+      >
+        <StoreObserver />
+        <ExportModalBody state={createMockState({ activeTab: 'video' })} />
+      </TacticalStoreProvider>,
+    );
+
+    const textarea = screen.getByLabelText('AI 2.5D 演出指示');
+    fireEvent.change(textarea, {
+      target: { value: 'スライド1で4-4-2ブロックを強調' },
+    });
+
+    expect(latestAiDirection).toBe('スライド1で4-4-2ブロックを強調');
+  });
+
+  it('imageタブおよびjsonタブ表示時にはAI 2.5D演出指示の入力欄が表示されないこと', () => {
+    const { rerender } = renderWithProvider(
+      createMockState({ activeTab: 'image' }),
+    );
+    expect(screen.queryByLabelText('AI 2.5D 演出指示')).toBeNull();
+
+    const bundle = normalizeTacticalProject({
+      id: 'proj-1',
+      title: 'Tactics Test',
+      screenBackground: mockScreenBackground,
+      phases: [
+        {
+          id: 'phase-1',
+          name: 'Phase 1',
+          aspectRatio: '4:5',
+          slides: [{ id: 'slide-1', index: 0 }],
+        },
+      ],
+    });
+
+    rerender(
+      <TacticalStoreProvider
+        initialProject={bundle.project}
+        initialSession={{
+          activePhaseId: bundle.activePhaseId,
+          activeSlideId: bundle.activeSlideId,
+        }}
+      >
+        <ExportModalBody state={createMockState({ activeTab: 'json' })} />
+      </TacticalStoreProvider>,
+    );
+    expect(screen.queryByLabelText('AI 2.5D 演出指示')).toBeNull();
+  });
+
+  it('buildStudioExportPayloadは非空aiDirectionをトリムして含め、空欄時はキーを付与しないこと', () => {
+    const bundleWithDirection = normalizeTacticalProject({
+      id: 'proj-1',
+      title: 'Tactics Test',
+      phases: [
+        {
+          id: 'phase-1',
+          name: 'Phase 1',
+          aspectRatio: '4:5',
+          aiDirection: '  スライド1でブロック強調  ',
+          slides: [{ id: 'slide-1', index: 0 }],
+        },
+      ],
+    });
+
+    const payloadWithDirection = buildStudioExportPayload({
+      project: bundleWithDirection.project,
+      activePhaseId: bundleWithDirection.activePhaseId,
+      activeSlideId: bundleWithDirection.activeSlideId,
+      teamVisibility: 'both',
+      resolution: '1080p',
+      photos: {},
+      createdAt: 1700000000000,
+    });
+    expect(payloadWithDirection.aiDirection).toBe('スライド1でブロック強調');
+
+    const bundleEmpty = normalizeTacticalProject({
+      id: 'proj-2',
+      title: 'Tactics Empty',
+      phases: [
+        {
+          id: 'phase-1',
+          name: 'Phase 1',
+          aspectRatio: '4:5',
+          aiDirection: '   ',
+          slides: [{ id: 'slide-1', index: 0 }],
+        },
+      ],
+    });
+
+    const payloadEmpty = buildStudioExportPayload({
+      project: bundleEmpty.project,
+      activePhaseId: bundleEmpty.activePhaseId,
+      activeSlideId: bundleEmpty.activeSlideId,
+      teamVisibility: 'both',
+      resolution: '1080p',
+      photos: {},
+      createdAt: 1700000000000,
+    });
+    expect('aiDirection' in payloadEmpty).toBe(false);
   });
 });

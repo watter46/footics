@@ -85,6 +85,7 @@ export const TacticalExportSharePayloadSchema = z
     pitchAppearance: PitchAppearanceConfigSchema.optional(),
     videoPreset: VideoRenderPresetConfigSchema.optional(),
     overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),
+    aiDirection: z.string().max(4000).optional(),
   })
   .transform((data) => ({
     ...data,
@@ -107,6 +108,7 @@ export type TacticalExportSharePayload = z.infer<
   pitchAppearance?: PitchAppearanceConfig;
   videoPreset?: VideoRenderPresetConfig;
   overlayOverrides?: Tactical25DOverlayOverrides;
+  aiDirection?: string;
 };
 
 export interface TacticalExportShareSummary {
@@ -135,6 +137,7 @@ export function sharePayloadToNormalizedProject(
         boundaryBox: payload.boundaryBox ?? undefined,
         directorCamera: payload.directorCamera ?? undefined,
         videoPreset: payload.videoPreset,
+        aiDirection: payload.aiDirection,
         backgroundType: 'pitch' as const,
         slides: payload.scenes,
       },

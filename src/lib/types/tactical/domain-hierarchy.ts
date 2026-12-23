@@ -152,6 +152,7 @@ export const DomainTacticalPhaseSchema = z
     backgroundImageUrl: z.string().optional(),
     directorCamera: DirectorCameraTrackSchema.optional(),
     videoPreset: VideoRenderPresetConfigSchema.optional(),
+    aiDirection: z.string().max(4000).optional(),
     slides: z.array(DomainSlideSchema).min(1),
   })
   .strict();
