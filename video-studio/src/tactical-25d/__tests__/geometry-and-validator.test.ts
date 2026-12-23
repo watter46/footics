@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildArrowPath25D,
+  buildCatmullRomPath,
+  resolveManMarkGeometry,
+  shortenPolylineEnd,
+} from '../geometry';
+import { detectPinOverlaps } from '../pin-validator';
+
+function parsePathPoints(d: string): Array<{ x: number; y: number }> {
+  const nums = d.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums) return [];
+  const pts: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < nums.length; i += 2) {
+    pts.push({ x: Number(nums[i]), y: Number(nums[i + 1]) });
+  }
+  return pts;
+}
+
+function polylineLength(pts: ReadonlyArray<{ x: number; y: number }>): number {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return total;
+}
+
+describe('geometry & pin-validator', () => {
+  it('case 1: Catmull-Rom path passes through all 4 player coordinates exactly', () => {
+    const players = [
+      { x: 10, y: 50 },
+      { x: 35, y: 30 },
+      { x: 65, y: 70 },
+      { x: 90, y: 40 },
+    ];
+    const d = buildCatmullRomPath(players, 0.5);
+    const segments = d.split(' C ');
+    expect(segments.length).toBe(4);
+
+    expect(segments[0]).toBe('M 10.000 50.000');
+    const c1Nums = segments[1].split(' ').map(Number);
+    expect(c1Nums[4]).toBeCloseTo(35, 3);
+    expect(c1Nums[5]).toBeCloseTo(30, 3);
+
+    const c2Nums = segments[2].split(' ').map(Number);
+    expect(c2Nums[4]).toBeCloseTo(65, 3);
+    expect(c2Nums[5]).toBeCloseTo(70, 3);
+
+    const lastTwo = segments[3].split(' ').map(Number);
+    expect(lastTwo[4]).toBeCloseTo(90, 3);
+    expect(lastTwo[5]).toBeCloseTo(40, 3);
+  });
+
+  it('case 2: shortenPolylineEnd stops 3.2 short, dribble offsets normally, move sets dashArray and half progress halves length', () => {
+    const base = [
+      { x: 0, y: 50 },
+      { x: 20, y: 50 },
+    ];
+    const shortened = shortenPolylineEnd(base, 3.2);
+    const shortenedEnd = shortened[shortened.length - 1];
+    expect(shortenedEnd.x).toBeCloseTo(16.8, 3);
+    expect(shortenedEnd.y).toBeCloseTo(50, 3);
+
+    const dribble = buildArrowPath25D({
+      points: base,
+      curveType: 'straight',
+      arrowType: 'dribble',
+      progress: 1,
+      shortenEndDist: 0,
+    });
+    expect(dribble.styleKind).toBe('dribble');
+    const dribblePts = parsePathPoints(dribble.d);
+    const maxNormalOffset = Math.max(
+      ...dribblePts.map((p) => Math.abs(p.y - 50)),
+    );
+    expect(maxNormalOffset).toBeGreaterThan(0.5);
+
+    const moveFull = buildArrowPath25D({
+      points: base,
+      curveType: 'straight',
+      arrowType: 'move',
+      progress: 1,
+      shortenEndDist: 0,
+    });
+    const moveHalf = buildArrowPath25D({
+      points: base,
+      curveType: 'straight',
+      arrowType: 'move',
+      progress: 0.5,
+      shortenEndDist: 0,
+    });
+    expect(moveFull.dashArray).toBe('1.1 1.4');
+    const fullLen = polylineLength(parsePathPoints(moveFull.d));
+    const halfLen = polylineLength(parsePathPoints(moveHalf.d));
+    expect(halfLen / fullLen).toBeCloseTo(0.5, 2);
+  });
+
+  it('case 3: resolveManMarkGeometry switches between capsule and link at d = 18', () => {
+    const cap12 = resolveManMarkGeometry({ x: 10, y: 10 }, { x: 22, y: 10 });
+    expect(cap12.kind).toBe('capsule');
+    if (cap12.kind === 'capsule') {
+      expect(cap12.length).toBeCloseTo(23, 3);
+    }
+
+    const cap18 = resolveManMarkGeometry({ x: 10, y: 10 }, { x: 28, y: 10 });
+    expect(cap18.kind).toBe('capsule');
+
+    const link = resolveManMarkGeometry({ x: 10, y: 10 }, { x: 28.1, y: 10 });
+    expect(link.kind).toBe('link');
+    if (link.kind === 'link') {
+      expect(link.dotRadius).toBe(1.1);
+    }
+  });
+
+  it('case 4: detectPinOverlaps flags close and vertically stacked pairs, ignores distant pairs', () => {
+    const uiScale = 1;
+    const warnings = detectPinOverlaps(
+      [
+        { id: 'p1', sx: 100, sy: 100 },
+        { id: 'p2', sx: 110, sy: 100 }, // dist = 10 < 18
+        { id: 'p3', sx: 200, sy: 200 },
+        { id: 'p4', sx: 205, sy: 222 }, // dx = 5 < 12, dy = 22 < 28
+        { id: 'p5', sx: 400, sy: 400 }, // far away
+      ],
+      uiScale,
+      0,
+      'slide-0',
+    );
+
+    const pairs = warnings.map((w) => `${w.playerAId}-${w.playerBId}`);
+    expect(pairs).toContain('p1-p2');
+    expect(pairs).toContain('p3-p4');
+    expect(pairs.some((p) => p.includes('p5'))).toBe(false);
+    expect(warnings.length).toBe(2);
+  });
+});

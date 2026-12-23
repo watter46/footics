@@ -1,0 +1,346 @@
+import { describe, expect, it } from 'vitest';
+import { clampToScreenNorm } from '@/lib/types/tactical/branded';
+import type { PitchPlayer } from '@/lib/types/tactical/domain-entities';
+import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
+import { screenNormToPitchLocal } from '../projection';
+import { evaluate25DFrame } from '../timeline-25d';
+
+function makePlayer(
+  overrides: Omit<Partial<PitchPlayer>, 'x' | 'y'> & {
+    id: string;
+    team: 'home' | 'away' | 'neutral';
+    x: number;
+    y: number;
+  },
+): PitchPlayer {
+  return {
+    area: 'pitch',
+    style: {
+      markerType: 'circle',
+      insideContent: 'number',
+      bottomLabel: 'none',
+      color: '#1D4ED8',
+      strokeColor: '#60A5FA',
+      strokeWidth: 2,
+      sizeScale: 1,
+      numberSizeScale: 1,
+      labelSizeScale: 1,
+    },
+    connectLines: [],
+    badges: [],
+    ...overrides,
+    x: clampToScreenNorm(overrides.x),
+    y: clampToScreenNorm(overrides.y),
+  };
+}
+
+function makeBasePhase(): DomainTacticalPhase {
+  return {
+    id: 'phase-1',
+    name: 'Build Up',
+    aspectRatio: '9:16',
+    boundaryBox: { x: 0, y: 0, width: 100, height: 100, enabled: true },
+    backgroundType: 'pitch',
+    slides: [
+      {
+        id: 's1',
+        index: 0,
+        label: '4-4-2 Mid Block',
+        players: [
+          makePlayer({
+            id: 'h1',
+            team: 'home',
+            x: 40,
+            y: 40,
+            connectLines: [
+              {
+                id: 'cl-1',
+                toPlayerId: 'h2',
+                lineStyle: 'solid',
+                color: '#ffffff',
+                strokeWidth: 2,
+                visible: true,
+              },
+            ],
+          }),
+          makePlayer({ id: 'h2', team: 'home', x: 60, y: 40 }),
+          makePlayer({ id: 'a1', team: 'away', x: 50, y: 65 }),
+        ],
+        arrows: [
+          {
+            id: 'arr-1',
+            annotationType: 'arrow',
+            arrowType: 'pass',
+            curveType: 'straight',
+            points: [
+              { x: clampToScreenNorm(40), y: clampToScreenNorm(40) },
+              { x: clampToScreenNorm(60), y: clampToScreenNorm(40) },
+            ],
+            color: '#ffffff',
+            strokeWidth: 3,
+            dashArray: [],
+            startMarker: 'none',
+            endMarker: 'arrow',
+            sourcePlayerId: 'h1',
+            targetPlayerId: 'h2',
+          },
+        ],
+        zones: [
+          {
+            id: 'blk-1',
+            annotationType: 'zone',
+            shapeType: 'rect',
+            zoneType: 'buildup',
+            color: '#cbd5e1',
+            opacity: 0.2,
+            strokeWidth: 2,
+            x: clampToScreenNorm(35),
+            y: clampToScreenNorm(35),
+            width: 30,
+            height: 20,
+          },
+          {
+            id: 'heat-1',
+            annotationType: 'zone',
+            shapeType: 'ellipse',
+            zoneType: 'danger',
+            color: '#ef4444',
+            opacity: 0.3,
+            strokeWidth: 0,
+            x: clampToScreenNorm(50),
+            y: clampToScreenNorm(50),
+            width: 14,
+            height: 14,
+            targetPlayerId: 'h1',
+          },
+        ],
+        texts: [],
+        ball: {
+          x: clampToScreenNorm(40),
+          y: clampToScreenNorm(40),
+          visible: true,
+        },
+        transitionDurationMs: 1000,
+        pauseMs: 500,
+        easing: 'linear',
+      },
+      {
+        id: 's2',
+        index: 1,
+        label: '4-4-2 Mid Block',
+        players: [
+          makePlayer({
+            id: 'h1',
+            team: 'home',
+            x: 50,
+            y: 60,
+            connectLines: [
+              {
+                id: 'cl-1',
+                toPlayerId: 'h2',
+                lineStyle: 'solid',
+                color: '#ffffff',
+                strokeWidth: 2,
+                visible: true,
+              },
+            ],
+          }),
+          makePlayer({ id: 'h2', team: 'home', x: 60, y: 40 }),
+          makePlayer({ id: 'a1', team: 'away', x: 50, y: 25 }),
+        ],
+        arrows: [],
+        zones: [
+          {
+            id: 'blk-1',
+            annotationType: 'zone',
+            shapeType: 'rect',
+            zoneType: 'buildup',
+            color: '#cbd5e1',
+            opacity: 0.2,
+            strokeWidth: 2,
+            x: clampToScreenNorm(35),
+            y: clampToScreenNorm(35),
+            width: 30,
+            height: 20,
+          },
+          {
+            id: 'heat-1',
+            annotationType: 'zone',
+            shapeType: 'ellipse',
+            zoneType: 'danger',
+            color: '#ef4444',
+            opacity: 0.3,
+            strokeWidth: 0,
+            x: clampToScreenNorm(50),
+            y: clampToScreenNorm(50),
+            width: 14,
+            height: 14,
+            targetPlayerId: 'h1',
+          },
+        ],
+        texts: [],
+        ball: {
+          x: clampToScreenNorm(50),
+          y: clampToScreenNorm(60),
+          visible: true,
+        },
+        transitionDurationMs: 1000,
+        pauseMs: 500,
+        easing: 'linear',
+      },
+    ],
+  };
+}
+
+describe('evaluate25DFrame', () => {
+  it('produces identical results regardless of fps at the same timeSec', () => {
+    const phase = makeBasePhase();
+    const frame30 = evaluate25DFrame({
+      phase,
+      timeSec: 45 / 30,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'auto_cinematic',
+      autoSlideLabelCard: true,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    const frame60 = evaluate25DFrame({
+      phase,
+      timeSec: 90 / 60,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'auto_cinematic',
+      autoSlideLabelCard: true,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame30.ringRotationDeg).toBe(frame60.ringRotationDeg);
+    expect(frame30.heatPulseScale).toBe(frame60.heatPulseScale);
+    expect(frame30.camera).toEqual(frame60.camera);
+    expect(frame30.arrows.length).toBe(frame60.arrows.length);
+    expect(frame30.players).toEqual(frame60.players);
+
+    // At timeSec = 0.5, arrow arr-1 is active and also identical across fps
+    const a30 = evaluate25DFrame({
+      phase,
+      timeSec: 15 / 30,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'auto_cinematic',
+      autoSlideLabelCard: true,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    const a60 = evaluate25DFrame({
+      phase,
+      timeSec: 30 / 60,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'auto_cinematic',
+      autoSlideLabelCard: true,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(a30.arrows[0]?.progress).toBe(a60.arrows[0]?.progress);
+  });
+
+  it('tracks interpolated targetPlayerId coordinates for EllipseZone', () => {
+    const phase = makeBasePhase();
+    // pauseMs = 500, transitionDurationMs = 1000 -> at t = 1.0s (midpoint of linear transition)
+    // h1 moves from (40, 40) to (50, 60) -> midpoint is (45, 50)
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const expected = screenNormToPitchLocal({ x: 45, y: 50 }, '9:16');
+    const heat = frame.areaZones.find((z) => z.id === 'heat-1');
+    expect(heat).toBeDefined();
+    expect(heat?.cx).toBeCloseTo(expected.x, 4);
+    expect(heat?.cy).toBeCloseTo(expected.y, 4);
+  });
+
+  it('merges buildup RectZone, connectLines across consecutive slides, and auto-generates callout from slide.label', () => {
+    const phase = makeBasePhase();
+    // At boundary t = 1.5s, merged elements should remain fully visible (opacity = 1)
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 1.5,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: true,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame.blockBoxes.find((b) => b.id === 'blk-1')?.opacity).toBe(1);
+    expect(frame.lineGroups.length).toBe(1);
+    expect(frame.lineGroups[0]?.opacity).toBe(1);
+    expect(frame.callouts.length).toBe(1);
+    expect(frame.callouts[0]?.phase).toBe('structure');
+    expect(frame.callouts[0]?.lines).toEqual(['4-4-2 Mid Block']);
+  });
+
+  it('sorts players by screenY ascending and applies highlightRing from callout.targetRing', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              callouts: [
+                {
+                  id: 'c1',
+                  lines: ['Key Pivot'],
+                  phase: 'trigger',
+                  screenX: 0.5,
+                  screenY: 0.25,
+                  targetPlayerId: 'h1',
+                  targetRing: true,
+                },
+              ],
+            }
+          : slide,
+      ),
+    };
+
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.5,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    for (let i = 1; i < frame.players.length; i++) {
+      expect(frame.players[i].screenY).toBeGreaterThanOrEqual(
+        frame.players[i - 1].screenY,
+      );
+    }
+
+    const h1 = frame.players.find((p) => p.id === 'h1');
+    const h2 = frame.players.find((p) => p.id === 'h2');
+    expect(h1?.highlightRing).toBe(true);
+    expect(h2?.highlightRing).toBe(false);
+  });
+});

@@ -1,0 +1,756 @@
+/**
+ * Slide timeline -> 2.5D evaluated frame state compiler (FPS-independent).
+ * Pure TypeScript module with zero React/DOM dependencies.
+ */
+
+import { resolveEffectiveSlideSegments } from '@/lib/tactical/engine/slide-timing';
+import { evaluateTimelineFrame } from '@/lib/tactical/engine/timeline-evaluator';
+import { toMilliseconds } from '@/lib/types/tactical/branded';
+import type {
+  DomainArrowAnnotation,
+  DomainCalloutPhase,
+  EllipseZone,
+  PitchPlayer,
+  RectZone,
+} from '@/lib/types/tactical/domain-entities';
+import type {
+  DomainSlide,
+  DomainTacticalPhase,
+  Tactical25DOverlayOverrides,
+} from '@/lib/types/tactical/domain-hierarchy';
+import {
+  type ArrowStyleKind25D,
+  buildArrowPath25D,
+  buildCatmullRomPath,
+  extractConnectedPlayerGroups,
+  type ManMarkGeometry25D,
+  resolveManMarkGeometry,
+} from './geometry';
+import {
+  buildCssPitchTransform,
+  type Camera25DState,
+  type PitchLayout25D,
+  type PitchLocalPoint,
+  projectPitchToScreen,
+  resolvePitchLayout25D,
+  sampleCamera25D,
+  scaleZoneDimsToPitchLocal,
+  screenNormToPitchLocal,
+} from './projection';
+
+export interface Evaluate25DFrameParams {
+  readonly phase: DomainTacticalPhase;
+  readonly timeSec: number;
+  readonly totalSec: number;
+  readonly width: number;
+  readonly height: number;
+  readonly cameraPreset: 'auto_cinematic' | 'static_tilt' | 'director_track';
+  readonly autoSlideLabelCard: boolean;
+  readonly teamVisibility: 'both' | 'home' | 'away';
+  readonly overlayOverrides: Tactical25DOverlayOverrides | null;
+}
+
+export interface ResolvedBlockBox25D {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly rotation: number;
+  readonly label?: string;
+  readonly opacity: number;
+}
+
+export interface ResolvedLineGroup25D {
+  readonly id: string;
+  readonly playerIds: readonly string[];
+  readonly pathD: string;
+  readonly opacity: number;
+}
+
+export interface ResolvedAreaZone25D {
+  readonly id: string;
+  readonly cx: number;
+  readonly cy: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly rotation: number;
+  readonly variant: 'danger' | 'exploited';
+  readonly opacity: number;
+}
+
+export interface ResolvedManMark25D {
+  readonly id: string;
+  readonly geometry: ManMarkGeometry25D;
+  readonly opacity: number;
+}
+
+export interface ResolvedArrow25D {
+  readonly id: string;
+  readonly arrowType: DomainArrowAnnotation['arrowType'];
+  readonly styleKind: ArrowStyleKind25D;
+  readonly d: string;
+  readonly headX: number;
+  readonly headY: number;
+  readonly headAngleDeg: number;
+  readonly dashArray: string | undefined;
+  readonly useGlow: boolean;
+  readonly progress: number;
+  readonly opacity: number;
+}
+
+export interface ResolvedPlayerPin25D {
+  readonly id: string;
+  readonly team: 'home' | 'away' | 'neutral';
+  readonly shirtNo?: string;
+  readonly name?: string;
+  readonly position?: string;
+  readonly pitchX: number;
+  readonly pitchY: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly depthScale: number;
+  readonly highlightRing: boolean;
+  readonly opacity: number;
+}
+
+export interface ResolvedBall25D {
+  readonly pitchX: number;
+  readonly pitchY: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly depthScale: number;
+  readonly sizeScale: number;
+}
+
+export interface ResolvedCallout25D {
+  readonly id: string;
+  readonly lines: readonly string[];
+  readonly phase: DomainCalloutPhase;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly slideUpOffsetPx: number;
+  readonly targetScreenX?: number;
+  readonly targetScreenY?: number;
+  readonly targetPlayerId?: string;
+  readonly targetRing: boolean;
+  readonly opacity: number;
+}
+
+export interface Evaluated25DFrame {
+  readonly timeSec: number;
+  readonly layout: PitchLayout25D;
+  readonly camera: Camera25DState;
+  readonly cssPitchTransform: string;
+  readonly ringRotationDeg: number;
+  readonly heatPulseScale: number;
+  readonly blockBoxes: readonly ResolvedBlockBox25D[];
+  readonly lineGroups: readonly ResolvedLineGroup25D[];
+  readonly areaZones: readonly ResolvedAreaZone25D[];
+  readonly manMarks: readonly ResolvedManMark25D[];
+  readonly arrows: readonly ResolvedArrow25D[];
+  readonly players: readonly ResolvedPlayerPin25D[];
+  readonly ball: ResolvedBall25D | null;
+  readonly callouts: readonly ResolvedCallout25D[];
+}
+
+interface SlideSpan {
+  readonly slideIndex: number;
+  readonly slide: DomainSlide;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly transitionSec: number;
+}
+
+const FADE_BLOCK_SEC = 0.45;
+const FADE_LINE_GROUP_SEC = 0.2;
+const FADE_AREA_SEC = 0.35;
+const FADE_MAN_MARK_SEC = 0.25;
+const FADE_ARROW_SEC = 0.25;
+const FADE_CALLOUT_SEC = 0.25;
+const CALLOUT_SLIDE_UP_DURATION_SEC = 0.3;
+const CALLOUT_SLIDE_UP_PX = 12;
+const ARROW_SHORTEN_DIST = 3.2;
+const ARROW_NEAR_PLAYER_DIST = 5.0;
+
+function easeOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - (1 - c) ** 3;
+}
+
+function computeFadeAlpha(
+  timeSec: number,
+  startSec: number,
+  endSec: number,
+  fadeSec: number,
+): number {
+  if (timeSec < startSec || timeSec > endSec) return 0;
+  const safeFade = Math.max(0.001, Math.min(fadeSec, (endSec - startSec) / 2));
+  const fadeIn = Math.min(1, (timeSec - startSec) / safeFade);
+  const fadeOut = Math.min(1, (endSec - timeSec) / safeFade);
+  return Math.max(0, Math.min(fadeIn, fadeOut));
+}
+
+function isManMarkArrow(arrow: DomainArrowAnnotation): boolean {
+  return (
+    arrow.arrowType === 'defend' ||
+    (arrow.startMarker === 'dot' && arrow.endMarker === 'dot')
+  );
+}
+
+function buildSlideSpans(
+  slides: readonly DomainSlide[],
+  totalSec: number,
+): SlideSpan[] {
+  if (slides.length === 0) return [];
+  if (slides.length === 1) {
+    return [
+      {
+        slideIndex: 0,
+        slide: slides[0],
+        startSec: 0,
+        endSec: totalSec,
+        transitionSec: totalSec,
+      },
+    ];
+  }
+
+  const segs = resolveEffectiveSlideSegments(slides);
+  const spans: SlideSpan[] = [];
+  for (let i = 0; i < slides.length; i++) {
+    const isLast = i === slides.length - 1;
+    if (!isLast) {
+      const seg = segs[i];
+      const startSec = seg.startTimeMs / 1000;
+      const endSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
+      spans.push({
+        slideIndex: i,
+        slide: slides[i],
+        startSec,
+        endSec: Math.min(totalSec, endSec),
+        transitionSec: seg.playerMoveMs / 1000,
+      });
+    } else {
+      const prevEnd = spans[spans.length - 1]?.endSec ?? 0;
+      const lastStart =
+        prevEnd < totalSec ? prevEnd : segs[segs.length - 1].startTimeMs / 1000;
+      spans.push({
+        slideIndex: i,
+        slide: slides[i],
+        startSec: lastStart,
+        endSec: totalSec,
+        transitionSec: (segs[segs.length - 1]?.playerMoveMs ?? 1000) / 1000,
+      });
+    }
+  }
+  return spans;
+}
+
+interface MergedItem<T> {
+  readonly id: string;
+  readonly item: T;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly transitionSec: number;
+  lastSlideIndex: number;
+}
+
+function mergeAcrossConsecutiveSlides<T extends { readonly id: string }>(
+  spans: readonly SlideSpan[],
+  extract: (slide: DomainSlide) => readonly T[],
+): MergedItem<T>[] {
+  const result: MergedItem<T>[] = [];
+  const activeById = new Map<string, MergedItem<T>>();
+
+  for (const span of spans) {
+    const items = extract(span.slide);
+    const seenThisSlide = new Set<string>();
+
+    for (const item of items) {
+      seenThisSlide.add(item.id);
+      const existing = activeById.get(item.id);
+      if (existing && existing.lastSlideIndex === span.slideIndex - 1) {
+        activeById.set(item.id, {
+          ...existing,
+          endSec: span.endSec,
+          lastSlideIndex: span.slideIndex,
+        });
+        const idx = result.findIndex(
+          (r) => r.id === item.id && r.lastSlideIndex === span.slideIndex - 1,
+        );
+        if (idx >= 0) {
+          result[idx] = {
+            ...existing,
+            endSec: span.endSec,
+            lastSlideIndex: span.slideIndex,
+          };
+        }
+      } else {
+        const entry: MergedItem<T> = {
+          id: item.id,
+          item,
+          startSec: span.startSec,
+          endSec: span.endSec,
+          transitionSec: span.transitionSec,
+          lastSlideIndex: span.slideIndex,
+        };
+        activeById.set(item.id, entry);
+        result.push(entry);
+      }
+    }
+
+    for (const key of activeById.keys()) {
+      if (!seenThisSlide.has(key)) {
+        activeById.delete(key);
+      }
+    }
+  }
+
+  return result;
+}
+
+function shouldShortenArrowEnd(
+  arrow: DomainArrowAnnotation,
+  endPitch: PitchLocalPoint,
+  pitchPlayersById: ReadonlyMap<string, PitchLocalPoint>,
+): boolean {
+  if (arrow.targetPlayerId && pitchPlayersById.has(arrow.targetPlayerId)) {
+    return true;
+  }
+  for (const pos of pitchPlayersById.values()) {
+    if (
+      Math.hypot(endPitch.x - pos.x, endPitch.y - pos.y) <=
+      ARROW_NEAR_PLAYER_DIST
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveArrowPoints(
+  arrow: DomainArrowAnnotation,
+  aspectRatio: DomainTacticalPhase['aspectRatio'],
+  pitchPlayersById: ReadonlyMap<string, PitchLocalPoint>,
+): PitchLocalPoint[] {
+  const pts = arrow.points.map((p) =>
+    screenNormToPitchLocal({ x: p.x, y: p.y }, aspectRatio),
+  );
+  if (pts.length >= 2) {
+    if (arrow.sourcePlayerId) {
+      const src = pitchPlayersById.get(arrow.sourcePlayerId);
+      if (src) pts[0] = src;
+    }
+    if (arrow.targetPlayerId) {
+      const dst = pitchPlayersById.get(arrow.targetPlayerId);
+      if (dst) pts[pts.length - 1] = dst;
+    }
+  }
+  return pts;
+}
+
+export function evaluate25DFrame(
+  params: Evaluate25DFrameParams,
+): Evaluated25DFrame {
+  const {
+    phase,
+    timeSec,
+    totalSec,
+    width,
+    height,
+    cameraPreset,
+    autoSlideLabelCard,
+    teamVisibility,
+    overlayOverrides,
+  } = params;
+
+  const aspectRatio = phase.aspectRatio;
+  const layout = resolvePitchLayout25D(width, height, aspectRatio);
+  const camera = sampleCamera25D({
+    timeSec,
+    totalSec,
+    cameraPreset,
+    layout,
+    phase,
+    cameraOverrides: overlayOverrides?.camera,
+  });
+  const cssPitchTransform = buildCssPitchTransform(camera, layout);
+
+  const ringRotationDeg = (timeSec * 66) % 360;
+  const heatPulseScale = 1 + Math.sin(timeSec * 7.5) * 0.08;
+
+  const timelineFrame = evaluateTimelineFrame(
+    phase,
+    toMilliseconds(timeSec * 1000),
+  );
+  const spans = buildSlideSpans(phase.slides, totalSec);
+
+  const pitchPlayers = timelineFrame.slide.players.filter(
+    (p): p is PitchPlayer =>
+      p.area === 'pitch' &&
+      (teamVisibility === 'both' || p.team === teamVisibility),
+  );
+
+  const pitchPlayersById = new Map<string, PitchLocalPoint>();
+  const rawPlayerMap = new Map<string, PitchPlayer>();
+  for (const p of pitchPlayers) {
+    rawPlayerMap.set(p.id, p);
+    pitchPlayersById.set(
+      p.id,
+      screenNormToPitchLocal({ x: p.x, y: p.y }, aspectRatio),
+    );
+  }
+
+  // Callouts (auto-generated from slide.label when slide.callouts is absent)
+  const mergedCallouts = mergeAcrossConsecutiveSlides(spans, (slide) => {
+    if (slide.callouts && slide.callouts.length > 0) {
+      return slide.callouts;
+    }
+    if (autoSlideLabelCard && slide.label && slide.label.trim().length > 0) {
+      return [
+        {
+          id: `auto-label-${slide.id}`,
+          lines: [slide.label.trim()],
+          phase: 'structure' as const,
+          screenX: 0.5,
+          screenY: 0.22,
+          targetRing: false,
+        },
+      ];
+    }
+    return [];
+  });
+
+  const ringTargetPlayerIds = new Set<string>();
+  const callouts: ResolvedCallout25D[] = [];
+  for (const entry of mergedCallouts) {
+    const timingOverride = overlayOverrides?.calloutTimings?.[entry.id];
+    const startSec = timingOverride?.startSec ?? entry.startSec;
+    const endSec = timingOverride?.endSec ?? entry.endSec;
+    const opacity = computeFadeAlpha(
+      timeSec,
+      startSec,
+      endSec,
+      FADE_CALLOUT_SEC,
+    );
+    if (opacity <= 0) continue;
+
+    const c = entry.item;
+    const slideUpT = easeOutCubic(
+      (timeSec - startSec) / CALLOUT_SLIDE_UP_DURATION_SEC,
+    );
+    const slideUpOffsetPx =
+      (1 - slideUpT) * CALLOUT_SLIDE_UP_PX * layout.uiScale;
+
+    let targetScreenX: number | undefined;
+    let targetScreenY: number | undefined;
+    if (c.targetPlayerId) {
+      const pPos = pitchPlayersById.get(c.targetPlayerId);
+      if (pPos) {
+        const proj = projectPitchToScreen(pPos, camera, layout);
+        targetScreenX = proj.sx;
+        targetScreenY = proj.sy;
+      }
+      if (c.targetRing) {
+        ringTargetPlayerIds.add(c.targetPlayerId);
+      }
+    } else if (c.targetPitch) {
+      const pPos = screenNormToPitchLocal(c.targetPitch, aspectRatio);
+      const proj = projectPitchToScreen(pPos, camera, layout);
+      targetScreenX = proj.sx;
+      targetScreenY = proj.sy;
+    }
+
+    callouts.push({
+      id: c.id,
+      lines: c.lines,
+      phase: c.phase,
+      screenX: c.screenX * width,
+      screenY: c.screenY * height,
+      slideUpOffsetPx,
+      targetScreenX,
+      targetScreenY,
+      targetPlayerId: c.targetPlayerId,
+      targetRing: c.targetRing,
+      opacity,
+    });
+  }
+
+  // Block boxes (RectZone: buildup | generic)
+  const mergedBlocks = mergeAcrossConsecutiveSlides(spans, (slide) =>
+    slide.zones.filter(
+      (z): z is RectZone =>
+        z.shapeType === 'rect' &&
+        (z.zoneType === 'buildup' || z.zoneType === 'generic'),
+    ),
+  );
+  const blockBoxes: ResolvedBlockBox25D[] = [];
+  for (const entry of mergedBlocks) {
+    const timingOverride = overlayOverrides?.zoneTimings?.[entry.id];
+    const startSec = timingOverride?.startSec ?? entry.startSec;
+    const endSec = timingOverride?.endSec ?? entry.endSec;
+    const opacity = computeFadeAlpha(timeSec, startSec, endSec, FADE_BLOCK_SEC);
+    if (opacity <= 0) continue;
+
+    const z = entry.item;
+    const pos = screenNormToPitchLocal({ x: z.x, y: z.y }, aspectRatio);
+    const dims = scaleZoneDimsToPitchLocal(
+      { width: z.width, height: z.height },
+      aspectRatio,
+    );
+    blockBoxes.push({
+      id: z.id,
+      x: pos.x,
+      y: pos.y,
+      width: dims.width,
+      height: dims.height,
+      rotation: z.rotation ?? 0,
+      label: z.label,
+      opacity,
+    });
+  }
+
+  // Area zones (EllipseZone: danger | pressing | space | highlight)
+  const mergedAreas = mergeAcrossConsecutiveSlides(spans, (slide) =>
+    slide.zones.filter(
+      (z): z is EllipseZone =>
+        z.shapeType === 'ellipse' &&
+        (z.zoneType === 'danger' ||
+          z.zoneType === 'pressing' ||
+          z.zoneType === 'space' ||
+          z.zoneType === 'highlight'),
+    ),
+  );
+  const areaZones: ResolvedAreaZone25D[] = [];
+  for (const entry of mergedAreas) {
+    const timingOverride = overlayOverrides?.zoneTimings?.[entry.id];
+    const startSec = timingOverride?.startSec ?? entry.startSec;
+    const endSec = timingOverride?.endSec ?? entry.endSec;
+    const opacity = computeFadeAlpha(timeSec, startSec, endSec, FADE_AREA_SEC);
+    if (opacity <= 0) continue;
+
+    const z = entry.item;
+    const targetPos = z.targetPlayerId
+      ? pitchPlayersById.get(z.targetPlayerId)
+      : undefined;
+    const center =
+      targetPos ?? screenNormToPitchLocal({ x: z.x, y: z.y }, aspectRatio);
+    const dims = scaleZoneDimsToPitchLocal(
+      { width: z.width, height: z.height },
+      aspectRatio,
+    );
+    const variant =
+      z.zoneType === 'danger' || z.zoneType === 'pressing'
+        ? 'danger'
+        : 'exploited';
+
+    areaZones.push({
+      id: z.id,
+      cx: center.x,
+      cy: center.y,
+      rx: dims.width / 2,
+      ry: dims.height / 2,
+      rotation: z.rotation ?? 0,
+      variant,
+      opacity,
+    });
+  }
+
+  // Line groups (connectLines or overrides)
+  const lineGroups: ResolvedLineGroup25D[] = [];
+  if (overlayOverrides?.lineGroups && overlayOverrides.lineGroups.length > 0) {
+    for (const lg of overlayOverrides.lineGroups) {
+      const opacity = computeFadeAlpha(
+        timeSec,
+        lg.startSec,
+        lg.endSec,
+        FADE_LINE_GROUP_SEC,
+      );
+      if (opacity <= 0) continue;
+      const pts = lg.playerIds
+        .map((id) => pitchPlayersById.get(id))
+        .filter((p): p is PitchLocalPoint => p !== undefined);
+      if (pts.length < 2) continue;
+      lineGroups.push({
+        id: lg.id,
+        playerIds: lg.playerIds,
+        pathD: buildCatmullRomPath(pts),
+        opacity,
+      });
+    }
+  } else {
+    const mergedLineGroups = mergeAcrossConsecutiveSlides(spans, (slide) => {
+      const slidePitchPlayers = slide.players.filter(
+        (p): p is PitchPlayer => p.area === 'pitch',
+      );
+      return extractConnectedPlayerGroups(slidePitchPlayers).map((group) => ({
+        id: group.join('__'),
+        playerIds: group,
+      }));
+    });
+    for (const entry of mergedLineGroups) {
+      const opacity = computeFadeAlpha(
+        timeSec,
+        entry.startSec,
+        entry.endSec,
+        FADE_LINE_GROUP_SEC,
+      );
+      if (opacity <= 0) continue;
+      const pts = entry.item.playerIds
+        .map((id) => pitchPlayersById.get(id))
+        .filter((p): p is PitchLocalPoint => p !== undefined);
+      if (pts.length < 2) continue;
+      lineGroups.push({
+        id: entry.id,
+        playerIds: entry.item.playerIds,
+        pathD: buildCatmullRomPath(pts),
+        opacity,
+      });
+    }
+  }
+
+  // ManMarks
+  const mergedManMarks = mergeAcrossConsecutiveSlides(spans, (slide) =>
+    slide.arrows.filter(isManMarkArrow),
+  );
+  const manMarks: ResolvedManMark25D[] = [];
+  for (const entry of mergedManMarks) {
+    const timingOverride = overlayOverrides?.arrowTimings?.[entry.id];
+    const startSec = timingOverride?.startSec ?? entry.startSec;
+    const endSec = timingOverride?.endSec ?? entry.endSec;
+    const opacity = computeFadeAlpha(
+      timeSec,
+      startSec,
+      endSec,
+      FADE_MAN_MARK_SEC,
+    );
+    if (opacity <= 0) continue;
+
+    const pts = resolveArrowPoints(entry.item, aspectRatio, pitchPlayersById);
+    if (pts.length < 2) continue;
+    manMarks.push({
+      id: entry.id,
+      geometry: resolveManMarkGeometry(pts[0], pts[pts.length - 1]),
+      opacity,
+    });
+  }
+
+  // Arrows (non-manMark)
+  const mergedArrows = mergeAcrossConsecutiveSlides(spans, (slide) =>
+    slide.arrows.filter((a) => !isManMarkArrow(a)),
+  );
+  const arrows: ResolvedArrow25D[] = [];
+  for (const entry of mergedArrows) {
+    const a = entry.item;
+    const timingOverride = overlayOverrides?.arrowTimings?.[a.id];
+    const delaySec = a.effect?.delay ?? 0.15;
+    const startSec = timingOverride?.startSec ?? entry.startSec + delaySec;
+    const endSec = timingOverride?.endSec ?? entry.endSec;
+    const opacity = computeFadeAlpha(timeSec, startSec, endSec, FADE_ARROW_SEC);
+    if (opacity <= 0) continue;
+
+    const drawDurationSec =
+      timingOverride?.drawDurationSec ??
+      Math.min(0.65, entry.transitionSec * 0.65);
+    const rawProgress =
+      drawDurationSec > 0 ? (timeSec - startSec) / drawDurationSec : 1;
+    const progress = easeOutCubic(rawProgress);
+
+    const pts = resolveArrowPoints(a, aspectRatio, pitchPlayersById);
+    if (pts.length < 2) continue;
+    const cp = a.controlPoint
+      ? screenNormToPitchLocal(a.controlPoint, aspectRatio)
+      : undefined;
+    const shortenEndDist = shouldShortenArrowEnd(
+      a,
+      pts[pts.length - 1],
+      pitchPlayersById,
+    )
+      ? ARROW_SHORTEN_DIST
+      : 0;
+
+    const built = buildArrowPath25D({
+      points: pts,
+      controlPoint: cp,
+      curveType: a.curveType,
+      arrowType: a.arrowType,
+      progress,
+      shortenEndDist,
+    });
+
+    arrows.push({
+      id: a.id,
+      arrowType: a.arrowType,
+      styleKind: built.styleKind,
+      d: built.d,
+      headX: built.headX,
+      headY: built.headY,
+      headAngleDeg: built.headAngleDeg,
+      dashArray: built.dashArray,
+      useGlow: built.useGlow,
+      progress,
+      opacity,
+    });
+  }
+
+  // Players (screenY ascending Z-sort)
+  const players: ResolvedPlayerPin25D[] = pitchPlayers
+    .map((p) => {
+      const pitchPos = pitchPlayersById.get(p.id)!;
+      const proj = projectPitchToScreen(pitchPos, camera, layout);
+      const opacity = timelineFrame.playerOpacityMap[p.id]?.opacity ?? 1;
+      const highlightRing =
+        p.focus?.enabled === true || ringTargetPlayerIds.has(p.id);
+      return {
+        id: p.id,
+        team: p.team,
+        shirtNo: p.shirtNo,
+        name: p.name,
+        position: p.position,
+        pitchX: pitchPos.x,
+        pitchY: pitchPos.y,
+        screenX: proj.sx,
+        screenY: proj.sy,
+        depthScale: proj.depthScale,
+        highlightRing,
+        opacity,
+      };
+    })
+    .sort((a, b) => a.screenY - b.screenY);
+
+  // Ball
+  const rawBall = timelineFrame.slide.ball;
+  let ball: ResolvedBall25D | null = null;
+  if (rawBall.visible) {
+    const pitchPos = screenNormToPitchLocal(
+      { x: rawBall.x, y: rawBall.y },
+      aspectRatio,
+    );
+    const proj = projectPitchToScreen(pitchPos, camera, layout);
+    ball = {
+      pitchX: pitchPos.x,
+      pitchY: pitchPos.y,
+      screenX: proj.sx,
+      screenY: proj.sy,
+      depthScale: proj.depthScale,
+      sizeScale: rawBall.sizeScale ?? 1,
+    };
+  }
+
+  return {
+    timeSec,
+    layout,
+    camera,
+    cssPitchTransform,
+    ringRotationDeg,
+    heatPulseScale,
+    blockBoxes,
+    lineGroups,
+    areaZones,
+    manMarks,
+    arrows,
+    players,
+    ball,
+    callouts,
+  };
+}
