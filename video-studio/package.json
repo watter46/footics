@@ -8,7 +8,10 @@
   "scripts": {
     "studio": "remotion studio src/index.ts --port 3001",
     "render": "remotion render src/index.ts TacticalBoard",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "extract-motion": "bun run src/tactical-25d/ai-director/extract-motion-cli.ts",
+    "apply-patch": "bun run src/tactical-25d/ai-director/apply-patch-cli.ts",
+    "render:stills": "bun run src/tactical-25d/ai-director/render-stills-cli.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",
