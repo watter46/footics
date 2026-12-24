@@ -22,7 +22,7 @@ export function ExportAiDirectionPanel({
           htmlFor="export-ai-direction-input"
           className="text-xs font-medium text-white/80"
         >
-          AI 2.5D 演出指示（空欄なら通常 2D）
+          演出メモ（任意・空欄で OK）
         </label>
         <div className="flex items-center gap-2 text-[11px] text-white/50 tabular-nums">
           <span>
@@ -48,8 +48,8 @@ export function ExportAiDirectionPanel({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.stopPropagation()}
-        placeholder="例: スライド1で4-4-2ブロックを強調、スライド2でハーフスペース侵入とパス矢印を追加"
-        aria-label="AI 2.5D 演出指示"
+        placeholder="任意メモ（空欄で OK。例: 前半の4-4-2ブロックとハーフスペース侵入に注目）"
+        aria-label="演出メモ（任意）"
         className="w-full resize-none rounded-md border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white placeholder:text-white/35 focus:border-blue-500/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 select-text"
       />
     </div>

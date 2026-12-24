@@ -3,6 +3,7 @@
  * against a TacticalExportSharePayload without mutating base player/ball/photo data.
  */
 
+import { resolveEffectiveSlideSegments } from '@/lib/tactical/engine/slide-timing';
 import {
   sharePayloadToNormalizedProject,
   type TacticalExportSharePayload,
@@ -26,9 +27,17 @@ import {
   validatePhasePinDistances,
 } from '../pin-validator';
 import {
+  type PitchLocalPoint,
   pitchLocalToScreenNorm,
   scaleZoneDimsFromPitchLocal,
 } from '../projection';
+import {
+  type ExpandedBeatMeta,
+  expandBeatsToScenes,
+  extractSlidePlayerPitchPositions,
+  resolveArrowPitchPoints,
+  resolveCalloutScreenPosition,
+} from './deterministic-layout';
 import {
   type Ai25DArrowPatch,
   type Ai25DCalloutPatch,
@@ -37,17 +46,21 @@ import {
   type Ai25DZonePatch,
 } from './patch-schema';
 
-export type { Ai25DPatch };
+export type { Ai25DPatch, ExpandedBeatMeta };
 
 export interface Apply25DPatchResult {
   readonly ok: boolean;
   readonly payload?: TacticalExportSharePayload;
+  readonly beatMeta?: readonly ExpandedBeatMeta[];
   readonly errors: readonly string[];
   readonly pinWarnings: readonly PinOverlapWarning[];
 }
 
 const PITCH_MIN = 2;
 const PITCH_MAX = 98;
+const MAX_CALLOUTS_PER_ENTRY = 1;
+const MAX_ARROWS_PER_ENTRY = 3;
+const MAX_ZONES_PER_ENTRY = 2;
 
 function isInsidePitchBounds(value: number): boolean {
   return value >= PITCH_MIN && value <= PITCH_MAX;
@@ -74,9 +87,10 @@ function getSlidePlayerIds(scene: TacticalSceneLike): Set<string> {
 
 function convertArrowPatch(
   arrow: Ai25DArrowPatch,
+  resolvedPoints: readonly PitchLocalPoint[],
   aspectRatio: AspectRatio,
 ): DomainArrowAnnotation {
-  const points = arrow.points.map((pt) => {
+  const points = resolvedPoints.map((pt) => {
     const mapped = pitchLocalToScreenNorm(pt, aspectRatio);
     return {
       x: clampToScreenNorm(mapped.x),
@@ -137,7 +151,7 @@ function convertZonePatch(
       id: zone.id,
       annotationType: 'zone',
       shapeType: 'rect',
-      zoneType: 'pressing',
+      zoneType: 'buildup',
       x: clampToScreenNorm(center.x),
       y: clampToScreenNorm(center.y),
       width: dims.width,
@@ -191,6 +205,7 @@ function convertZonePatch(
 function convertCalloutPatch(
   callout: Ai25DCalloutPatch,
   aspectRatio: AspectRatio,
+  resolvedPos: { readonly screenX: number; readonly screenY: number },
 ): DomainCallout {
   const targetPitch = callout.targetPitch
     ? (() => {
@@ -206,8 +221,8 @@ function convertCalloutPatch(
     id: callout.id,
     lines: [...callout.lines],
     phase: callout.phase,
-    screenX: callout.screenX,
-    screenY: callout.screenY,
+    screenX: resolvedPos.screenX,
+    screenY: resolvedPos.screenY,
     targetPlayerId: callout.targetPlayerId,
     targetPitch,
     targetRing: callout.targetRing ?? false,
@@ -383,43 +398,126 @@ export function applyAndValidateAi25DPatch(
     for (const id of ids) allPhasePlayerIds.add(id);
     return ids;
   });
+  const slidePlayerPositionsList = basePayload.scenes.map((scene) =>
+    extractSlidePlayerPitchPositions(scene, aspectRatio),
+  );
 
-  // Validate slide patches
-  for (const slidePatch of patch.slides) {
-    const idx = slidePatch.slideIndex;
+  interface NormalizedEntry {
+    readonly key: string;
+    readonly sourceSlideIndex: number;
+    readonly callouts: readonly Ai25DCalloutPatch[];
+    readonly arrows: readonly Ai25DArrowPatch[];
+    readonly zones: readonly Ai25DZonePatch[];
+    readonly focusPlayerIds: readonly string[];
+    readonly connectLines: readonly {
+      readonly fromPlayerId: string;
+      readonly toPlayerId: string;
+    }[];
+  }
+
+  const isBeatsMode = patch.beats !== undefined;
+  const entries: NormalizedEntry[] = [];
+
+  if (patch.beats) {
+    const seenBeatIds = new Set<string>();
+    let prevSourceSlideIndex = -1;
+    for (let i = 0; i < patch.beats.length; i++) {
+      const beat = patch.beats[i];
+      if (seenBeatIds.has(beat.beatId)) {
+        errors.push(`beats[${i}]: duplicate beatId "${beat.beatId}"`);
+      } else {
+        seenBeatIds.add(beat.beatId);
+      }
+
+      if (i > 0 && beat.sourceSlideIndex < prevSourceSlideIndex) {
+        errors.push(
+          `beats[${i}]: sourceSlideIndex ${beat.sourceSlideIndex} must be >= previous ${prevSourceSlideIndex} (monotonic non-decreasing)`,
+        );
+      }
+      prevSourceSlideIndex = beat.sourceSlideIndex;
+
+      entries.push({
+        key: `beat[${beat.beatId}]`,
+        sourceSlideIndex: beat.sourceSlideIndex,
+        callouts: beat.callouts ?? [],
+        arrows: beat.arrows ?? [],
+        zones: beat.zones ?? [],
+        focusPlayerIds: beat.focusPlayerIds ?? [],
+        connectLines: beat.connectLines ?? [],
+      });
+    }
+  } else {
+    for (const slidePatch of patch.slides ?? []) {
+      entries.push({
+        key: `slide[${slidePatch.slideIndex}]`,
+        sourceSlideIndex: slidePatch.slideIndex,
+        callouts: slidePatch.callouts ?? [],
+        arrows: slidePatch.arrows ?? [],
+        zones: slidePatch.zones ?? [],
+        focusPlayerIds: slidePatch.focusPlayerIds ?? [],
+        connectLines: slidePatch.connectLines ?? [],
+      });
+    }
+  }
+
+  const resolvedArrowPointsByEntry: Array<
+    Map<string, readonly PitchLocalPoint[]>
+  > = entries.map(() => new Map());
+
+  for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+    const entry = entries[entryIdx];
+    const idx = entry.sourceSlideIndex;
     if (idx < 0 || idx >= slideCount) {
       errors.push(
-        `slideIndex ${idx} is out of range (0..${Math.max(0, slideCount - 1)})`,
+        `${entry.key}: sourceSlideIndex ${idx} is out of range (0..${Math.max(0, slideCount - 1)})`,
       );
       continue;
     }
-    const validIds = slidePlayerIdsList[idx];
 
-    for (const playerId of slidePatch.focusPlayerIds ?? []) {
+    if (entry.callouts.length > MAX_CALLOUTS_PER_ENTRY) {
+      errors.push(
+        `${entry.key}: callouts count ${entry.callouts.length} exceeds max ${MAX_CALLOUTS_PER_ENTRY}`,
+      );
+    }
+    if (entry.arrows.length > MAX_ARROWS_PER_ENTRY) {
+      errors.push(
+        `${entry.key}: arrows count ${entry.arrows.length} exceeds max ${MAX_ARROWS_PER_ENTRY}`,
+      );
+    }
+    if (entry.zones.length > MAX_ZONES_PER_ENTRY) {
+      errors.push(
+        `${entry.key}: zones count ${entry.zones.length} exceeds max ${MAX_ZONES_PER_ENTRY}`,
+      );
+    }
+
+    const validIds = slidePlayerIdsList[idx];
+    const playerPositions = slidePlayerPositionsList[idx];
+
+    for (const playerId of entry.focusPlayerIds) {
       if (!validIds.has(playerId)) {
         errors.push(
-          `slide[${idx}].focusPlayerIds: unknown playerId "${playerId}"`,
+          `${entry.key}.focusPlayerIds: unknown playerId "${playerId}"`,
         );
       }
     }
 
-    for (const line of slidePatch.connectLines ?? []) {
+    for (const line of entry.connectLines) {
       if (!validIds.has(line.fromPlayerId)) {
         errors.push(
-          `slide[${idx}].connectLines: unknown fromPlayerId "${line.fromPlayerId}"`,
+          `${entry.key}.connectLines: unknown fromPlayerId "${line.fromPlayerId}"`,
         );
       }
       if (!validIds.has(line.toPlayerId)) {
         errors.push(
-          `slide[${idx}].connectLines: unknown toPlayerId "${line.toPlayerId}"`,
+          `${entry.key}.connectLines: unknown toPlayerId "${line.toPlayerId}"`,
         );
       }
     }
 
-    for (const callout of slidePatch.callouts ?? []) {
+    for (const callout of entry.callouts) {
       if (callout.targetPlayerId && !validIds.has(callout.targetPlayerId)) {
         errors.push(
-          `slide[${idx}].callouts[${callout.id}]: unknown targetPlayerId "${callout.targetPlayerId}"`,
+          `${entry.key}.callouts[${callout.id}]: unknown targetPlayerId "${callout.targetPlayerId}"`,
         );
       }
       if (callout.targetPitch) {
@@ -428,42 +526,49 @@ export function applyAndValidateAi25DPatch(
           !isInsidePitchBounds(callout.targetPitch.y)
         ) {
           errors.push(
-            `slide[${idx}].callouts[${callout.id}].targetPitch (${callout.targetPitch.x}, ${callout.targetPitch.y}) is outside pitch bounds [${PITCH_MIN}, ${PITCH_MAX}]`,
+            `${entry.key}.callouts[${callout.id}].targetPitch (${callout.targetPitch.x}, ${callout.targetPitch.y}) is outside pitch bounds [${PITCH_MIN}, ${PITCH_MAX}]`,
           );
         }
       }
     }
 
-    for (const arrow of slidePatch.arrows ?? []) {
+    const arrowPointsMap = resolvedArrowPointsByEntry[entryIdx];
+    for (const arrow of entry.arrows) {
       if (arrow.sourcePlayerId && !validIds.has(arrow.sourcePlayerId)) {
         errors.push(
-          `slide[${idx}].arrows[${arrow.id}]: unknown sourcePlayerId "${arrow.sourcePlayerId}"`,
+          `${entry.key}.arrows[${arrow.id}]: unknown sourcePlayerId "${arrow.sourcePlayerId}"`,
         );
       }
       if (arrow.targetPlayerId && !validIds.has(arrow.targetPlayerId)) {
         errors.push(
-          `slide[${idx}].arrows[${arrow.id}]: unknown targetPlayerId "${arrow.targetPlayerId}"`,
+          `${entry.key}.arrows[${arrow.id}]: unknown targetPlayerId "${arrow.targetPlayerId}"`,
         );
       }
-      for (let pIdx = 0; pIdx < arrow.points.length; pIdx++) {
-        const pt = arrow.points[pIdx];
+      const resolved = resolveArrowPitchPoints(arrow, playerPositions);
+      if (!resolved.ok) {
+        errors.push(`${entry.key}.arrows[${arrow.id}]: ${resolved.error}`);
+        continue;
+      }
+      for (let pIdx = 0; pIdx < resolved.points.length; pIdx++) {
+        const pt = resolved.points[pIdx];
         if (!isInsidePitchBounds(pt.x) || !isInsidePitchBounds(pt.y)) {
           errors.push(
-            `slide[${idx}].arrows[${arrow.id}].points[${pIdx}] (${pt.x}, ${pt.y}) is outside pitch bounds [${PITCH_MIN}, ${PITCH_MAX}]`,
+            `${entry.key}.arrows[${arrow.id}].points[${pIdx}] (${pt.x}, ${pt.y}) is outside pitch bounds [${PITCH_MIN}, ${PITCH_MAX}]`,
           );
         }
       }
+      arrowPointsMap.set(arrow.id, resolved.points);
     }
 
-    for (const zone of slidePatch.zones ?? []) {
+    for (const zone of entry.zones) {
       if (zone.targetPlayerId && !validIds.has(zone.targetPlayerId)) {
         errors.push(
-          `slide[${idx}].zones[${zone.id}]: unknown targetPlayerId "${zone.targetPlayerId}"`,
+          `${entry.key}.zones[${zone.id}]: unknown targetPlayerId "${zone.targetPlayerId}"`,
         );
       }
       if (!isInsidePitchBounds(zone.x) || !isInsidePitchBounds(zone.y)) {
         errors.push(
-          `slide[${idx}].zones[${zone.id}] center (${zone.x}, ${zone.y}) is outside pitch bounds [${PITCH_MIN}, ${PITCH_MAX}]`,
+          `${entry.key}.zones[${zone.id}] center (${zone.x}, ${zone.y}) is outside pitch bounds [${PITCH_MIN}, ${PITCH_MAX}]`,
         );
       }
     }
@@ -483,16 +588,32 @@ export function applyAndValidateAi25DPatch(
     return { ok: false, errors, pinWarnings: [] };
   }
 
-  // Merge patches into a cloned scenes array
-  const nextScenes = basePayload.scenes.map((scene) => ({ ...scene }));
+  // Build target scenes array and beat metadata
+  let nextScenes: TacticalSceneLike[];
+  let beatMeta: readonly ExpandedBeatMeta[];
+  if (isBeatsMode && patch.beats) {
+    const expanded = expandBeatsToScenes(basePayload.scenes, patch.beats);
+    nextScenes = expanded.scenes;
+    beatMeta = expanded.beatMeta;
+  } else {
+    nextScenes = basePayload.scenes.map((scene) => ({ ...scene }));
+    beatMeta = basePayload.scenes.map((_, idx) => ({
+      beatId: `slide-${idx}`,
+      slideIndex: idx,
+      sourceSlideIndex: idx,
+      mode: 'move' as const,
+    }));
+  }
 
-  for (const slidePatch of patch.slides) {
-    const idx = slidePatch.slideIndex;
-    const scene = nextScenes[idx];
+  // Apply players, arrows, and zones before resolving callout positions
+  for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+    const entry = entries[entryIdx];
+    const targetIdx = isBeatsMode ? entryIdx : entry.sourceSlideIndex;
+    const scene = nextScenes[targetIdx];
 
-    const focusSet = new Set<string>(slidePatch.focusPlayerIds ?? []);
+    const focusSet = new Set<string>(entry.focusPlayerIds);
     const connectMap = new Map<string, string[]>();
-    for (const line of slidePatch.connectLines ?? []) {
+    for (const line of entry.connectLines) {
       const list = connectMap.get(line.fromPlayerId) ?? [];
       if (!list.includes(line.toPlayerId)) {
         list.push(line.toPlayerId);
@@ -507,23 +628,15 @@ export function applyAndValidateAi25DPatch(
     );
 
     const existingArrows = Array.isArray(scene.arrows) ? scene.arrows : [];
-    const addedArrows = (slidePatch.arrows ?? []).map((a) =>
-      convertArrowPatch(a, aspectRatio),
+    const arrowPointsMap = resolvedArrowPointsByEntry[entryIdx];
+    const addedArrows = entry.arrows.map((a) =>
+      convertArrowPatch(a, arrowPointsMap.get(a.id) ?? [], aspectRatio),
     );
 
     const existingZones = Array.isArray(scene.zones) ? scene.zones : [];
-    const addedZones = (slidePatch.zones ?? []).map((z) =>
-      convertZonePatch(z, aspectRatio),
-    );
+    const addedZones = entry.zones.map((z) => convertZonePatch(z, aspectRatio));
 
-    const existingCallouts = Array.isArray(scene.callouts)
-      ? scene.callouts
-      : [];
-    const addedCallouts = (slidePatch.callouts ?? []).map((c) =>
-      convertCalloutPatch(c, aspectRatio),
-    );
-
-    nextScenes[idx] = {
+    nextScenes[targetIdx] = {
       ...scene,
       players: updatedPlayers,
       arrows:
@@ -532,31 +645,119 @@ export function applyAndValidateAi25DPatch(
           : scene.arrows,
       zones:
         addedZones.length > 0 ? [...existingZones, ...addedZones] : scene.zones,
-      callouts:
-        addedCallouts.length > 0
-          ? [...existingCallouts, ...addedCallouts]
-          : scene.callouts,
     };
   }
 
   const clearBoundaryBox = options?.clearBoundaryBox !== false;
   const cameraPreset = patch.cameraPreset ?? 'auto_cinematic';
+  const baseVideoPreset = {
+    renderMode: 'tactical_25d' as const,
+    theme: 'blue_charcoal_v2' as const,
+    cameraPreset,
+    brand: patch.brand ?? basePayload.videoPreset?.brand,
+    autoSlideLabelCard:
+      patch.autoSlideLabelCard ??
+      basePayload.videoPreset?.autoSlideLabelCard ??
+      false,
+  };
+  const nextOverlayOverrides =
+    patch.overlayOverrides ?? basePayload.overlayOverrides;
+
+  // Resolve callout screen positions using provisional normalized phase
+  const hasAnyCallouts = entries.some((e) => e.callouts.length > 0);
+  if (hasAnyCallouts) {
+    const provisionalCandidate: Record<string, unknown> = {
+      ...basePayload,
+      scenes: nextScenes,
+      boundaryBox: clearBoundaryBox ? null : basePayload.boundaryBox,
+      videoPreset: baseVideoPreset,
+      overlayOverrides: nextOverlayOverrides,
+    };
+    const provisionalValidated =
+      TacticalExportSharePayloadSchema.safeParse(provisionalCandidate);
+    if (!provisionalValidated.success) {
+      const schemaErrors = provisionalValidated.error.issues.map(
+        (issue) =>
+          `payload:${issue.path.join('.') || 'root'}: ${issue.message}`,
+      );
+      return { ok: false, errors: schemaErrors, pinWarnings: [] };
+    }
+    let provisionalBundle: ReturnType<typeof sharePayloadToNormalizedProject>;
+    try {
+      provisionalBundle = sharePayloadToNormalizedProject(
+        provisionalValidated.data as TacticalExportSharePayload,
+      );
+    } catch (err) {
+      return {
+        ok: false,
+        errors: formatNormalizeError(err),
+        pinWarnings: [],
+      };
+    }
+
+    const provisionalPhase = provisionalBundle.project.phases[0];
+    const dims = resolveCanvasDims(aspectRatio);
+    const segs = provisionalPhase
+      ? resolveEffectiveSlideSegments(provisionalPhase.slides)
+      : [];
+    const segBySlideIndex = new Map(segs.map((s) => [s.slideIndex, s]));
+    const lastSeg = segs[segs.length - 1];
+    const totalMs = lastSeg
+      ? lastSeg.startTimeMs + lastSeg.effectiveDurationMs
+      : 1000;
+    const totalSec = Math.max(0.001, totalMs / 1000);
+
+    for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+      const entry = entries[entryIdx];
+      if (entry.callouts.length === 0) continue;
+      const targetIdx = isBeatsMode ? entryIdx : entry.sourceSlideIndex;
+      const scene = nextScenes[targetIdx];
+      const playerPositions = slidePlayerPositionsList[entry.sourceSlideIndex];
+      const seg = segBySlideIndex.get(targetIdx);
+      const sampleMs = seg
+        ? seg.playerPauseMs > 0
+          ? seg.startTimeMs + seg.playerMoveMs + seg.playerPauseMs * 0.5
+          : seg.startTimeMs + seg.effectiveDurationMs * 0.5
+        : totalMs * 0.5;
+      const timeSec = sampleMs / 1000;
+
+      const addedCallouts = entry.callouts.map((c) => {
+        const pos = provisionalPhase
+          ? resolveCalloutScreenPosition({
+              callout: c,
+              playerPositions,
+              aspectRatio,
+              phase: provisionalPhase,
+              timeSec,
+              totalSec,
+              width: dims.width,
+              height: dims.height,
+              cameraPreset,
+              cameraOverrides: nextOverlayOverrides?.camera,
+            })
+          : {
+              screenX: c.screenX ?? 0.5,
+              screenY: c.screenY ?? 0.18,
+            };
+        return convertCalloutPatch(c, aspectRatio, pos);
+      });
+
+      const existingCallouts = Array.isArray(scene.callouts)
+        ? scene.callouts
+        : [];
+      nextScenes[targetIdx] = {
+        ...scene,
+        callouts: [...existingCallouts, ...addedCallouts],
+      };
+    }
+  }
 
   const candidatePayload: Record<string, unknown> = {
     ...basePayload,
     scenes: nextScenes,
     boundaryBox: clearBoundaryBox ? null : basePayload.boundaryBox,
-    videoPreset: {
-      renderMode: 'tactical_25d',
-      theme: 'blue_charcoal_v2',
-      cameraPreset,
-      brand: patch.brand ?? basePayload.videoPreset?.brand,
-      autoSlideLabelCard:
-        patch.autoSlideLabelCard ??
-        basePayload.videoPreset?.autoSlideLabelCard ??
-        false,
-    },
-    overlayOverrides: patch.overlayOverrides ?? basePayload.overlayOverrides,
+    videoPreset: baseVideoPreset,
+    overlayOverrides: nextOverlayOverrides,
   };
 
   const validated =
@@ -594,6 +795,7 @@ export function applyAndValidateAi25DPatch(
   return {
     ok: true,
     payload: finalPayload,
+    beatMeta,
     errors: [],
     pinWarnings,
   };

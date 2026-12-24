@@ -227,7 +227,7 @@ describe('ExportModalBody screenBackground transmission', () => {
     expect(writeText).toHaveBeenCalledWith('share-abc-123');
   });
 
-  it('videoタブ表示時にAI 2.5D演出指示の入力で実documentStoreのaiDirectionが更新されること', () => {
+  it('videoタブ表示時に演出メモ（任意）の入力で実documentStoreのaiDirectionが更新されること', () => {
     let latestAiDirection: string | undefined;
     function StoreObserver() {
       latestAiDirection = useDocumentStore(
@@ -263,7 +263,7 @@ describe('ExportModalBody screenBackground transmission', () => {
       </TacticalStoreProvider>,
     );
 
-    const textarea = screen.getByLabelText('AI 2.5D 演出指示');
+    const textarea = screen.getByLabelText('演出メモ（任意）');
     fireEvent.change(textarea, {
       target: { value: 'スライド1で4-4-2ブロックを強調' },
     });
@@ -271,11 +271,11 @@ describe('ExportModalBody screenBackground transmission', () => {
     expect(latestAiDirection).toBe('スライド1で4-4-2ブロックを強調');
   });
 
-  it('imageタブおよびjsonタブ表示時にはAI 2.5D演出指示の入力欄が表示されないこと', () => {
+  it('imageタブおよびjsonタブ表示時には演出メモ（任意）の入力欄が表示されないこと', () => {
     const { rerender } = renderWithProvider(
       createMockState({ activeTab: 'image' }),
     );
-    expect(screen.queryByLabelText('AI 2.5D 演出指示')).toBeNull();
+    expect(screen.queryByLabelText('演出メモ（任意）')).toBeNull();
 
     const bundle = normalizeTacticalProject({
       id: 'proj-1',
@@ -302,7 +302,7 @@ describe('ExportModalBody screenBackground transmission', () => {
         <ExportModalBody state={createMockState({ activeTab: 'json' })} />
       </TacticalStoreProvider>,
     );
-    expect(screen.queryByLabelText('AI 2.5D 演出指示')).toBeNull();
+    expect(screen.queryByLabelText('演出メモ（任意）')).toBeNull();
   });
 
   it('buildStudioExportPayloadは非空aiDirectionをトリムして含め、空欄時はキーを付与しないこと', () => {

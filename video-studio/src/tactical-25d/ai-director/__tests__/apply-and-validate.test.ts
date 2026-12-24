@@ -9,6 +9,7 @@ import {
   pitchLocalToScreenNorm,
   screenNormToPitchLocal,
 } from '../../projection';
+import { evaluate25DFrame } from '../../timeline-25d';
 import { applyAndValidateAi25DPatch } from '../apply-and-validate';
 
 function createBasePayload(
@@ -212,8 +213,23 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(outScene.zones[0]).toMatchObject({
       id: 'z-block',
       shapeType: 'rect',
-      zoneType: 'pressing',
+      zoneType: 'buildup',
     });
+
+    const bundle = sharePayloadToNormalizedProject(payload);
+    const phase = bundle.project.phases[0];
+    const frameState = evaluate25DFrame({
+      phase,
+      timeSec: 0.5,
+      totalSec: 1.5,
+      cameraPreset: 'auto_cinematic',
+      width: 1080,
+      height: 1350,
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(frameState.blockBoxes.length).toBeGreaterThanOrEqual(1);
   });
 
   it('rejects unknown playerId and out-of-bounds pitch coordinates', () => {
@@ -353,7 +369,11 @@ describe('applyAndValidateAi25DPatch', () => {
       }>;
     };
     expect(outScene.players[0].connectLines).toEqual([
-      existingLine,
+      {
+        ...existingLine,
+        glowBlur: 50,
+        glowOpacity: 1,
+      },
       {
         id: 'ai-cl-p1-a1',
         toPlayerId: 'a1',
@@ -363,5 +383,252 @@ describe('applyAndValidateAi25DPatch', () => {
         visible: true,
       },
     ]);
+  });
+
+  it('expands 3 slides into 5 beats with end sentinel, preserving coordinates and clearing manual arrows', () => {
+    const makeScene = (id: string, index: number, p1x: number) => ({
+      id,
+      index,
+      label: `Slide ${index}`,
+      transitionDurationMs: 1000,
+      pauseMs: 600,
+      ball: { x: 50 + index, y: 50, visible: true },
+      players: [
+        { id: 'p1', team: 'home', area: 'pitch', x: p1x, y: 60, name: 'P1' },
+        { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55, name: 'P2' },
+      ],
+      arrows: [
+        {
+          id: `manual-arr-${index}`,
+          annotationType: 'arrow',
+          arrowType: 'pass',
+          curveType: 'straight',
+          points: [
+            { x: p1x, y: 60 },
+            { x: 65, y: 55 },
+          ],
+          color: '#FFFFFF',
+          strokeWidth: 3,
+          dashArray: [],
+          startMarker: 'none',
+          endMarker: 'arrow',
+        },
+      ],
+      zones: [],
+      texts: [],
+    });
+
+    const base = createBasePayload('4:5', {
+      scenes: [
+        makeScene('s0', 0, 35),
+        makeScene('s1', 1, 42),
+        makeScene('s2', 2, 50),
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      beats: [
+        { beatId: '0a', sourceSlideIndex: 0, mode: 'hold' },
+        { beatId: '0b', sourceSlideIndex: 0, mode: 'hold' },
+        { beatId: '1a', sourceSlideIndex: 1, mode: 'move' },
+        { beatId: '2a', sourceSlideIndex: 2, mode: 'move' },
+        { beatId: '2b', sourceSlideIndex: 2, mode: 'hold' },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.beatMeta).toHaveLength(5);
+    expect(result.payload?.scenes).toHaveLength(6);
+
+    const s0a = result.payload?.scenes[0] as {
+      transitionDurationMs?: number;
+      pauseMs?: number;
+      arrows?: unknown[];
+      players: Array<{ id: string; x: number; y: number }>;
+      ball: { x: number; y: number };
+    };
+    expect(s0a.transitionDurationMs).toBe(0);
+    expect(s0a.pauseMs).toBe(1800);
+    expect(s0a.arrows).toEqual([]);
+    expect(s0a.players[0]).toMatchObject({ id: 'p1', x: 35, y: 60 });
+    expect(s0a.ball).toMatchObject({ x: 50, y: 50 });
+
+    const s1a = result.payload?.scenes[2] as {
+      players: Array<{ id: string; x: number; y: number }>;
+    };
+    expect(s1a.players[0]).toMatchObject({ id: 'p1', x: 42, y: 60 });
+
+    const sentinel = result.payload?.scenes[5] as { id?: string };
+    expect(sentinel.id).toContain('__end_hold');
+  });
+
+  it('rejects non-monotonic sourceSlideIndex and duplicate beatId', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 's0',
+          index: 0,
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 50, y: 50, visible: true },
+          players: [{ id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 }],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 's1',
+          index: 1,
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 55, y: 50, visible: true },
+          players: [{ id: 'p1', team: 'home', area: 'pitch', x: 40, y: 60 }],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 's2',
+          index: 2,
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 60, y: 50, visible: true },
+          players: [{ id: 'p1', team: 'home', area: 'pitch', x: 45, y: 60 }],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const regressive = applyAndValidateAi25DPatch(base, {
+      beats: [
+        { beatId: 'b0', sourceSlideIndex: 0, mode: 'hold' },
+        { beatId: 'b2', sourceSlideIndex: 2, mode: 'move' },
+        { beatId: 'b1', sourceSlideIndex: 1, mode: 'move' },
+      ],
+    });
+    expect(regressive.ok).toBe(false);
+    expect(regressive.errors.some((e) => e.includes('monotonic'))).toBe(true);
+
+    const duplicated = applyAndValidateAi25DPatch(base, {
+      beats: [
+        { beatId: 'dup', sourceSlideIndex: 0, mode: 'hold' },
+        { beatId: 'dup', sourceSlideIndex: 1, mode: 'move' },
+      ],
+    });
+    expect(duplicated.ok).toBe(false);
+    expect(duplicated.errors.some((e) => e.includes('duplicate'))).toBe(true);
+  });
+
+  it('auto-resolves omitted arrow points and callout coordinates and enforces density caps', () => {
+    const base = createBasePayload('4:5');
+
+    const okResult = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          arrows: [
+            {
+              id: 'arr-auto',
+              kind: 'pass',
+              curveType: 'curved',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+            },
+          ],
+          callouts: [
+            {
+              id: 'cal-auto',
+              lines: ['Switch play'],
+              phase: 'structure',
+              targetPlayerId: 'p1',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(okResult.ok).toBe(true);
+    const outScene = okResult.payload?.scenes[0] as {
+      arrows: Array<{ id: string; points: Array<{ x: number; y: number }> }>;
+      callouts: Array<{ id: string; screenX: number; screenY: number }>;
+    };
+    expect(outScene.arrows[0].id).toBe('arr-auto');
+    expect(outScene.arrows[0].points).toHaveLength(3);
+    expect(outScene.callouts[0].id).toBe('cal-auto');
+    expect(outScene.callouts[0].screenX).toBeGreaterThanOrEqual(0.05);
+    expect(outScene.callouts[0].screenY).toBeGreaterThanOrEqual(0.08);
+
+    const tooManyArrows = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          arrows: [
+            {
+              id: 'a1',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+            },
+            {
+              id: 'a2',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+            },
+            {
+              id: 'a3',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+            },
+            {
+              id: 'a4',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+            },
+          ],
+        },
+      ],
+    });
+    expect(tooManyArrows.ok).toBe(false);
+
+    const tooManyCallouts = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          callouts: [
+            { id: 'c1', lines: ['One'], phase: 'structure' },
+            { id: 'c2', lines: ['Two'], phase: 'trigger' },
+          ],
+        },
+      ],
+    });
+    expect(tooManyCallouts.ok).toBe(false);
+
+    const tooManyZones = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          zones: [
+            { id: 'z1', kind: 'block', x: 50, y: 50, width: 20, height: 15 },
+            { id: 'z2', kind: 'space', x: 30, y: 30, width: 15, height: 15 },
+            { id: 'z3', kind: 'danger', x: 70, y: 70, width: 15, height: 15 },
+          ],
+        },
+      ],
+    });
+    expect(tooManyZones.ok).toBe(false);
   });
 });

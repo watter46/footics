@@ -28,13 +28,16 @@ export type Ai25DArrowKind = z.infer<typeof Ai25DArrowKindSchema>;
 export const Ai25DZoneKindSchema = z.enum(['block', 'danger', 'space']);
 export type Ai25DZoneKind = z.infer<typeof Ai25DZoneKindSchema>;
 
+export const Ai25DBeatModeSchema = z.enum(['hold', 'move']);
+export type Ai25DBeatMode = z.infer<typeof Ai25DBeatModeSchema>;
+
 export const Ai25DCalloutPatchSchema = z
   .object({
     id: z.string().min(1),
     lines: z.array(z.string().min(1).max(60)).min(1).max(3),
     phase: z.enum(['structure', 'trigger']),
-    screenX: z.number().min(0.05).max(0.95),
-    screenY: z.number().min(0.08).max(0.85),
+    screenX: z.number().min(0.05).max(0.95).optional(),
+    screenY: z.number().min(0.08).max(0.85).optional(),
     targetPlayerId: z.string().min(1).optional(),
     targetPitch: PitchLocalPointSchema.optional(),
     targetRing: z.boolean().optional(),
@@ -51,7 +54,7 @@ export const Ai25DArrowPatchSchema = z
     curveType: z.enum(['straight', 'curved', 'arc']).optional(),
     sourcePlayerId: z.string().min(1).optional(),
     targetPlayerId: z.string().min(1).optional(),
-    points: z.array(PitchLocalPointSchema).min(2),
+    points: z.array(PitchLocalPointSchema).min(2).optional(),
   })
   .strict();
 export type Ai25DArrowPatch = Readonly<z.infer<typeof Ai25DArrowPatchSchema>>;
@@ -84,22 +87,45 @@ export type Ai25DConnectLinePatch = Readonly<
 export const Ai25DSlidePatchSchema = z
   .object({
     slideIndex: z.number().int().min(0),
-    callouts: z.array(Ai25DCalloutPatchSchema).optional(),
-    arrows: z.array(Ai25DArrowPatchSchema).optional(),
-    zones: z.array(Ai25DZonePatchSchema).optional(),
+    callouts: z.array(Ai25DCalloutPatchSchema).max(1).optional(),
+    arrows: z.array(Ai25DArrowPatchSchema).max(3).optional(),
+    zones: z.array(Ai25DZonePatchSchema).max(2).optional(),
     focusPlayerIds: z.array(z.string().min(1)).optional(),
     connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
   })
   .strict();
 export type Ai25DSlidePatch = Readonly<z.infer<typeof Ai25DSlidePatchSchema>>;
 
+export const Ai25DBeatPatchSchema = z
+  .object({
+    beatId: z.string().min(1),
+    sourceSlideIndex: z.number().int().min(0),
+    mode: Ai25DBeatModeSchema,
+    pauseMs: z.number().finite().min(0).max(10000).optional(),
+    transitionDurationMs: z.number().finite().min(0).max(30000).optional(),
+    callouts: z.array(Ai25DCalloutPatchSchema).max(1).optional(),
+    arrows: z.array(Ai25DArrowPatchSchema).max(3).optional(),
+    zones: z.array(Ai25DZonePatchSchema).max(2).optional(),
+    focusPlayerIds: z.array(z.string().min(1)).optional(),
+    connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
+  })
+  .strict();
+export type Ai25DBeatPatch = Readonly<z.infer<typeof Ai25DBeatPatchSchema>>;
+
 export const Ai25DPatchSchema = z
   .object({
     cameraPreset: VideoCameraPresetSchema.optional(),
     autoSlideLabelCard: z.boolean().optional(),
     brand: VideoBrandMarkSchema.optional(),
-    slides: z.array(Ai25DSlidePatchSchema),
+    beats: z.array(Ai25DBeatPatchSchema).min(1).optional(),
+    slides: z.array(Ai25DSlidePatchSchema).optional(),
     overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (data) => (data.beats !== undefined) !== (data.slides !== undefined),
+    {
+      message: 'Patch must specify either "beats" or "slides" (not both).',
+    },
+  );
 export type Ai25DPatch = Readonly<z.infer<typeof Ai25DPatchSchema>>;
