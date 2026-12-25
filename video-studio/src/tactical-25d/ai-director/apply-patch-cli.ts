@@ -18,12 +18,15 @@ import {
   type BeatPreviewFramesManifest,
   computeBeatPreviewFrames,
 } from './deterministic-layout';
+import { uploadSharePayload } from './share-client';
 
 export interface ApplyPatchCliArgs {
   readonly input: string;
   readonly patch: string;
   readonly output: string;
   readonly previewFramesOut?: string;
+  readonly uploadShare?: boolean;
+  readonly baseUrl?: string;
 }
 
 export interface PreviewFramesFileOutput extends BeatPreviewFramesManifest {
@@ -37,6 +40,8 @@ export function parseApplyPatchArgs(
   let patch: string | undefined;
   let output: string | undefined;
   let previewFramesOut: string | undefined;
+  let uploadShare: boolean | undefined;
+  let baseUrl: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -48,6 +53,10 @@ export function parseApplyPatchArgs(
       output = argv[++i];
     } else if (arg === '--preview-frames-out' && i + 1 < argv.length) {
       previewFramesOut = argv[++i];
+    } else if (arg === '--upload-share') {
+      uploadShare = true;
+    } else if (arg === '--base-url' && i + 1 < argv.length) {
+      baseUrl = argv[++i];
     }
   }
 
@@ -58,7 +67,7 @@ export function parseApplyPatchArgs(
 
   if (missing.length > 0) {
     throw new Error(
-      `Missing required argument(s): ${missing.join(', ')}. Usage: --input <raw.json> --patch <beats-patch.json> --output <enhanced.json> [--preview-frames-out <frames.json>]`,
+      `Missing required argument(s): ${missing.join(', ')}. Usage: --input <raw.json> --patch <beats-patch.json> --output <enhanced.json> [--preview-frames-out <frames.json>] [--upload-share] [--base-url <url>]`,
     );
   }
 
@@ -67,6 +76,8 @@ export function parseApplyPatchArgs(
     patch: patch as string,
     output: output as string,
     ...(previewFramesOut !== undefined ? { previewFramesOut } : {}),
+    ...(uploadShare !== undefined ? { uploadShare } : {}),
+    ...(baseUrl !== undefined ? { baseUrl } : {}),
   };
 }
 
@@ -88,7 +99,7 @@ function writeJsonFile(filePath: string, data: unknown): void {
   writeFileSync(absPath, `${JSON.stringify(data, null, 2)}\n`, 'utf-8');
 }
 
-function main(): void {
+async function main(): Promise<void> {
   let args: ApplyPatchCliArgs;
   try {
     args = parseApplyPatchArgs(process.argv.slice(2));
@@ -128,8 +139,20 @@ function main(): void {
   console.log(
     `Applied patch successfully: ${beatMeta.length} beat(s), ${result.pinWarnings.length} pin warning(s) -> ${args.output}${args.previewFramesOut ? `, ${args.previewFramesOut}` : ''}`,
   );
+
+  if (args.uploadShare === true) {
+    const uploaded = await uploadSharePayload(result.payload, {
+      baseUrl: args.baseUrl,
+    });
+    console.log(
+      `[apply-patch] Uploaded to Share API: shareId=${uploaded.shareId} (createdAt=${uploaded.createdAt})`,
+    );
+  }
 }
 
 if (import.meta.main) {
-  main();
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
 }

@@ -14,7 +14,10 @@ import {
 import { hasActiveDirectorCameraTrack } from '@/lib/tactical/engine/director-camera';
 import { ExportAiDirectionPanel } from './export-ai-direction-panel';
 import { ExportPreviewPlayer } from './export-preview-player';
-import { ExportVideoControls } from './export-video-controls';
+import {
+  buildAntigravitySharePrompt,
+  ExportVideoControls,
+} from './export-video-controls';
 import type { ExportModalState } from './use-export-modal-state';
 
 const SPINNER = (
@@ -96,6 +99,14 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
       share.shareId,
       '共有IDをコピーしました',
       '共有IDのコピーに失敗しました',
+    );
+  };
+  const handleCopyAiPrompt = () => {
+    if (!share.shareId) return;
+    copyText(
+      buildAntigravitySharePrompt(share.shareId),
+      'AI指示をコピーしました',
+      'AI指示のコピーに失敗しました',
     );
   };
 
@@ -188,6 +199,7 @@ export function ExportModalBody({ state }: ExportModalBodyProps) {
           isDownloadingStudioJson={share.isDownloadingStudioJson}
           onCancel={closeExportModal}
           onCopyShareId={handleCopyShareId}
+          onCopyAiPrompt={handleCopyAiPrompt}
           onDownloadStudioJson={() => share.downloadStudioJson(videoResolution)}
           onCreateShareLink={() => share.createShareLink(videoResolution)}
         />

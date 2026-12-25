@@ -170,6 +170,52 @@ describe('parseExtractMotionArgs', () => {
     });
   });
 
+  it('parses --share-id, --save-raw, --output, and --base-url', () => {
+    expect(
+      parseExtractMotionArgs([
+        '--share-id',
+        'latest',
+        '--save-raw',
+        '/tmp/raw.json',
+        '--output',
+        '/tmp/sum.json',
+        '--base-url',
+        'https://example.com',
+      ]),
+    ).toEqual({
+      shareId: 'latest',
+      saveRaw: '/tmp/raw.json',
+      output: '/tmp/sum.json',
+      baseUrl: 'https://example.com',
+    });
+  });
+
+  it('throws when --input and --share-id are both specified, both omitted, or --save-raw is used with --input', () => {
+    expect(() =>
+      parseExtractMotionArgs([
+        '--input',
+        'raw.json',
+        '--share-id',
+        'latest',
+        '--output',
+        'summary.json',
+      ]),
+    ).toThrow(/mutually exclusive/);
+    expect(() => parseExtractMotionArgs(['--output', 'summary.json'])).toThrow(
+      /Missing required arguments/,
+    );
+    expect(() =>
+      parseExtractMotionArgs([
+        '--input',
+        'raw.json',
+        '--save-raw',
+        '/tmp/raw.json',
+        '--output',
+        'summary.json',
+      ]),
+    ).toThrow(/--save-raw/);
+  });
+
   it('throws when required arguments are missing or threshold is invalid', () => {
     expect(() => parseExtractMotionArgs(['--input', 'raw.json'])).toThrow(
       /Missing required arguments/,

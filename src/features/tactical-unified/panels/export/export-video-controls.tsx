@@ -1,6 +1,6 @@
 'use client';
 
-import { CloudUpload, Copy, Download } from 'lucide-react';
+import { CloudUpload, Copy, Download, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { VideoExportResolution } from '@/lib/tactical/export/share-payload';
 
@@ -13,6 +13,10 @@ const VIDEO_RES_OPTIONS = [
   { value: '2k', label: '2K' },
 ] as const;
 
+export function buildAntigravitySharePrompt(shareId: string): string {
+  return `共有ID ${shareId} の戦術ボードを Share API から取得して 2.5D 動画演出を作成し、静止画確認後に Share API へ再アップロードしてください`;
+}
+
 interface ExportVideoControlsProps {
   videoResolution: VideoExportResolution;
   setVideoResolution: (res: VideoExportResolution) => void;
@@ -22,6 +26,7 @@ interface ExportVideoControlsProps {
   isDownloadingStudioJson: boolean;
   onCancel: () => void;
   onCopyShareId: () => void;
+  onCopyAiPrompt: () => void;
   onDownloadStudioJson: () => void;
   onCreateShareLink: () => void;
 }
@@ -35,6 +40,7 @@ export function ExportVideoControls({
   isDownloadingStudioJson,
   onCancel,
   onCopyShareId,
+  onCopyAiPrompt,
   onDownloadStudioJson,
   onCreateShareLink,
 }: ExportVideoControlsProps) {
@@ -70,6 +76,16 @@ export function ExportVideoControls({
             className="p-0.5 rounded hover:bg-emerald-500/20 text-emerald-200 transition-colors cursor-pointer"
           >
             <Copy size={12} />
+          </button>
+          <span className="h-3 w-px bg-emerald-500/30" />
+          <button
+            type="button"
+            onClick={onCopyAiPrompt}
+            aria-label="AI指示をコピー"
+            className="flex items-center gap-1 px-1 py-0.5 rounded hover:bg-emerald-500/20 text-emerald-200 font-sans transition-colors cursor-pointer"
+          >
+            <Sparkles size={12} />
+            <span>AI指示</span>
           </button>
         </div>
       )}

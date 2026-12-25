@@ -256,5 +256,64 @@ describe('ExportModal Fullscreen & Compact Bottom Bar', () => {
       }),
     );
     expect(renderResult.getByText('share-2k-id')).toBeDefined();
+    expect(
+      renderResult.getByRole('button', { name: '共有IDをコピー' }),
+    ).toBeDefined();
+    expect(
+      renderResult.getByRole('button', { name: 'AI指示をコピー' }),
+    ).toBeDefined();
+  });
+
+  it('クラウド送信後に共有IDとAI指示をそれぞれクリップボードへコピーできること', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        shareId: 'share-2k-id',
+      }),
+    } as Response);
+    const writeTextSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextSpy },
+      configurable: true,
+    });
+
+    const { initialProject, sessionStore } = createInitialStores();
+    let renderResult: any;
+    await act(async () => {
+      renderResult = render(
+        <TacticalStoreProvider
+          initialProject={initialProject}
+          stores={{ sessionStore }}
+        >
+          <ExportModal />
+        </TacticalStoreProvider>,
+      );
+    });
+
+    await act(async () => {
+      fireEvent.click(renderResult.getByRole('radio', { name: /video/i }));
+    });
+    await act(async () => {
+      fireEvent.click(
+        renderResult.getByRole('button', { name: 'クラウドに送信' }),
+      );
+    });
+
+    await act(async () => {
+      fireEvent.click(
+        renderResult.getByRole('button', { name: '共有IDをコピー' }),
+      );
+    });
+    expect(writeTextSpy).toHaveBeenNthCalledWith(1, 'share-2k-id');
+
+    await act(async () => {
+      fireEvent.click(
+        renderResult.getByRole('button', { name: 'AI指示をコピー' }),
+      );
+    });
+    expect(writeTextSpy).toHaveBeenNthCalledWith(
+      2,
+      '共有ID share-2k-id の戦術ボードを Share API から取得して 2.5D 動画演出を作成し、静止画確認後に Share API へ再アップロードしてください',
+    );
   });
 });

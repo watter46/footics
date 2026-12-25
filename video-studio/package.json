@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "extract-motion": "bun run src/tactical-25d/ai-director/extract-motion-cli.ts",
     "apply-patch": "bun run src/tactical-25d/ai-director/apply-patch-cli.ts",
-    "render:stills": "bun run src/tactical-25d/ai-director/render-stills-cli.ts"
+    "render:stills": "bun run src/tactical-25d/ai-director/render-stills-cli.ts",
+    "push-share": "bun run src/tactical-25d/ai-director/push-share-cli.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",

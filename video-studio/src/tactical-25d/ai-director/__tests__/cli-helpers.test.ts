@@ -69,6 +69,29 @@ describe('apply-patch-cli helpers', () => {
     expect(() =>
       parseApplyPatchArgs(['--input', 'raw.json', '--output', 'enhanced.json']),
     ).toThrow(/--patch/);
+    expect(parsed.uploadShare).toBeUndefined();
+  });
+
+  it('parses optional --upload-share and --base-url flags', () => {
+    const parsed = parseApplyPatchArgs([
+      '--input',
+      'raw.json',
+      '--patch',
+      'beats-patch.json',
+      '--output',
+      'enhanced.json',
+      '--upload-share',
+      '--base-url',
+      'https://example.com',
+    ]);
+
+    expect(parsed).toEqual({
+      input: 'raw.json',
+      patch: 'beats-patch.json',
+      output: 'enhanced.json',
+      uploadShare: true,
+      baseUrl: 'https://example.com',
+    });
   });
 
   it('builds a preview frames manifest output containing beats and pinWarnings', () => {
