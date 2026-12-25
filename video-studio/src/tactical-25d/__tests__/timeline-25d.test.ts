@@ -343,4 +343,121 @@ describe('evaluate25DFrame', () => {
     expect(h1?.highlightRing).toBe(true);
     expect(h2?.highlightRing).toBe(false);
   });
+
+  it('aligns callouts, arrows, and zones 1-to-1 with each beat without 1-beat shift', () => {
+    const makeBeatSlide = (
+      id: string,
+      index: number,
+      transitionDurationMs: number,
+      pauseMs: number,
+    ) => ({
+      id,
+      index,
+      label: id,
+      players: [
+        makePlayer({ id: 'h1', team: 'home', x: 35, y: 45 }),
+        makePlayer({ id: 'h2', team: 'home', x: 65, y: 45 }),
+      ],
+      arrows: [
+        {
+          id: `arr-${id}`,
+          annotationType: 'arrow' as const,
+          arrowType: 'pass' as const,
+          curveType: 'straight' as const,
+          points: [
+            { x: clampToScreenNorm(35), y: clampToScreenNorm(45) },
+            { x: clampToScreenNorm(65), y: clampToScreenNorm(45) },
+          ],
+          color: '#ffffff',
+          strokeWidth: 3,
+          dashArray: [],
+          startMarker: 'none' as const,
+          endMarker: 'arrow' as const,
+          sourcePlayerId: 'h1',
+          targetPlayerId: 'h2',
+        },
+      ],
+      zones: [
+        {
+          id: `zone-${id}`,
+          annotationType: 'zone' as const,
+          shapeType: 'rect' as const,
+          zoneType: 'buildup' as const,
+          color: '#cbd5e1',
+          opacity: 0.2,
+          strokeWidth: 2,
+          x: clampToScreenNorm(35),
+          y: clampToScreenNorm(35),
+          width: 30,
+          height: 20,
+        },
+      ],
+      callouts: [
+        {
+          id: `callout-${id}`,
+          lines: [id],
+          phase: 'structure' as const,
+          screenX: 0.5,
+          screenY: 0.22,
+          targetRing: false,
+        },
+      ],
+      texts: [],
+      ball: {
+        x: clampToScreenNorm(35),
+        y: clampToScreenNorm(45),
+        visible: true,
+      },
+      transitionDurationMs,
+      pauseMs,
+      easing: 'linear' as const,
+    });
+
+    const phase: DomainTacticalPhase = {
+      id: 'phase-3-beats',
+      name: '3 Beats',
+      aspectRatio: '9:16',
+      boundaryBox: { x: 0, y: 0, width: 100, height: 100, enabled: true },
+      backgroundType: 'pitch',
+      slides: [
+        makeBeatSlide('beat-0a', 0, 0, 1800),
+        makeBeatSlide('beat-1a', 1, 1000, 1400),
+        makeBeatSlide('beat-2a', 2, 800, 1600),
+      ],
+    };
+
+    const totalSec = 6.6;
+    const holdMidpoints = [
+      { beatId: 'beat-0a', timeSec: 0.9 }, // [0..1.8]
+      { beatId: 'beat-1a', timeSec: 3.5 }, // [1.8..4.2], move 1.0, pause 1.4 -> 1.8 + 1.0 + 0.7 = 3.5
+      { beatId: 'beat-2a', timeSec: 5.8 }, // [4.2..6.6], move 0.8, pause 1.6 -> 4.2 + 0.8 + 0.8 = 5.8
+    ];
+
+    for (const { beatId, timeSec } of holdMidpoints) {
+      const frame = evaluate25DFrame({
+        phase,
+        timeSec,
+        totalSec,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides: null,
+      });
+
+      expect(frame.callouts).toHaveLength(1);
+      expect(frame.callouts[0]?.id).toBe(`callout-${beatId}`);
+      expect(frame.callouts[0]?.opacity).toBe(1);
+
+      expect(frame.arrows).toHaveLength(1);
+      expect(frame.arrows[0]?.id).toBe(`arr-${beatId}`);
+      expect(frame.arrows[0]?.opacity).toBe(1);
+      expect(frame.arrows[0]?.progress).toBe(1);
+
+      expect(frame.blockBoxes).toHaveLength(1);
+      expect(frame.blockBoxes[0]?.id).toBe(`zone-${beatId}`);
+      expect(frame.blockBoxes[0]?.opacity).toBe(1);
+    }
+  });
 });

@@ -35,11 +35,29 @@ interface RawSegment {
 export function resolveEffectiveSlideSegments(
   slides: readonly (DomainSlide | SlideTimingLike)[],
 ): EffectiveSlideSegment[] {
-  if (slides.length <= 1) return [];
+  if (slides.length === 0) return [];
+
+  const firstSlide = slides[0];
+  const firstPauseMs = Math.max(0, firstSlide.pauseMs ?? 500);
+  const firstSegment: EffectiveSlideSegment = {
+    slideIndex: 0,
+    startTimeMs: 0,
+    effectiveDurationMs: firstPauseMs,
+    playerMoveMs: 0,
+    playerPauseMs: firstPauseMs,
+    cameraSpanStartSlideIdx: 0,
+    cameraSpanEndSlideIdx: 0,
+    cameraSpanStartTimeMs: 0,
+    cameraSpanDurationMs: 0,
+    cameraMode: firstSlide.cameraTransitionMode ?? 'sync',
+  };
+
+  if (slides.length === 1) return [firstSegment];
+
   const rawSegments: RawSegment[] = [];
   for (let i = 1; i < slides.length; i++) {
     const slide = slides[i];
-    const playerMoveMs = Math.max(100, slide.transitionDurationMs ?? 1000);
+    const playerMoveMs = Math.max(0, slide.transitionDurationMs ?? 1000);
     const playerPauseMs = Math.max(0, slide.pauseMs ?? 500);
     rawSegments.push({
       slideIndex: i,
@@ -77,7 +95,7 @@ export function resolveEffectiveSlideSegments(
   }
 
   const segmentMap = new Map<number, EffectiveSlideSegment>();
-  let accumulatedStartTime = 0;
+  let accumulatedStartTime = firstPauseMs;
 
   for (const span of spans) {
     const spanRawSegs = rawSegments.filter(
@@ -131,13 +149,16 @@ export function resolveEffectiveSlideSegments(
     }
   }
 
-  return rawSegments.map((r) => segmentMap.get(r.slideIndex)!);
+  return [
+    firstSegment,
+    ...rawSegments.map((r) => segmentMap.get(r.slideIndex)!),
+  ];
 }
 
 export function calculateUnifiedTotalDuration(
   slides: readonly (DomainSlide | SlideTimingLike)[],
 ): number {
-  if (slides.length <= 1) return 0;
+  if (slides.length === 0) return 0;
   return resolveEffectiveSlideSegments(slides).reduce(
     (sum, seg) => sum + seg.effectiveDurationMs,
     0,

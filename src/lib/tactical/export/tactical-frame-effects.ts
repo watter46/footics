@@ -92,7 +92,7 @@ export function isPauseFrame(
   _directorCameraOptions?: ResolveSyntheticDirectorCameraOptions,
 ): boolean {
   if (hasActiveFrameEffects(slides)) return false;
-  if (slides.length <= 1) return false;
+  if (slides.length === 0) return false;
   const segments = resolveEffectiveSlideSegments(slides);
   const seg = segments.find(
     (s) =>
@@ -126,7 +126,7 @@ export function computeFrameEffects(
       const isLastSegment = i === segments.length - 1;
       if (timeMs < seg.startTimeMs + seg.effectiveDurationMs || isLastSegment) {
         elapsedInSegmentMs = Math.max(0, timeMs - seg.startTimeMs);
-        activeSlide = slides[seg.slideIndex - 1] ?? slides[0];
+        activeSlide = slides[seg.slideIndex] ?? slides[0];
         break;
       }
     }

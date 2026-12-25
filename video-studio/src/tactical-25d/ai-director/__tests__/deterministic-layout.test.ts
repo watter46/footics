@@ -4,6 +4,8 @@ import type {
   TacticalSceneLike,
 } from '@/lib/tactical/export/share-payload';
 import { sharePayloadToNormalizedProject } from '@/lib/tactical/export/share-payload';
+import { estimateCalloutCardBox } from '../../callout-metrics';
+import { resolvePitchLayout25D } from '../../projection';
 import {
   computeBeatPreviewFrames,
   expandBeatsToScenes,
@@ -233,10 +235,46 @@ describe('resolveCalloutScreenPosition', () => {
       Math.hypot(pos.screenX - 0.5, pos.screenY - 0.25),
     ).toBeGreaterThanOrEqual(0.16);
   });
+
+  it('clamps 16-char Japanese callout box within [0.03, 0.97] horizontally on 4:5 (1080x1350)', () => {
+    const baseScenes = [makeSlide('s0')];
+    const payload = makePayload(baseScenes);
+    const phase = sharePayloadToNormalizedProject(payload).project.phases[0];
+    const positions = new Map([['pLeft', { x: 10, y: 60 }]]);
+    const text16 = '中盤の圧縮で縦パスを完全に遮断す';
+
+    const callout: Ai25DCalloutPatch = {
+      id: 'c-ja-16',
+      lines: [text16],
+      phase: 'structure',
+      targetPlayerId: 'pLeft',
+    };
+
+    const width = 1080;
+    const height = 1350;
+    const layout = resolvePitchLayout25D(width, height, '4:5');
+    const box = estimateCalloutCardBox([text16], layout.uiScale, width);
+    const halfWRatio = box.halfWidthPx / width;
+
+    const pos = resolveCalloutScreenPosition({
+      callout,
+      playerPositions: positions,
+      aspectRatio: '4:5',
+      phase,
+      timeSec: 0,
+      totalSec: 2,
+      width,
+      height,
+      cameraPreset: 'static_tilt',
+    });
+
+    expect(pos.screenX - halfWRatio).toBeGreaterThanOrEqual(0.03);
+    expect(pos.screenX + halfWRatio).toBeLessThanOrEqual(0.97);
+  });
 });
 
 describe('expandBeatsToScenes & computeBeatPreviewFrames', () => {
-  it('expands 3 slides into 5 beats + 1 sentinel preserving coordinates and producing monotonic frames', () => {
+  it('expands 3 slides into 6 beats with no sentinel and produces monotonic hold-center frames', () => {
     const baseScenes = [
       makeSlide('s0', 0, 1000, 500),
       makeSlide('s1', 8, 1200, 600),
@@ -248,6 +286,7 @@ describe('expandBeatsToScenes & computeBeatPreviewFrames', () => {
       { beatId: '0a', sourceSlideIndex: 0, mode: 'hold' },
       { beatId: '0b', sourceSlideIndex: 0, mode: 'hold' },
       { beatId: '1a', sourceSlideIndex: 1, mode: 'move' },
+      { beatId: '1b', sourceSlideIndex: 1, mode: 'hold' },
       { beatId: '2a', sourceSlideIndex: 2, mode: 'move' },
       { beatId: '2b', sourceSlideIndex: 2, mode: 'hold' },
     ];
@@ -256,7 +295,7 @@ describe('expandBeatsToScenes & computeBeatPreviewFrames', () => {
 
     expect(baseScenes).toEqual(originalSnapshot);
     expect(scenes).toHaveLength(6);
-    expect(beatMeta).toHaveLength(5);
+    expect(beatMeta).toHaveLength(6);
 
     const ids = new Set(scenes.map((s) => s.id));
     expect(ids.size).toBe(6);
@@ -265,22 +304,24 @@ describe('expandBeatsToScenes & computeBeatPreviewFrames', () => {
       expect(s.arrows).toEqual([]);
       expect(s.zones).toEqual([]);
       expect(s.callouts).toEqual([]);
+      expect(s.id).not.toContain('end_hold');
     }
 
     expect(scenes[0].transitionDurationMs).toBe(0);
     expect(scenes[0].pauseMs).toBe(1800);
     expect(scenes[2].transitionDurationMs).toBe(1200);
-    expect(scenes[5].id).toContain('__end_hold');
-    expect(scenes[5].transitionDurationMs).toBe(100);
 
     const manifest = computeBeatPreviewFrames(makePayload(scenes), beatMeta);
-    expect(manifest.beats).toHaveLength(5);
+    expect(manifest.beats).toHaveLength(6);
+    expect(manifest.beats[0].frame).toBeGreaterThan(0);
+    expect(manifest.beats[0].timeSec).toBeCloseTo(0.9, 1);
+
     for (let i = 0; i < manifest.beats.length; i++) {
       const entry = manifest.beats[i];
       expect(entry.frame).toBeGreaterThanOrEqual(0);
       expect(entry.frame).toBeLessThan(manifest.durationInFrames);
       if (i > 0) {
-        expect(entry.frame).toBeGreaterThan(manifest.beats[i - 1].frame);
+        expect(entry.timeSec).toBeGreaterThan(manifest.beats[i - 1].timeSec);
       }
     }
   });

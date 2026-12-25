@@ -18,7 +18,7 @@ export function getSlideSnapTime(
   const segments = resolveEffectiveSlideSegments(slides);
   if (segments.length === 0) return 0;
 
-  const destSegment = segments[clampedIndex - 1];
+  const destSegment = segments.find((s) => s.slideIndex === clampedIndex);
   if (!destSegment) return 0;
 
   const moveDurationInSeg =

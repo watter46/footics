@@ -19,6 +19,7 @@ import {
   computeBillboardDepthKey,
   projectStagePixelWithPitchTransform,
 } from '../engine/projection-3d';
+import { resolveEffectiveSlideSegments } from '../engine/slide-timing';
 import {
   evaluateStaticSlideFrame,
   evaluateTimelineFrame,
@@ -110,28 +111,83 @@ describe('timeline-evaluator', () => {
   };
 
   it('interpolates player position at concrete test values (pause 500ms + transition 500ms = progress 0.5)', () => {
-    // スライド0 (p1: x=20, y=50, transitionDurationMs: 1000, pauseMs: 500, easing: 'linear')
-    // からスライド1 (p1: x=80, y=50) への遷移で timeMs = 1000 as Milliseconds (pause 500ms + transition 500ms = 進捗 0.5)
-    // ➔ frame.slide.players[0].x === 50
     const frame = evaluateTimelineFrame(phase, toMilliseconds(1000));
 
     expect(frame.slideIndex).toBe(0);
     expect(frame.nextSlideIndex).toBe(1);
     expect(frame.progress).toBeCloseTo(0.5, 4);
     expect(frame.isPaused).toBe(false);
-    expect(frame.timeInSlideMs).toBe(1000);
+    expect(frame.timeInSlideMs).toBe(500);
     expect(frame.slide.players[0].x).toBeCloseTo(50, 4);
   });
 
-  it('stays paused during the initial pause duration (timeMs = 300ms)', () => {
-    const frame = evaluateTimelineFrame(phase, toMilliseconds(300));
+  it('stays paused during the initial slide0 pause duration (timeMs = 250ms)', () => {
+    const frame = evaluateTimelineFrame(phase, toMilliseconds(250));
 
     expect(frame.slideIndex).toBe(0);
-    expect(frame.nextSlideIndex).toBe(1);
-    expect(frame.progress).toBe(0);
+    expect(frame.nextSlideIndex).toBe(0);
+    expect(frame.progress).toBe(1);
+    expect(frame.easedProgress).toBe(1);
     expect(frame.isPaused).toBe(true);
-    expect(frame.timeInSlideMs).toBe(300);
+    expect(frame.timeInSlideMs).toBe(250);
     expect(frame.slide.players[0].x).toBeCloseTo(20, 4);
+  });
+
+  it('stays paused at slide1 during its pause duration (timeMs = 1800ms)', () => {
+    const phaseWithSlide1Pause: DomainTacticalPhase = {
+      ...phase,
+      slides: [baseSlide, { ...slide1, pauseMs: 600 }],
+    };
+    const segs = resolveEffectiveSlideSegments(phaseWithSlide1Pause.slides);
+    expect(segs).toHaveLength(2);
+    expect(segs[0]).toMatchObject({
+      slideIndex: 0,
+      startTimeMs: 0,
+      playerMoveMs: 0,
+      playerPauseMs: 500,
+      effectiveDurationMs: 500,
+    });
+    expect(segs[1]).toMatchObject({
+      slideIndex: 1,
+      startTimeMs: 500,
+      playerMoveMs: 1000,
+      playerPauseMs: 600,
+      effectiveDurationMs: 1600,
+    });
+    expect(calculateUnifiedTotalDuration(phaseWithSlide1Pause.slides)).toBe(
+      2100,
+    );
+
+    const frame = evaluateTimelineFrame(
+      phaseWithSlide1Pause,
+      toMilliseconds(1800),
+    );
+    expect(frame.slideIndex).toBe(1);
+    expect(frame.nextSlideIndex).toBe(1);
+    expect(frame.progress).toBe(1);
+    expect(frame.isPaused).toBe(true);
+    expect(frame.slide.players[0].x).toBeCloseTo(80, 4);
+  });
+
+  it('treats hold beat (transitionDurationMs = 0) as 0ms move without clamping to 100ms', () => {
+    const holdSegs = resolveEffectiveSlideSegments([
+      { transitionDurationMs: 0, pauseMs: 500 },
+      { transitionDurationMs: 0, pauseMs: 1800 },
+    ]);
+    expect(holdSegs).toHaveLength(2);
+    expect(holdSegs[1]).toMatchObject({
+      slideIndex: 1,
+      startTimeMs: 500,
+      playerMoveMs: 0,
+      playerPauseMs: 1800,
+      effectiveDurationMs: 1800,
+    });
+    expect(
+      calculateUnifiedTotalDuration([
+        { transitionDurationMs: 0, pauseMs: 500 },
+        { transitionDurationMs: 0, pauseMs: 1800 },
+      ]),
+    ).toBe(2300);
   });
 
   it('approaches final destination near end of transition (timeMs = 1400ms)', () => {
@@ -145,7 +201,7 @@ describe('timeline-evaluator', () => {
   });
 
   it('returns last slide frame when timeMs reaches or exceeds total duration', () => {
-    const frameAtTotal = evaluateTimelineFrame(phase, toMilliseconds(1500));
+    const frameAtTotal = evaluateTimelineFrame(phase, toMilliseconds(2000));
 
     expect(frameAtTotal.slideIndex).toBe(1);
     expect(frameAtTotal.nextSlideIndex).toBe(1);
@@ -153,7 +209,7 @@ describe('timeline-evaluator', () => {
     expect(frameAtTotal.isPaused).toBe(true);
     expect(frameAtTotal.slide.players[0].x).toBeCloseTo(80, 4);
 
-    const framePastTotal = evaluateTimelineFrame(phase, toMilliseconds(2000));
+    const framePastTotal = evaluateTimelineFrame(phase, toMilliseconds(2500));
 
     expect(framePastTotal.slideIndex).toBe(1);
     expect(framePastTotal.nextSlideIndex).toBe(1);
@@ -237,15 +293,15 @@ describe('projection-3d 3D yaw/tilt & pan scaling', () => {
 describe('director-camera', () => {
   it('calculates unified total duration and single-slide playback duration', () => {
     const single = [{ transitionDurationMs: 2000, pauseMs: 1000 }];
-    expect(calculateUnifiedTotalDuration(single)).toBe(0);
+    expect(calculateUnifiedTotalDuration(single)).toBe(1000);
     expect(resolvePlaybackDurationMs(single)).toBe(3000);
 
     const multi = [
       { transitionDurationMs: 1000, pauseMs: 500 },
       { transitionDurationMs: 1200, pauseMs: 300 },
     ];
-    expect(calculateUnifiedTotalDuration(multi)).toBe(1500);
-    expect(resolvePlaybackDurationMs(multi)).toBe(1500);
+    expect(calculateUnifiedTotalDuration(multi)).toBe(2000);
+    expect(resolvePlaybackDurationMs(multi)).toBe(2000);
   });
 
   it('resolves synthetic director camera and detects movement', () => {

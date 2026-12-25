@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import React, { type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { getSlideSnapTime } from '@/features/tactical-unified/hooks/tactical-playback-controls';
 import {
   resolveSceneGraphFromState,
   useResolvedSceneGraph,
@@ -12,6 +13,7 @@ import { createSessionStore } from '@/features/tactical-unified/stores/session-s
 import { TacticalStoreProvider } from '@/features/tactical-unified/stores/tactical-store-provider';
 import type { EphemeralSessionState } from '@/lib/tactical/compiler/scene-graph-dto';
 import type { StageViewport } from '@/lib/tactical/engine/coordinates';
+import { isPauseFrame } from '@/lib/tactical/export/tactical-frame-effects';
 import {
   clampToScreenNorm,
   toMilliseconds,
@@ -245,8 +247,8 @@ describe('Tactical Animation & Scene Graph Resolution (Phase 2)', () => {
         wrapper,
       });
 
-      // slide-1 (1000+500=1500)
-      expect(result.current.totalDurationMs).toBe(1500);
+      // slide-1 (pause=500) + slide-2 (move=1000 + pause=500) = 2000
+      expect(result.current.totalDurationMs).toBe(2000);
       expect(playStore.getState().timeMs).toBe(0);
 
       // 1. play
@@ -349,7 +351,7 @@ describe('Tactical Animation & Scene Graph Resolution (Phase 2)', () => {
         activeSlideId: 'slide-1',
       });
       const playStore = createPlaybackStore();
-      playStore.getState().setTimeMs(toMilliseconds(1500));
+      playStore.getState().setTimeMs(toMilliseconds(2000));
 
       const wrapper = ({ children }: { children: ReactNode }) =>
         React.createElement(
@@ -435,6 +437,25 @@ describe('Tactical Animation & Scene Graph Resolution (Phase 2)', () => {
       if (playerUpdated && playerUpdated.kind === 'player') {
         expect(playerUpdated.positionPx.x).toBeCloseTo(150, 1);
       }
+    });
+  });
+
+  describe('getSlideSnapTime & isPauseFrame (unified timeline)', () => {
+    it('getSlideSnapTime: slide0 (pause=500), slide1 (move=1000, pause=500) で targetIndex=0 -> 0, targetIndex=1 -> 1500', () => {
+      const project = createTestProject();
+      const slides = project.phases[0].slides;
+
+      expect(getSlideSnapTime(slides, 0)).toBe(0);
+      expect(getSlideSnapTime(slides, 1)).toBe(1500);
+    });
+
+    it('isPauseFrame: slide0 静止中 (200ms) -> true, slide1 移動中 (900ms) -> false, slide1 静止中 (1600ms) -> true', () => {
+      const project = createTestProject();
+      const slides = project.phases[0].slides;
+
+      expect(isPauseFrame(slides, 200)).toBe(true);
+      expect(isPauseFrame(slides, 900)).toBe(false);
+      expect(isPauseFrame(slides, 1600)).toBe(true);
     });
   });
 });

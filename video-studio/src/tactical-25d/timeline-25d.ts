@@ -203,46 +203,27 @@ function buildSlideSpans(
   totalSec: number,
 ): SlideSpan[] {
   if (slides.length === 0) return [];
-  if (slides.length === 1) {
-    return [
-      {
-        slideIndex: 0,
-        slide: slides[0],
-        startSec: 0,
-        endSec: totalSec,
-        transitionSec: totalSec,
-      },
-    ];
-  }
 
   const segs = resolveEffectiveSlideSegments(slides);
-  const spans: SlideSpan[] = [];
-  for (let i = 0; i < slides.length; i++) {
-    const isLast = i === slides.length - 1;
-    if (!isLast) {
-      const seg = segs[i];
-      const startSec = seg.startTimeMs / 1000;
-      const endSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
-      spans.push({
-        slideIndex: i,
-        slide: slides[i],
-        startSec,
-        endSec: Math.min(totalSec, endSec),
-        transitionSec: seg.playerMoveMs / 1000,
-      });
-    } else {
-      const prevEnd = spans[spans.length - 1]?.endSec ?? 0;
-      const lastStart =
-        prevEnd < totalSec ? prevEnd : segs[segs.length - 1].startTimeMs / 1000;
-      spans.push({
-        slideIndex: i,
-        slide: slides[i],
-        startSec: lastStart,
-        endSec: totalSec,
-        transitionSec: (segs[segs.length - 1]?.playerMoveMs ?? 1000) / 1000,
-      });
-    }
+  const spans: SlideSpan[] = segs.map((seg) => ({
+    slideIndex: seg.slideIndex,
+    slide: slides[seg.slideIndex],
+    startSec: seg.startTimeMs / 1000,
+    endSec: Math.min(
+      totalSec,
+      (seg.startTimeMs + seg.effectiveDurationMs) / 1000,
+    ),
+    transitionSec: seg.playerMoveMs / 1000,
+  }));
+
+  if (spans.length > 0 && spans[spans.length - 1].endSec < totalSec) {
+    const last = spans[spans.length - 1];
+    spans[spans.length - 1] = {
+      ...last,
+      endSec: totalSec,
+    };
   }
+
   return spans;
 }
 

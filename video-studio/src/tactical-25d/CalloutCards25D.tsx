@@ -1,9 +1,12 @@
 import type React from 'react';
 import {
+  CALLOUT_CARD_BORDER_RADIUS,
   CALLOUT_CARD_BORDER_WIDTH,
+  CALLOUT_CARD_FONT_SIZE,
   CALLOUT_CARD_LINE_HEIGHT,
+  CALLOUT_CARD_PADDING_X,
   CALLOUT_CARD_PADDING_Y,
-} from './geometry';
+} from './callout-metrics';
 import type { Tactical25DPalette } from './palette';
 import type { ResolvedCallout25D } from './timeline-25d';
 
@@ -13,10 +16,6 @@ export interface CalloutCards25DProps {
   readonly uiScale: number;
   readonly fontFamily: string;
 }
-
-const CALLOUT_CARD_PADDING_X = 14;
-const CALLOUT_CARD_FONT_SIZE = 13;
-const CALLOUT_CARD_BORDER_RADIUS = 8;
 
 export function CalloutCards25D({
   callouts,
@@ -60,13 +59,13 @@ export function CalloutCards25D({
               top: callout.screenY + callout.slideUpOffsetPx,
               transform: 'translate(-50%, -50%)',
               width: 'fit-content',
-              maxWidth: '78%',
+              maxWidth: '82%',
               boxSizing: 'border-box',
               padding: `${paddingY}px ${paddingX}px`,
               backgroundColor: palette.cardBg,
               border: `${borderWidth}px solid ${borderColor}`,
               borderRadius,
-              boxShadow: `0 0 ${14 * uiScale}px ${glowColor}`,
+              boxShadow: `0 0 ${20 * uiScale}px ${glowColor}`,
               color: textColor,
               fontFamily,
               fontSize,

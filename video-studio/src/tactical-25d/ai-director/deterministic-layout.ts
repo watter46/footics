@@ -16,6 +16,7 @@ import type {
 } from '@/lib/types/tactical/domain-hierarchy';
 import type { AspectRatio } from '@/lib/types/tactical/primitives';
 import { resolveTacticalVideoMetadata } from '../../tactical-video-adapter';
+import { estimateCalloutCardBox } from '../callout-metrics';
 import {
   type PitchLocalPoint,
   projectPitchToScreen,
@@ -213,10 +214,22 @@ export function resolveCalloutScreenPosition(
   const tx = proj.sx / Math.max(1, width);
   const ty = proj.sy / Math.max(1, height);
 
+  const box = estimateCalloutCardBox(callout.lines, layout.uiScale, width);
+  const halfWRatio = box.halfWidthPx / Math.max(1, width);
+  const halfHRatio = box.halfHeightPx / Math.max(1, height);
+  const minX = Math.min(0.5, halfWRatio + 0.04);
+  const maxX = Math.max(0.5, 1 - halfWRatio - 0.04);
+  const minY = Math.min(0.5, halfHRatio + 0.05);
+  const maxY = Math.max(0.5, 1 - halfHRatio - 0.08);
+
   let screenX = callout.screenX ?? (tx < 0.45 ? 0.28 : tx > 0.55 ? 0.72 : 0.5);
   let screenY = callout.screenY ?? (ty < 0.35 ? 0.78 : 0.18);
 
-  if (Math.hypot(screenX - tx, screenY - ty) < 0.16) {
+  const overlapsTarget =
+    Math.abs(screenX - tx) < halfWRatio + 0.05 &&
+    Math.abs(screenY - ty) < halfHRatio + 0.07;
+
+  if (overlapsTarget) {
     if (callout.screenY === undefined) {
       screenY = screenY < 0.5 ? 0.78 : 0.18;
     } else {
@@ -225,8 +238,8 @@ export function resolveCalloutScreenPosition(
   }
 
   return {
-    screenX: clamp(screenX, 0.05, 0.95),
-    screenY: clamp(screenY, 0.08, 0.85),
+    screenX: clamp(screenX, minX, maxX),
+    screenY: clamp(screenY, minY, maxY),
   };
 }
 
@@ -275,22 +288,6 @@ export function expandBeatsToScenes(
     });
   }
 
-  if (scenes.length > 0) {
-    const lastScene = scenes[scenes.length - 1];
-    const sentinel = structuredClone(lastScene);
-    const lastId =
-      typeof lastScene.id === 'string' && lastScene.id.length > 0
-        ? lastScene.id
-        : `slide-${scenes.length - 1}`;
-    sentinel.id = `${lastId}__end_hold`;
-    sentinel.arrows = [];
-    sentinel.zones = [];
-    sentinel.callouts = [];
-    sentinel.transitionDurationMs = 100;
-    sentinel.pauseMs = readFiniteNumber(lastScene.pauseMs) ?? 1800;
-    scenes.push(sentinel);
-  }
-
   return { scenes, beatMeta };
 }
 
@@ -319,10 +316,19 @@ export function computeBeatPreviewFrames(
             effectiveDurationMs: 0,
           });
 
-    const sampleMs =
+    const baseSampleMs =
       seg.playerPauseMs > 0
         ? seg.startTimeMs + seg.playerMoveMs + seg.playerPauseMs * 0.5
         : seg.startTimeMs + seg.effectiveDurationMs * 0.5;
+
+    const minAfterFadeIn =
+      seg.startTimeMs + Math.min(280, seg.effectiveDurationMs * 0.4);
+    const maxBeforeFadeOut =
+      seg.startTimeMs + Math.max(0, seg.effectiveDurationMs - 120);
+    const sampleMs =
+      minAfterFadeIn <= maxBeforeFadeOut
+        ? clamp(baseSampleMs, minAfterFadeIn, maxBeforeFadeOut)
+        : baseSampleMs;
 
     const frame = clamp(
       Math.round((sampleMs / 1000) * meta.fps),

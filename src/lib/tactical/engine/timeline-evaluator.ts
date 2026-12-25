@@ -12,6 +12,7 @@ import {
   computeZonePulseOpacity,
 } from './effect-geometry';
 import { interpolateSlide } from './slide-interpolator';
+import { resolveEffectiveSlideSegments } from './slide-timing';
 
 export interface EvaluatedTimelineFrame {
   readonly slideIndex: number;
@@ -174,26 +175,19 @@ export function evaluateTimelineFrame(
     return { ...staticFrame, timeInSlideMs, ...effects };
   }
 
-  const segments = slides.slice(0, -1).map((sA, i) => {
-    const pauseMs = Math.max(0, sA.pauseMs ?? 500);
-    const transitionMs = Math.max(100, sA.transitionDurationMs ?? 1000);
-    return {
-      segIndex: i,
-      pauseMs,
-      transitionMs,
-      totalMs: pauseMs + transitionMs,
-    };
-  });
-
-  const totalDurationMs = segments.reduce((sum, s) => sum + s.totalMs, 0);
+  const segments = resolveEffectiveSlideSegments(slides);
+  const totalDurationMs = segments.reduce(
+    (sum, s) => sum + s.effectiveDurationMs,
+    0,
+  );
   const currentTimeMs = Math.max(0, timeMs as number);
 
   if (currentTimeMs >= totalDurationMs) {
     const lastIndex = slides.length - 1;
     const lastSlide = slides[lastIndex];
+    const lastSeg = segments[segments.length - 1];
     const staticFrame = evaluateStaticSlideFrame(lastSlide, lastIndex);
-    const timeInSlideMs =
-      currentTimeMs - (totalDurationMs - segments[segments.length - 1].totalMs);
+    const timeInSlideMs = Math.max(0, currentTimeMs - lastSeg.startTimeMs);
     const effects = applyEffectsToMaps(
       lastSlide,
       timeInSlideMs,
@@ -216,83 +210,70 @@ export function evaluateTimelineFrame(
     };
   }
 
-  let accumulatedMs = 0;
-  let activeSeg = { ...segments[0], startMs: 0 };
+  let activeSeg = segments[0];
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
     const isLast = i === segments.length - 1;
-    if (currentTimeMs < accumulatedMs + seg.totalMs || isLast) {
-      activeSeg = { ...seg, startMs: accumulatedMs };
+    if (currentTimeMs < seg.startTimeMs + seg.effectiveDurationMs || isLast) {
+      activeSeg = seg;
       break;
     }
-    accumulatedMs += seg.totalMs;
   }
 
-  const elapsedInSeg = Math.max(0, currentTimeMs - activeSeg.startMs);
+  const elapsedInSeg = Math.max(0, currentTimeMs - activeSeg.startTimeMs);
   const timeInSlideMs = elapsedInSeg;
-  const slideA = slides[activeSeg.segIndex];
-  const slideB = slides[activeSeg.segIndex + 1];
 
-  let progress = 0;
-  let easedProgress = 0;
-  let isPaused = false;
-  let slide: DomainSlide;
-  let transitionSourceSlide: DomainSlide | null = null;
-  let transitionTargetSlide: DomainSlide | null = null;
-  let baseArrowMap: Record<
-    string,
-    { progress: number; dashOffset: number; opacity: number; visible: boolean }
-  >;
-  let baseZoneMap: Record<string, { opacity: number; visible: boolean }>;
-  let basePlayerMap: Record<string, { opacity: number; visible: boolean }>;
-
-  if (elapsedInSeg < activeSeg.pauseMs) {
-    progress = 0;
-    easedProgress = 0;
-    isPaused = true;
-    slide = slideA;
-    const staticFrame = evaluateStaticSlideFrame(slideA, activeSeg.segIndex);
-    baseArrowMap = { ...staticFrame.arrowProgressMap };
-    baseZoneMap = { ...staticFrame.zoneOpacityMap };
-    basePlayerMap = { ...staticFrame.playerOpacityMap };
-  } else {
-    const rawT = Math.min(
-      1,
-      Math.max(0, (elapsedInSeg - activeSeg.pauseMs) / activeSeg.transitionMs),
+  if (activeSeg.slideIndex === 0 || elapsedInSeg >= activeSeg.playerMoveMs) {
+    const activeSlide = slides[activeSeg.slideIndex];
+    const staticFrame = evaluateStaticSlideFrame(
+      activeSlide,
+      activeSeg.slideIndex,
     );
-    progress = rawT;
-    isPaused = rawT >= 1;
-    const ease = applyEasing(rawT, slideA.easing ?? 'linear');
-    easedProgress = ease;
-    if (rawT < 1) {
-      transitionSourceSlide = slideA;
-      transitionTargetSlide = slideB;
-    }
+    const effects = applyEffectsToMaps(
+      activeSlide,
+      timeInSlideMs,
+      staticFrame.arrowProgressMap,
+      staticFrame.zoneOpacityMap,
+      staticFrame.playerOpacityMap,
+    );
 
-    const interpolated = interpolateSlide(slideA, slideB, ease);
-    slide = interpolated.slide;
-    baseArrowMap = interpolated.arrowProgressMap;
-    baseZoneMap = interpolated.zoneOpacityMap;
-    basePlayerMap = interpolated.playerOpacityMap;
+    return {
+      slideIndex: activeSeg.slideIndex,
+      nextSlideIndex: activeSeg.slideIndex,
+      progress: 1,
+      easedProgress: 1,
+      isPaused: true,
+      timeInSlideMs,
+      slide: activeSlide,
+      transitionSourceSlide: null,
+      transitionTargetSlide: null,
+      ...effects,
+    };
   }
+
+  const slideA = slides[activeSeg.slideIndex - 1];
+  const slideB = slides[activeSeg.slideIndex];
+  const rawT = Math.min(1, Math.max(0, elapsedInSeg / activeSeg.playerMoveMs));
+  const ease = applyEasing(rawT, slideB.easing ?? 'linear');
+  const interpolated = interpolateSlide(slideA, slideB, ease);
   const effects = applyEffectsToMaps(
-    slide,
+    interpolated.slide,
     timeInSlideMs,
-    baseArrowMap,
-    baseZoneMap,
-    basePlayerMap,
+    interpolated.arrowProgressMap,
+    interpolated.zoneOpacityMap,
+    interpolated.playerOpacityMap,
   );
 
   return {
-    slideIndex: activeSeg.segIndex,
-    nextSlideIndex: activeSeg.segIndex + 1,
-    progress,
-    easedProgress,
-    isPaused,
+    slideIndex: activeSeg.slideIndex - 1,
+    nextSlideIndex: activeSeg.slideIndex,
+    progress: rawT,
+    easedProgress: ease,
+    isPaused: false,
     timeInSlideMs,
-    slide,
-    transitionSourceSlide,
-    transitionTargetSlide,
+    slide: interpolated.slide,
+    transitionSourceSlide: slideA,
+    transitionTargetSlide: slideB,
     ...effects,
   };
 }

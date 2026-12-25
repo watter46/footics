@@ -1,5 +1,8 @@
 import type React from 'react';
-import { computeCalloutCardHalfHeight } from './geometry';
+import {
+  CALLOUT_LEADER_STROKE_WIDTH,
+  computeCalloutCardHalfHeight,
+} from './callout-metrics';
 import type { Tactical25DPalette } from './palette';
 import type { Evaluated25DFrame, ResolvedPlayerPin25D } from './timeline-25d';
 
@@ -208,23 +211,23 @@ export function ProjectedOverlay25D({
               x2={c.targetScreenX}
               y2={c.targetScreenY}
               stroke={stroke}
-              strokeWidth={1.6 * uiScale}
-              strokeDasharray="4 6"
+              strokeWidth={CALLOUT_LEADER_STROKE_WIDTH * uiScale}
+              strokeDasharray={`${5 * uiScale} ${7 * uiScale}`}
               strokeLinecap="round"
             />
             <circle
               cx={c.targetScreenX}
               cy={c.targetScreenY}
-              r={7 * uiScale}
+              r={9 * uiScale}
               fill="none"
               stroke={stroke}
-              strokeWidth={1.4 * uiScale}
+              strokeWidth={1.8 * uiScale}
               strokeOpacity={0.75}
             />
             <circle
               cx={c.targetScreenX}
               cy={c.targetScreenY}
-              r={3 * uiScale}
+              r={4 * uiScale}
               fill={stroke}
             />
           </g>

@@ -131,7 +131,7 @@ export const DomainSlideSchema = z
       y: clampToScreenNorm(50),
       visible: true,
     }),
-    transitionDurationMs: z.number().min(100).max(30000).default(1000),
+    transitionDurationMs: z.number().min(0).max(30000).default(1000),
     pauseMs: z.number().min(0).max(10000).default(500),
     easing: EasingSchema.default('ease-in-out'),
     cameraTransitionMode: CameraTransitionModeSchema.default('sync').optional(),
