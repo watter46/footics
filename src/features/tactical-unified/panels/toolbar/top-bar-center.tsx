@@ -43,6 +43,8 @@ function createTeamDot(color: string) {
 }
 
 export function TopBarCenter() {
+  const boardInputMode = useSessionStore((s) => s.boardInputMode);
+  const toggleBoardInputMode = useSessionStore((s) => s.toggleBoardInputMode);
   const workspaceMode = useSessionStore((s) => s.workspaceMode);
   const toggleWorkspaceMode = useSessionStore((s) => s.toggleWorkspaceMode);
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
@@ -137,17 +139,43 @@ export function TopBarCenter() {
         className="font-mono whitespace-nowrap shrink-0"
       />
 
-      <IconButton
-        variant="ghost"
-        size="sm"
-        isActive={workspaceMode === 'director'}
-        onClick={toggleWorkspaceMode}
-        title="Toggle Layout Mode"
-        aria-label="Toggle Layout Mode"
-        className="whitespace-nowrap shrink-0"
+      <button
+        type="button"
+        data-testid="board-input-mode-toggle"
+        onClick={toggleBoardInputMode}
+        title={
+          boardInputMode === 'video'
+            ? '静止画演出モードへ切替'
+            : '動画入力モードへ切替'
+        }
+        aria-label={
+          boardInputMode === 'video'
+            ? '動画入力モード（クリックで静止画演出へ切替）'
+            : '静止画演出モード（クリックで動画入力へ切替）'
+        }
+        aria-pressed={boardInputMode === 'still'}
+        className={`h-7 px-2.5 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
+          boardInputMode === 'video'
+            ? 'bg-[#FF8100]/20 text-[#FFA336] border-[#FF8100]/60'
+            : 'bg-white/5 text-white/80 border-white/15 hover:bg-white/10'
+        }`}
       >
-        <Clapperboard size={15} strokeWidth={1.5} />
-      </IconButton>
+        {boardInputMode === 'video' ? '動画入力' : '静止画演出'}
+      </button>
+
+      {boardInputMode === 'still' && (
+        <IconButton
+          variant="ghost"
+          size="sm"
+          isActive={workspaceMode === 'director'}
+          onClick={toggleWorkspaceMode}
+          title="Toggle Layout Mode"
+          aria-label="Toggle Layout Mode"
+          className="whitespace-nowrap shrink-0"
+        >
+          <Clapperboard size={15} strokeWidth={1.5} />
+        </IconButton>
+      )}
     </div>
   );
 }

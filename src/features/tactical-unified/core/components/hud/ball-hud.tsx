@@ -16,6 +16,7 @@ export function BallHud(): React.ReactElement | null {
   const dispatchSlide = useDocumentStore((s) => s.dispatchSlide);
 
   const scale = activeSlide?.ball?.sizeScale ?? 1.0;
+  const isLofted = activeSlide?.ball?.trajectory?.lofted === true;
 
   return (
     <div className="flex items-center gap-1.5 px-1">
@@ -41,6 +42,31 @@ export function BallHud(): React.ReactElement | null {
       <span className="text-[11px] font-mono text-white/90 min-w-[28px] text-right">
         {scale.toFixed(1)}x
       </span>
+      <div className="h-3.5 w-px bg-white/15 mx-0.5" />
+      <button
+        type="button"
+        aria-pressed={isLofted}
+        aria-label="浮き球パス"
+        onClick={() => {
+          if (!activePhaseId || !activeSlideId) return;
+          dispatchSlide(activePhaseId, activeSlideId, {
+            type: 'UPDATE_BALL',
+            patch: {
+              trajectory: {
+                ...(activeSlide?.ball?.trajectory ?? { type: 'straight' }),
+                lofted: !isLofted,
+              },
+            },
+          });
+        }}
+        className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+          isLofted
+            ? 'bg-amber-500/30 text-amber-200 ring-1 ring-amber-400/50'
+            : 'bg-white/10 text-white/70 hover:bg-white/15 hover:text-white'
+        }`}
+      >
+        {isLofted ? '浮き球' : 'グラウンダー'}
+      </button>
     </div>
   );
 }

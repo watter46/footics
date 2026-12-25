@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand';
 import type { DrawingPreviewInput } from '@/lib/tactical/compiler/scene-graph-dto';
 import {
+  type BoardInputMode,
   DEFAULT_SESSION_UI_STATE,
   type DomainTacticalClipboard,
   type DrawingTool,
@@ -56,6 +57,8 @@ export interface SessionStoreState extends SessionUiState {
 
   readonly setWorkspaceMode: (mode: WorkspaceMode) => void;
   readonly toggleWorkspaceMode: () => void;
+  readonly setBoardInputMode: (mode: BoardInputMode) => void;
+  readonly toggleBoardInputMode: () => void;
   readonly toggleSidebar: () => void;
   readonly setSidebarOpen: (open: boolean) => void;
   readonly setInspectorOpen: (open: boolean) => void;
@@ -149,6 +152,43 @@ export function createSessionStore(
           s.workspaceMode === 'board' ? 'director' : 'board',
         ),
       ),
+    setBoardInputMode: (mode) =>
+      set((s) => {
+        if (s.boardInputMode === mode) return s;
+        if (mode === 'video') {
+          const rightPanelTab =
+            s.panels.rightPanelTab === 'formation' ||
+            s.panels.rightPanelTab === 'squad'
+              ? s.panels.rightPanelTab
+              : 'formation';
+          return {
+            boardInputMode: 'video',
+            activeTool: 'select',
+            workspaceMode: 'board',
+            panels: { ...s.panels, rightPanelTab },
+          };
+        }
+        return { boardInputMode: 'still' };
+      }),
+    toggleBoardInputMode: () =>
+      set((s) => {
+        const nextMode: BoardInputMode =
+          s.boardInputMode === 'video' ? 'still' : 'video';
+        if (nextMode === 'video') {
+          const rightPanelTab =
+            s.panels.rightPanelTab === 'formation' ||
+            s.panels.rightPanelTab === 'squad'
+              ? s.panels.rightPanelTab
+              : 'formation';
+          return {
+            boardInputMode: 'video',
+            activeTool: 'select',
+            workspaceMode: 'board',
+            panels: { ...s.panels, rightPanelTab },
+          };
+        }
+        return { boardInputMode: 'still' };
+      }),
     toggleSidebar: () =>
       set((s) => ({
         panels: { ...s.panels, sidebarOpen: !s.panels.sidebarOpen },

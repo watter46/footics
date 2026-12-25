@@ -38,9 +38,13 @@ import { PitchAppearancePanel } from './pitch-appearance-panel';
 import { ScreenBackgroundPanel } from './screen-background-panel';
 import { SquadSubPanel } from './squad-sub-panel';
 
-const BOARD_TABS = [
+const VIDEO_BOARD_TABS = [
   { id: 'formation' as const, label: 'Formation', icon: Shield },
   { id: 'squad' as const, label: 'Squad', icon: Users },
+];
+
+const BOARD_TABS = [
+  ...VIDEO_BOARD_TABS,
   { id: 'pitch' as const, label: 'Pitch', icon: SlidersHorizontal },
 ];
 
@@ -51,6 +55,7 @@ const DIRECTOR_TABS = [
 
 export const RightPanel = memo(function RightPanel() {
   const workspaceMode = useSessionStore((s) => s.workspaceMode);
+  const boardInputMode = useSessionStore((s) => s.boardInputMode);
   const rightPanelTab = useSessionStore((s) => s.panels.rightPanelTab);
   const setRightPanelTab = useSessionStore((s) => s.setRightPanelTab);
   const isRightPanelOpen = useSessionStore((s) => s.panels.isRightPanelOpen);
@@ -70,7 +75,12 @@ export const RightPanel = memo(function RightPanel() {
     [dispatch, pitchAppearance],
   );
 
-  const tabs = workspaceMode === 'director' ? DIRECTOR_TABS : BOARD_TABS;
+  const tabs =
+    workspaceMode === 'director'
+      ? DIRECTOR_TABS
+      : boardInputMode === 'video'
+        ? VIDEO_BOARD_TABS
+        : BOARD_TABS;
 
   const handleTabClick = (tab: RightPanelTab) => {
     setRightPanelTab(tab);

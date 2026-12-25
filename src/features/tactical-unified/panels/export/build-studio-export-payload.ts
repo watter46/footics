@@ -5,6 +5,7 @@ import {
 } from '@/features/tactical-unified/stores/domain-selectors';
 import type {
   TacticalExportSharePayload,
+  TacticalMatchMeta,
   VideoExportResolution,
 } from '@/lib/tactical/export/share-payload';
 import type { DomainTacticalProject } from '@/lib/types/tactical/domain-hierarchy';
@@ -30,6 +31,28 @@ export function sanitizeStudioFilename(title?: string): string {
   return sanitized || 'tactical-studio';
 }
 
+function stripDataUrlPhoto<T extends Record<string, unknown>>(value: T): T {
+  const next: Record<string, unknown> = { ...value };
+  if (typeof next.photoUrl === 'string' && next.photoUrl.startsWith('data:')) {
+    delete next.photoUrl;
+  }
+  if (next.options && typeof next.options === 'object') {
+    next.options = stripDataUrlPhoto(next.options as Record<string, unknown>);
+  }
+  if (next.style && typeof next.style === 'object') {
+    next.style = stripDataUrlPhoto(next.style as Record<string, unknown>);
+  }
+  return next as T;
+}
+
+function sanitizeScenePlayers<T>(players: T[]): T[] {
+  return players.map((player) =>
+    player && typeof player === 'object'
+      ? (stripDataUrlPhoto(player as Record<string, unknown>) as T)
+      : player,
+  );
+}
+
 export function buildStudioExportPayload(
   input: BuildStudioExportPayloadInput,
 ): TacticalExportSharePayload {
@@ -48,6 +71,22 @@ export function buildStudioExportPayload(
     input.activePhaseId,
   );
   const trimmedAiDirection = activePhase?.aiDirection?.trim();
+  const isVertical =
+    snapshot.aspectRatio === '9:16' || snapshot.aspectRatio === '4:5';
+  const matchMeta: TacticalMatchMeta = input.project.matchMeta ?? {
+    teams: {
+      home: {
+        name: 'Home',
+        color: input.project.homeColor.primary,
+        attackingDirection: isVertical ? 'up' : 'right',
+      },
+      away: {
+        name: 'Away',
+        color: input.project.awayColor.primary,
+        attackingDirection: isVertical ? 'down' : 'left',
+      },
+    },
+  };
 
   return {
     version: 1,
@@ -63,8 +102,12 @@ export function buildStudioExportPayload(
     teamVisibility: snapshot.teamVisibility,
     resolution: input.resolution,
     exportFps: input.exportFps ?? 60,
-    scenes: currentSlides.map((slide) => ({ ...slide })),
+    scenes: currentSlides.map((slide) => ({
+      ...slide,
+      players: sanitizeScenePlayers(slide.players),
+    })),
     photos: input.photos,
+    matchMeta,
     ...(trimmedAiDirection ? { aiDirection: trimmedAiDirection } : {}),
   };
 }

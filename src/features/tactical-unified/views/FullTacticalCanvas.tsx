@@ -43,6 +43,7 @@ function FullTacticalCanvasInner({
   const resolvedImageAspect = imageAspect ?? 16 / 9;
 
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
+  const boardInputMode = useSessionStore((s) => s.boardInputMode);
   const setStageAspect = useSessionStore((s) => s.setStageAspect);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const isExporting = useSessionStore((s) => s.isExporting);
@@ -66,7 +67,12 @@ function FullTacticalCanvasInner({
     createCanvasNodesRegistry(),
   );
 
-  const resolvedToolbar = toolbar ?? <DrawingToolbar />;
+  const resolvedToolbar =
+    toolbar !== undefined ? (
+      toolbar
+    ) : boardInputMode === 'still' ? (
+      <DrawingToolbar />
+    ) : null;
   const handleStageSizeChange = useCallback(
     (size: { width: number; height: number }) =>
       setStageAspect(size.width / size.height),

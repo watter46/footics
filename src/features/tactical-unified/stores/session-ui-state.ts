@@ -6,6 +6,8 @@ import type {
 
 export type { DomainTacticalClipboard, DrawingTool, ExportTarget };
 
+export type BoardInputMode = 'video' | 'still';
+
 export type WorkspaceMode = 'board' | 'director';
 
 export type SelectedObjectKind =
@@ -79,6 +81,7 @@ export interface SessionUiState {
   readonly clipboard: DomainTacticalClipboard | null;
   readonly panels: PanelState;
   readonly workspaceMode: WorkspaceMode;
+  readonly boardInputMode: BoardInputMode;
   readonly savedPanelStateBeforeDirector: SavedPanelState | null;
   readonly pendingExport: ExportTarget | null;
   readonly saveStatus: SaveStatus;
@@ -112,6 +115,7 @@ export const DEFAULT_SESSION_UI_STATE: SessionUiState = {
     projectManagerModalOpen: false,
   },
   workspaceMode: 'board',
+  boardInputMode: 'video',
   savedPanelStateBeforeDirector: null,
   pendingExport: null,
   saveStatus: 'idle',

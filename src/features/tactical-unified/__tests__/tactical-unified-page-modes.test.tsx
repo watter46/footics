@@ -59,11 +59,55 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(mockCtx);
 });
 
-describe('tactical-unified-page modes (Board <-> Director)', () => {
-  it('初期状態（board モード）で作図キャンバスと左右パネルが表示され、演出ビューは非表示であること', async () => {
+describe('tactical-unified-page modes (Video/Still & Board <-> Director)', () => {
+  it('初期状態（video モード既定）で手動描画ツールバーと Pitch タブ・Director 切替が非表示で、1クリックで still モードへ切り替わること', async () => {
     const { container } = render(
       <TacticalUnifiedPage
         initialSession={{
+          workspaceMode: 'board',
+          panels: {
+            sidebarOpen: true,
+            inspectorOpen: true,
+            rightPanelTab: 'formation',
+            isRightPanelOpen: true,
+            layoutPreviewOpen: false,
+            exportModalOpen: false,
+            projectManagerModalOpen: false,
+          },
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.konvajs-content')).not.toBeNull();
+    });
+
+    // 既定の video モードでは Pitch タブ・Director 切替・描画ツールバー（矢印等）が非表示
+    expect(screen.getByText('Formation')).toBeDefined();
+    expect(screen.getByText('Squad')).toBeDefined();
+    expect(screen.queryByText('Pitch')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Toggle Layout Mode' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Arrow/i })).toBeNull();
+
+    // ヘッダー切替トグルを 1 クリックすると still モードへ切り替わる
+    const modeToggle = screen.getByTestId('board-input-mode-toggle');
+    expect(modeToggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(modeToggle);
+
+    expect(modeToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Pitch')).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Toggle Layout Mode' }),
+    ).toBeDefined();
+  });
+
+  it('still モードの board 状態で作図キャンバスと左右パネルが表示され、演出ビューは非表示であること', async () => {
+    const { container } = render(
+      <TacticalUnifiedPage
+        initialSession={{
+          boardInputMode: 'still',
           workspaceMode: 'board',
           panels: {
             sidebarOpen: true,
@@ -100,6 +144,7 @@ describe('tactical-unified-page modes (Board <-> Director)', () => {
     const { container } = render(
       <TacticalUnifiedPage
         initialSession={{
+          boardInputMode: 'still',
           workspaceMode: 'board',
           panels: {
             sidebarOpen: true,
@@ -135,6 +180,7 @@ describe('tactical-unified-page modes (Board <-> Director)', () => {
     const { container } = render(
       <TacticalUnifiedPage
         initialSession={{
+          boardInputMode: 'still',
           workspaceMode: 'board',
           panels: {
             sidebarOpen: true,
@@ -175,6 +221,7 @@ describe('tactical-unified-page modes (Board <-> Director)', () => {
     const { container } = render(
       <TacticalUnifiedPage
         initialSession={{
+          boardInputMode: 'still',
           workspaceMode: 'board',
           panels: {
             sidebarOpen: false,

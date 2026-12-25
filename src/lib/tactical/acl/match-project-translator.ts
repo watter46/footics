@@ -193,6 +193,32 @@ export function buildMatchToDomainProject(
       ? `${match.homeTeam.name} vs ${match.awayTeam.name} (${minute}')`
       : 'Untitled Project';
 
+  const isVertical = isVerticalAspectRatio(aspectRatio);
+  const matchMeta = {
+    matchId: String(match.id),
+    ...(match.date ? { matchDate: match.date } : {}),
+    minute,
+    ...(match.score ? { score: match.score } : {}),
+    teams: {
+      home: {
+        ...(match.homeTeam?.id != null
+          ? { id: String(match.homeTeam.id) }
+          : {}),
+        name: match.homeTeam?.name || 'Home',
+        color: homeColor,
+        attackingDirection: (isVertical ? 'up' : 'right') as 'up' | 'right',
+      },
+      away: {
+        ...(match.awayTeam?.id != null
+          ? { id: String(match.awayTeam.id) }
+          : {}),
+        name: match.awayTeam?.name || 'Away',
+        color: awayColor,
+        attackingDirection: (isVertical ? 'down' : 'left') as 'down' | 'left',
+      },
+    },
+  };
+
   const project = DomainTacticalProjectSchema.parse({
     id: projectId,
     version: '3.0.0',
@@ -204,6 +230,7 @@ export function buildMatchToDomainProject(
     pitchAppearance: { ...DEFAULT_PITCH_APPEARANCE },
     screenBackground: { ...DEFAULT_SCREEN_BACKGROUND },
     matchId: String(match.id),
+    matchMeta,
     matchFormations: {
       home: home.formation,
       away: away.formation,

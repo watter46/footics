@@ -160,6 +160,34 @@ export type DomainTacticalPhase = Readonly<
   z.infer<typeof DomainTacticalPhaseSchema>
 >;
 
+export const AttackingDirectionSchema = z.enum(['up', 'down', 'left', 'right']);
+export const TacticalMatchTeamMetaSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().min(1),
+    color: z.string().min(1),
+    attackingDirection: AttackingDirectionSchema,
+  })
+  .strict();
+export const TacticalMatchMetaSchema = z
+  .object({
+    matchId: z.string().optional(),
+    competition: z.string().optional(),
+    matchDate: z.string().optional(),
+    minute: z.number().finite().min(0).optional(),
+    score: z.string().optional(),
+    teams: z
+      .object({
+        home: TacticalMatchTeamMetaSchema,
+        away: TacticalMatchTeamMetaSchema,
+      })
+      .strict(),
+  })
+  .strict();
+export type TacticalMatchMeta = Readonly<
+  z.infer<typeof TacticalMatchMetaSchema>
+>;
+
 export const DomainTacticalProjectSchema = z
   .object({
     id: z.string(),
@@ -177,6 +205,7 @@ export const DomainTacticalProjectSchema = z
     ),
     phases: z.array(DomainTacticalPhaseSchema).min(1),
     matchId: z.string().optional(),
+    matchMeta: TacticalMatchMetaSchema.optional(),
     matchFormations: z
       .object({
         home: z.enum(FORMATION_LIST),

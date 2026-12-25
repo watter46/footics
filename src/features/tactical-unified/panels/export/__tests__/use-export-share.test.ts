@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TacticalStoreProvider } from '@/features/tactical-unified/stores/tactical-store-provider';
 import { normalizeTacticalProject } from '@/lib/tactical/acl/legacy-project-translator';
 import type { DomainTacticalProject } from '@/lib/types/tactical/domain-hierarchy';
+import { buildStudioExportPayload } from '../build-studio-export-payload';
 import { useExportShare } from '../use-export-share';
 
 function buildShareTestProject(): DomainTacticalProject {
@@ -67,6 +68,85 @@ function buildShareTestProject(): DomainTacticalProject {
       },
     ],
   }).project;
+}
+
+function buildShareTestProjectWithPhoto(
+  photoUrl: string,
+  matchMeta?: DomainTacticalProject['matchMeta'],
+): DomainTacticalProject {
+  const normalized = normalizeTacticalProject({
+    id: 'proj-photo',
+    title: 'Tactical Analysis',
+    phases: [
+      {
+        id: 'phase-1',
+        name: 'Phase 1',
+        aspectRatio: '4:5',
+        slides: [
+          {
+            id: 'slide-1',
+            index: 0,
+            label: 'Scene 1',
+            players: [
+              {
+                id: 'p-1',
+                playerId: '7',
+                name: 'Saka',
+                team: 'home',
+                x: 50,
+                y: 50,
+                photoUrl,
+                options: {
+                  insideContent: 'photo',
+                  photoUrl,
+                },
+                style: {
+                  insideContent: 'photo',
+                  photoUrl,
+                },
+              },
+            ],
+            arrows: [],
+            zones: [],
+            texts: [],
+          },
+        ],
+      },
+    ],
+  }).project;
+  const phase = normalized.phases[0];
+  const slide = phase.slides[0];
+  const playerWithPhoto = {
+    ...slide.players[0],
+    playerId: '7',
+    name: 'Saka',
+    insideContent: 'photo' as const,
+    photoUrl,
+    options: {
+      insideContent: 'photo' as const,
+      photoUrl,
+    },
+    style: {
+      ...slide.players[0]?.style,
+      insideContent: 'photo' as const,
+      photoUrl,
+    },
+  };
+  const projectWithPhoto: DomainTacticalProject = {
+    ...normalized,
+    phases: [
+      {
+        ...phase,
+        slides: [
+          {
+            ...slide,
+            players: [playerWithPhoto],
+          },
+        ],
+      },
+    ],
+  };
+  return matchMeta ? { ...projectWithPhoto, matchMeta } : projectWithPhoto;
 }
 
 vi.mock('sonner', () => ({
@@ -345,5 +425,144 @@ describe('useExportShare', () => {
       await result.current.downloadStudioJson('2k');
     });
     expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it('includes matchMeta and skips photos in video input mode (payload < 500KB)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        shareId: 'video-mode-share',
+      }),
+    });
+    global.fetch = fetchMock as any;
+
+    const largeBase64 = `data:image/png;base64,${'A'.repeat(600_000)}`;
+    const matchMeta = {
+      matchId: 'match-100',
+      competition: 'Premier League',
+      matchDate: '2026-12-25',
+      minute: 42,
+      score: '2-1',
+      teams: {
+        home: {
+          id: 'team-h',
+          name: 'Arsenal',
+          color: '#EF0107',
+          attackingDirection: 'up' as const,
+        },
+        away: {
+          id: 'team-a',
+          name: 'Chelsea',
+          color: '#034694',
+          attackingDirection: 'down' as const,
+        },
+      },
+    };
+    const initialProject = buildShareTestProjectWithPhoto(
+      largeBase64,
+      matchMeta,
+    );
+
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(
+        TacticalStoreProvider,
+        {
+          initialProject,
+          initialSession: {
+            activePhaseId: 'phase-1',
+            activeSlideId: 'slide-1',
+          },
+        },
+        children,
+      );
+
+    const onError = vi.fn();
+    const { result } = renderHook(() => useExportShare({ onError }), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.createShareLink('1080p');
+    });
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, requestInit] = fetchMock.mock.calls[0];
+    expect(requestInit.body.length).toBeLessThan(500_000);
+    const body = JSON.parse(requestInit.body);
+    expect(body.matchMeta).toEqual(matchMeta);
+    expect(body.photos).toEqual({});
+  });
+
+  it('packs player photos when boardInputMode is still', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        shareId: 'still-mode-share',
+      }),
+    });
+    global.fetch = fetchMock as any;
+
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+    const initialProject = buildShareTestProjectWithPhoto(dataUrl);
+
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(
+        TacticalStoreProvider,
+        {
+          initialProject,
+          initialSession: {
+            activePhaseId: 'phase-1',
+            activeSlideId: 'slide-1',
+            boardInputMode: 'still',
+          },
+        },
+        children,
+      );
+
+    const onError = vi.fn();
+    const { result } = renderHook(() => useExportShare({ onError }), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.createShareLink('1080p');
+    });
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, requestInit] = fetchMock.mock.calls[0];
+    const body = JSON.parse(requestInit.body);
+    expect(Object.keys(body.photos).length).toBeGreaterThan(0);
+    expect(Object.values(body.photos)).toContain(dataUrl);
+  });
+
+  it('auto-generates matchMeta.teams for freeboard projects without matchMeta', () => {
+    const baseProject = buildShareTestProject();
+    const payload = buildStudioExportPayload({
+      project: baseProject,
+      activePhaseId: 'phase-1',
+      activeSlideId: 'slide-1',
+      teamVisibility: 'both',
+      resolution: '1080p',
+      photos: {},
+    });
+
+    expect(payload.matchMeta).toEqual({
+      teams: {
+        home: {
+          name: 'Home',
+          color: baseProject.homeColor.primary,
+          attackingDirection: 'up',
+        },
+        away: {
+          name: 'Away',
+          color: baseProject.awayColor.primary,
+          attackingDirection: 'down',
+        },
+      },
+    });
   });
 });
