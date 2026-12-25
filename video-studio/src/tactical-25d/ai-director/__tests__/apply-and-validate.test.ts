@@ -460,7 +460,7 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(s1a.players[0]).toMatchObject({ id: 'p1', x: 42, y: 60 });
 
     const sentinel = result.payload?.scenes[5] as { id?: string };
-    expect(sentinel.id).toContain('__end_hold');
+    expect(sentinel.id).toContain('end_hold');
   });
 
   it('rejects non-monotonic sourceSlideIndex and duplicate beatId', () => {
@@ -630,5 +630,160 @@ describe('applyAndValidateAi25DPatch', () => {
       ],
     });
     expect(tooManyZones.ok).toBe(false);
+  });
+
+  it('inherits ball trajectory controlPoint and sets curveType to arc when inheritTrajectory is true', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-traj',
+          index: 0,
+          label: 'Lofted pass',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: {
+            x: 35,
+            y: 60,
+            visible: true,
+            trajectory: {
+              type: 'custom',
+              controlPoint: { x: 55, y: 35 },
+              lofted: true,
+            },
+          },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60, name: 'P1' },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55, name: 'P2' },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      slides: [
+        {
+          slideIndex: 0,
+          arrows: [
+            {
+              id: 'arr-inherit',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              inheritTrajectory: true,
+              points: [
+                { x: 35, y: 60 },
+                { x: 65, y: 55 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    const outScene = result.payload?.scenes[0] as {
+      arrows: Array<{
+        id: string;
+        curveType: string;
+        controlPoint?: { x: number; y: number };
+      }>;
+    };
+    const arrow = outScene.arrows.find((a) => a.id === 'arr-inherit');
+    expect(arrow).toBeDefined();
+    expect(arrow?.curveType).toBe('arc');
+    expect(arrow?.controlPoint).toEqual({ x: 55, y: 35 });
+  });
+
+  it('auto-expands beat camera specs into monotonically increasing overlayOverrides.camera keyframes', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 's0',
+          index: 0,
+          label: 'Opening',
+          transitionDurationMs: 1000,
+          pauseMs: 600,
+          ball: { x: 50, y: 50, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 30, y: 60, name: 'P1' },
+            { id: 'p2', team: 'home', area: 'pitch', x: 70, y: 40, name: 'P2' },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 's1',
+          index: 1,
+          label: 'Left attack',
+          transitionDurationMs: 1000,
+          pauseMs: 600,
+          ball: { x: 25, y: 40, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 22, y: 40, name: 'P1' },
+            { id: 'p2', team: 'home', area: 'pitch', x: 80, y: 35, name: 'P2' },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 600,
+          camera: { zoom: 0.95 },
+        },
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 1,
+          mode: 'move',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          camera: { zoom: 1.35, focusPitch: { x: 22, y: 40 } },
+        },
+        {
+          beatId: 'b2',
+          sourceSlideIndex: 1,
+          mode: 'hold',
+          pauseMs: 500,
+          camera: { zoom: 1.25, focusPitch: { x: 80, y: 35 } },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    const cam = result.payload?.overlayOverrides?.camera;
+    expect(cam).toBeDefined();
+    expect(cam && cam.length).toBeGreaterThanOrEqual(4);
+    if (!cam) return;
+
+    for (let i = 1; i < cam.length; i++) {
+      expect(cam[i].timeSec).toBeGreaterThan(cam[i - 1].timeSec);
+    }
+
+    // Beat 0 zoom 0.95 -> scale 0.98 * 0.95 = 0.931
+    expect(cam[0].scale).toBeCloseTo(0.98 * 0.95, 4);
+    expect(cam[0].tx).toBeCloseTo(0, 4);
+
+    // Beat 1 zoom 1.35 left side -> positive tx shift
+    const beat1Kf = cam.find((kf) => Math.abs(kf.scale - 0.98 * 1.35) < 1e-3);
+    expect(beat1Kf).toBeDefined();
+    expect(beat1Kf && beat1Kf.tx).toBeGreaterThan(0);
+
+    // Beat 2 zoom 1.25 right side -> negative tx shift
+    const beat2Kf = cam.find((kf) => Math.abs(kf.scale - 0.98 * 1.25) < 1e-3);
+    expect(beat2Kf).toBeDefined();
+    expect(beat2Kf && beat2Kf.tx).toBeLessThan(0);
   });
 });

@@ -58,6 +58,34 @@ export interface TacticalSceneLike {
   [key: string]: unknown;
 }
 
+export const AttackingDirectionSchema = z.enum(['up', 'down', 'left', 'right']);
+export const TacticalMatchTeamMetaSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().min(1),
+    color: z.string().min(1),
+    attackingDirection: AttackingDirectionSchema,
+  })
+  .strict();
+export const TacticalMatchMetaSchema = z
+  .object({
+    matchId: z.string().optional(),
+    competition: z.string().optional(),
+    matchDate: z.string().optional(),
+    minute: z.number().finite().min(0).optional(),
+    score: z.string().optional(),
+    teams: z
+      .object({
+        home: TacticalMatchTeamMetaSchema,
+        away: TacticalMatchTeamMetaSchema,
+      })
+      .strict(),
+  })
+  .strict();
+export type TacticalMatchMeta = Readonly<
+  z.infer<typeof TacticalMatchMetaSchema>
+>;
+
 export const TacticalExportSharePayloadSchema = z
   .object({
     version: z.number().default(1),
@@ -86,6 +114,7 @@ export const TacticalExportSharePayloadSchema = z
     videoPreset: VideoRenderPresetConfigSchema.optional(),
     overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),
     aiDirection: z.string().max(4000).optional(),
+    matchMeta: TacticalMatchMetaSchema.optional(),
   })
   .transform((data) => ({
     ...data,
@@ -109,6 +138,7 @@ export type TacticalExportSharePayload = z.infer<
   videoPreset?: VideoRenderPresetConfig;
   overlayOverrides?: Tactical25DOverlayOverrides;
   aiDirection?: string;
+  matchMeta?: TacticalMatchMeta;
 };
 
 export interface TacticalExportShareSummary {

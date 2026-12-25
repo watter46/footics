@@ -150,6 +150,101 @@ describe('extractMotionSummary', () => {
     expect(summary.slides).toHaveLength(1);
     expect(summary.transitions).toEqual([]);
   });
+
+  it('preserves ball/player trajectories, pitchTransform, and matchMeta in pitch-local coordinates', () => {
+    const p1s0 = pitchLocalToScreenNorm({ x: 20, y: 50 }, '16:9');
+    const p1s1 = pitchLocalToScreenNorm({ x: 40, y: 50 }, '16:9');
+    const p1Cp = pitchLocalToScreenNorm({ x: 30, y: 40 }, '16:9');
+    const ball0 = pitchLocalToScreenNorm({ x: 22, y: 50 }, '16:9');
+    const ball1 = pitchLocalToScreenNorm({ x: 65, y: 30 }, '16:9');
+    const ballCp = pitchLocalToScreenNorm({ x: 45, y: 30 }, '16:9');
+
+    const pitchTransform = { scale: 1.1, tx: 5, ty: -3 };
+    const matchMeta: NonNullable<TacticalExportSharePayload['matchMeta']> = {
+      matchId: 'm-123',
+      competition: 'Premier League',
+      matchDate: '2026-01-15',
+      minute: 62,
+      score: '2-1',
+      teams: {
+        home: {
+          id: 'ars',
+          name: 'Arsenal',
+          color: '#ef0107',
+          attackingDirection: 'right',
+        },
+        away: {
+          id: 'mci',
+          name: 'Man City',
+          color: '#6cabdd',
+          attackingDirection: 'left',
+        },
+      },
+    };
+
+    const payload = makePayload(
+      [
+        {
+          id: 's0',
+          ball: { x: ball0.x, y: ball0.y, visible: true },
+          players: [{ id: 'p1', team: 'home', x: p1s0.x, y: p1s0.y }],
+        },
+        {
+          id: 's1',
+          pitchTransform,
+          ball: {
+            x: ball1.x,
+            y: ball1.y,
+            visible: true,
+            trajectory: {
+              type: 'custom',
+              controlPoint: { x: ballCp.x, y: ballCp.y },
+              lofted: true,
+            },
+          },
+          players: [
+            {
+              id: 'p1',
+              team: 'home',
+              x: p1s1.x,
+              y: p1s1.y,
+              trajectory: {
+                type: 'arc_left',
+                controlPoint: { x: p1Cp.x, y: p1Cp.y },
+                curveOffset: -12,
+              },
+            },
+          ],
+        },
+      ],
+      { matchMeta },
+    );
+
+    const summary = extractMotionSummary(payload);
+
+    expect(summary.matchMeta).toEqual(matchMeta);
+    expect(summary.slides[1].pitchTransform).toEqual(pitchTransform);
+    expect(summary.slides[1].ball.trajectory).toEqual({
+      type: 'custom',
+      controlPoint: { x: 45, y: 30 },
+      lofted: true,
+    });
+    expect(summary.slides[1].players[0].trajectory).toEqual({
+      type: 'arc_left',
+      controlPoint: { x: 30, y: 40 },
+      curveOffset: -12,
+    });
+    expect(summary.transitions[0].ballMotion.trajectory).toEqual({
+      type: 'custom',
+      controlPoint: { x: 45, y: 30 },
+      lofted: true,
+    });
+    expect(summary.transitions[0].movedPlayers[0].trajectory).toEqual({
+      type: 'arc_left',
+      controlPoint: { x: 30, y: 40 },
+      curveOffset: -12,
+    });
+  });
 });
 
 describe('parseExtractMotionArgs', () => {

@@ -47,6 +47,16 @@ export type Ai25DCalloutPatch = Readonly<
   z.infer<typeof Ai25DCalloutPatchSchema>
 >;
 
+export const Ai25DBeatCameraSchema = z
+  .object({
+    zoom: z.number().finite().min(0.6).max(2.0).optional(),
+    focusPitch: PitchLocalPointSchema.optional(),
+    tilt: z.number().finite().min(15).max(65).optional(),
+    yaw: z.number().finite().min(-35).max(35).optional(),
+  })
+  .strict();
+export type Ai25DBeatCamera = Readonly<z.infer<typeof Ai25DBeatCameraSchema>>;
+
 export const Ai25DArrowPatchSchema = z
   .object({
     id: z.string().min(1),
@@ -55,6 +65,8 @@ export const Ai25DArrowPatchSchema = z
     sourcePlayerId: z.string().min(1).optional(),
     targetPlayerId: z.string().min(1).optional(),
     points: z.array(PitchLocalPointSchema).min(2).optional(),
+    controlPoint: PitchLocalPointSchema.optional(),
+    inheritTrajectory: z.boolean().optional(),
   })
   .strict();
 export type Ai25DArrowPatch = Readonly<z.infer<typeof Ai25DArrowPatchSchema>>;
@@ -108,6 +120,8 @@ export const Ai25DBeatPatchSchema = z
     zones: z.array(Ai25DZonePatchSchema).max(2).optional(),
     focusPlayerIds: z.array(z.string().min(1)).optional(),
     connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
+    camera: Ai25DBeatCameraSchema.optional(),
+    showFocusBadge: z.boolean().optional(),
   })
   .strict();
 export type Ai25DBeatPatch = Readonly<z.infer<typeof Ai25DBeatPatchSchema>>;

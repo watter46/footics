@@ -42,6 +42,7 @@ export const DomainPlayerTrajectorySchema = z.object({
       y: UnclampedScreenNormCoordSchema,
     })
     .optional(),
+  lofted: z.boolean().optional(),
 });
 export type DomainPlayerTrajectory = Readonly<
   z.infer<typeof DomainPlayerTrajectorySchema>

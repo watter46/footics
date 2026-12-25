@@ -133,4 +133,56 @@ describe('geometry & pin-validator', () => {
     expect(pairs.some((p) => p.includes('p5'))).toBe(false);
     expect(warnings.length).toBe(2);
   });
+
+  it('case 5: arc curveType renders smooth quadratic bezier for 3-point, 2-point, and explicit controlPoint inputs', () => {
+    const arc3 = buildArrowPath25D({
+      points: [
+        { x: 20, y: 80 },
+        { x: 50, y: 40 },
+        { x: 80, y: 80 },
+      ],
+      curveType: 'arc',
+      arrowType: 'pass',
+      progress: 1,
+      shortenEndDist: 0,
+    });
+    const pts3 = parsePathPoints(arc3.d);
+    expect(arc3.d.startsWith('M ')).toBe(true);
+    expect(pts3.length).toBeGreaterThanOrEqual(49);
+    const minDistToMid = Math.min(
+      ...pts3.map((p) => Math.hypot(p.x - 50, p.y - 40)),
+    );
+    expect(minDistToMid).toBeLessThan(1.0);
+
+    const arc2 = buildArrowPath25D({
+      points: [
+        { x: 20, y: 50 },
+        { x: 80, y: 50 },
+      ],
+      curveType: 'arc',
+      arrowType: 'pass',
+      progress: 1,
+      shortenEndDist: 0,
+    });
+    const pts2 = parsePathPoints(arc2.d);
+    expect(pts2.length).toBeGreaterThanOrEqual(49);
+    const maxDeviation = Math.max(...pts2.map((p) => Math.abs(p.y - 50)));
+    expect(maxDeviation).toBeGreaterThan(3);
+
+    const arcExplicit = buildArrowPath25D({
+      points: [
+        { x: 20, y: 80 },
+        { x: 80, y: 80 },
+      ],
+      controlPoint: { x: 50, y: 20 },
+      curveType: 'arc',
+      arrowType: 'pass',
+      progress: 1,
+      shortenEndDist: 0,
+    });
+    const ptsExplicit = parsePathPoints(arcExplicit.d);
+    const midExplicit = ptsExplicit[Math.floor(ptsExplicit.length / 2)];
+    expect(midExplicit.x).toBeCloseTo(50, 1);
+    expect(midExplicit.y).toBeCloseTo(50, 1);
+  });
 });

@@ -17,6 +17,7 @@ import type {
   DomainCallout,
   DomainZoneAnnotation,
 } from '@/lib/types/tactical/domain-entities';
+import type { Tactical25DCameraKeyframeOverride } from '@/lib/types/tactical/domain-hierarchy';
 import {
   type ConnectLine,
   ConnectLineSchema,
@@ -27,8 +28,11 @@ import {
   validatePhasePinDistances,
 } from '../pin-validator';
 import {
+  type PitchLayout25D,
   type PitchLocalPoint,
   pitchLocalToScreenNorm,
+  resolveBeatCameraKeyframe,
+  resolvePitchLayout25D,
   scaleZoneDimsFromPitchLocal,
 } from '../projection';
 import {
@@ -85,10 +89,107 @@ function getSlidePlayerIds(scene: TacticalSceneLike): Set<string> {
   return ids;
 }
 
+function getTrajectoryFromScene(
+  scene: TacticalSceneLike | undefined,
+  arrow: Ai25DArrowPatch,
+):
+  | {
+      readonly controlPoint?: { readonly x: number; readonly y: number };
+      readonly curveOffset?: number;
+    }
+  | undefined {
+  if (!scene) return undefined;
+  if (arrow.kind === 'pass') {
+    const ball = scene.ball as { trajectory?: unknown } | undefined;
+    const traj = ball?.trajectory;
+    return traj && typeof traj === 'object'
+      ? (traj as {
+          controlPoint?: { x: number; y: number };
+          curveOffset?: number;
+        })
+      : undefined;
+  }
+  if (!arrow.sourcePlayerId || !scene.players) return undefined;
+  const players = scene.players;
+  let targetPlayer: unknown;
+  if (Array.isArray(players)) {
+    targetPlayer = players.find(
+      (p) => p && String(p.id) === arrow.sourcePlayerId,
+    );
+  } else {
+    targetPlayer =
+      players[arrow.sourcePlayerId] ??
+      Object.values(players).find(
+        (p) => p && String(p.id) === arrow.sourcePlayerId,
+      );
+  }
+  if (!targetPlayer || typeof targetPlayer !== 'object') return undefined;
+  const traj = (targetPlayer as { trajectory?: unknown }).trajectory;
+  return traj && typeof traj === 'object'
+    ? (traj as {
+        controlPoint?: { x: number; y: number };
+        curveOffset?: number;
+      })
+    : undefined;
+}
+
+function resolveInheritedControlPoint(
+  scene: TacticalSceneLike | undefined,
+  arrow: Ai25DArrowPatch,
+  screenPoints: readonly { readonly x: number; readonly y: number }[],
+):
+  | {
+      x: ReturnType<typeof clampToScreenNorm>;
+      y: ReturnType<typeof clampToScreenNorm>;
+    }
+  | undefined {
+  const traj = getTrajectoryFromScene(scene, arrow);
+  if (!traj) return undefined;
+
+  if (
+    traj.controlPoint &&
+    typeof traj.controlPoint.x === 'number' &&
+    Number.isFinite(traj.controlPoint.x) &&
+    typeof traj.controlPoint.y === 'number' &&
+    Number.isFinite(traj.controlPoint.y)
+  ) {
+    return {
+      x: clampToScreenNorm(traj.controlPoint.x),
+      y: clampToScreenNorm(traj.controlPoint.y),
+    };
+  }
+
+  if (
+    typeof traj.curveOffset === 'number' &&
+    Number.isFinite(traj.curveOffset) &&
+    traj.curveOffset !== 0 &&
+    screenPoints.length >= 2
+  ) {
+    const start = screenPoints[0];
+    const end = screenPoints[screenPoints.length - 1];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 1e-4) {
+      const nx = -dy / len;
+      const ny = dx / len;
+      const midX = (start.x + end.x) * 0.5;
+      const midY = (start.y + end.y) * 0.5;
+      return {
+        x: clampToScreenNorm(midX + nx * traj.curveOffset),
+        y: clampToScreenNorm(midY + ny * traj.curveOffset),
+      };
+    }
+  }
+
+  return undefined;
+}
+
 function convertArrowPatch(
   arrow: Ai25DArrowPatch,
   resolvedPoints: readonly PitchLocalPoint[],
   aspectRatio: AspectRatio,
+  sourceScene?: TacticalSceneLike,
 ): DomainArrowAnnotation {
   const points = resolvedPoints.map((pt) => {
     const mapped = pitchLocalToScreenNorm(pt, aspectRatio);
@@ -98,13 +199,39 @@ function convertArrowPatch(
     };
   });
 
+  let controlPoint:
+    | {
+        x: ReturnType<typeof clampToScreenNorm>;
+        y: ReturnType<typeof clampToScreenNorm>;
+      }
+    | undefined;
+  let inheritedFromTrajectory = false;
+
+  if (arrow.controlPoint) {
+    const mapped = pitchLocalToScreenNorm(arrow.controlPoint, aspectRatio);
+    controlPoint = {
+      x: clampToScreenNorm(mapped.x),
+      y: clampToScreenNorm(mapped.y),
+    };
+  } else if (arrow.inheritTrajectory === true || arrow.points === undefined) {
+    const inherited = resolveInheritedControlPoint(sourceScene, arrow, points);
+    if (inherited) {
+      controlPoint = inherited;
+      inheritedFromTrajectory = true;
+    }
+  }
+
+  const curveType =
+    arrow.curveType ?? (inheritedFromTrajectory ? 'arc' : 'straight');
+
   if (arrow.kind === 'man_mark') {
     return {
       id: arrow.id,
       annotationType: 'arrow',
       arrowType: 'defend',
-      curveType: arrow.curveType ?? 'straight',
+      curveType,
       points,
+      ...(controlPoint ? { controlPoint } : {}),
       color: '#F59E0B',
       strokeWidth: 2,
       dashArray: [6, 5],
@@ -119,8 +246,9 @@ function convertArrowPatch(
     id: arrow.id,
     annotationType: 'arrow',
     arrowType: arrow.kind,
-    curveType: arrow.curveType ?? 'straight',
+    curveType,
     points,
+    ...(controlPoint ? { controlPoint } : {}),
     color:
       arrow.kind === 'pass'
         ? '#FFFFFF'
@@ -134,6 +262,49 @@ function convertArrowPatch(
     sourcePlayerId: arrow.sourcePlayerId,
     targetPlayerId: arrow.targetPlayerId,
   };
+}
+
+function buildBeatCameraKeyframes(params: {
+  readonly beats: readonly NonNullable<Ai25DPatch['beats']>[number][];
+  readonly segments: readonly ReturnType<
+    typeof resolveEffectiveSlideSegments
+  >[number][];
+  readonly layout: PitchLayout25D;
+}): Tactical25DCameraKeyframeOverride[] {
+  const { beats, segments, layout } = params;
+  const segBySlideIndex = new Map(segments.map((s) => [s.slideIndex, s]));
+  const keyframes: Tactical25DCameraKeyframeOverride[] = [];
+
+  const pushKf = (
+    timeSec: number,
+    camera: NonNullable<Ai25DPatch['beats']>[number]['camera'],
+  ) => {
+    const prev = keyframes[keyframes.length - 1];
+    if (prev && timeSec <= prev.timeSec + 1e-6) return;
+    keyframes.push(resolveBeatCameraKeyframe({ timeSec, camera, layout }));
+  };
+
+  for (let i = 0; i < beats.length; i++) {
+    const beat = beats[i];
+    const seg = segBySlideIndex.get(i);
+    if (!seg) continue;
+
+    const startSec = seg.startTimeMs / 1000;
+    const moveEndSec = (seg.startTimeMs + seg.playerMoveMs) / 1000;
+    const endSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
+
+    if (keyframes.length === 0) {
+      pushKf(startSec, beat.camera);
+    }
+    if (moveEndSec > startSec + 1e-6) {
+      pushKf(moveEndSec, beat.camera);
+    }
+    if (endSec > moveEndSec + 1e-6) {
+      pushKf(endSec, beat.camera);
+    }
+  }
+
+  return keyframes;
 }
 
 function convertZonePatch(
@@ -629,8 +800,14 @@ export function applyAndValidateAi25DPatch(
 
     const existingArrows = Array.isArray(scene.arrows) ? scene.arrows : [];
     const arrowPointsMap = resolvedArrowPointsByEntry[entryIdx];
+    const sourceScene = basePayload.scenes[entry.sourceSlideIndex];
     const addedArrows = entry.arrows.map((a) =>
-      convertArrowPatch(a, arrowPointsMap.get(a.id) ?? [], aspectRatio),
+      convertArrowPatch(
+        a,
+        arrowPointsMap.get(a.id) ?? [],
+        aspectRatio,
+        sourceScene,
+      ),
     );
 
     const existingZones = Array.isArray(scene.zones) ? scene.zones : [];
@@ -660,12 +837,18 @@ export function applyAndValidateAi25DPatch(
       basePayload.videoPreset?.autoSlideLabelCard ??
       false,
   };
-  const nextOverlayOverrides =
+  let nextOverlayOverrides =
     patch.overlayOverrides ?? basePayload.overlayOverrides;
 
-  // Resolve callout screen positions using provisional normalized phase
+  const shouldExpandBeatCamera =
+    isBeatsMode &&
+    patch.beats !== undefined &&
+    patch.beats.some((b) => b.camera !== undefined) &&
+    patch.overlayOverrides?.camera === undefined;
+
+  // Build provisional normalized phase when expanding beat cameras or resolving callout positions
   const hasAnyCallouts = entries.some((e) => e.callouts.length > 0);
-  if (hasAnyCallouts) {
+  if (hasAnyCallouts || shouldExpandBeatCamera) {
     const provisionalCandidate: Record<string, unknown> = {
       ...basePayload,
       scenes: nextScenes,
@@ -700,55 +883,78 @@ export function applyAndValidateAi25DPatch(
     const segs = provisionalPhase
       ? resolveEffectiveSlideSegments(provisionalPhase.slides)
       : [];
-    const segBySlideIndex = new Map(segs.map((s) => [s.slideIndex, s]));
-    const lastSeg = segs[segs.length - 1];
-    const totalMs = lastSeg
-      ? lastSeg.startTimeMs + lastSeg.effectiveDurationMs
-      : 1000;
-    const totalSec = Math.max(0.001, totalMs / 1000);
 
-    for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
-      const entry = entries[entryIdx];
-      if (entry.callouts.length === 0) continue;
-      const targetIdx = isBeatsMode ? entryIdx : entry.sourceSlideIndex;
-      const scene = nextScenes[targetIdx];
-      const playerPositions = slidePlayerPositionsList[entry.sourceSlideIndex];
-      const seg = segBySlideIndex.get(targetIdx);
-      const sampleMs = seg
-        ? seg.playerPauseMs > 0
-          ? seg.startTimeMs + seg.playerMoveMs + seg.playerPauseMs * 0.5
-          : seg.startTimeMs + seg.effectiveDurationMs * 0.5
-        : totalMs * 0.5;
-      const timeSec = sampleMs / 1000;
-
-      const addedCallouts = entry.callouts.map((c) => {
-        const pos = provisionalPhase
-          ? resolveCalloutScreenPosition({
-              callout: c,
-              playerPositions,
-              aspectRatio,
-              phase: provisionalPhase,
-              timeSec,
-              totalSec,
-              width: dims.width,
-              height: dims.height,
-              cameraPreset,
-              cameraOverrides: nextOverlayOverrides?.camera,
-            })
-          : {
-              screenX: c.screenX ?? 0.5,
-              screenY: c.screenY ?? 0.18,
-            };
-        return convertCalloutPatch(c, aspectRatio, pos);
+    if (shouldExpandBeatCamera && patch.beats && segs.length > 0) {
+      const layout = resolvePitchLayout25D(
+        dims.width,
+        dims.height,
+        aspectRatio,
+      );
+      const expandedCamera = buildBeatCameraKeyframes({
+        beats: patch.beats,
+        segments: segs,
+        layout,
       });
+      if (expandedCamera.length > 0) {
+        nextOverlayOverrides = {
+          ...nextOverlayOverrides,
+          camera: expandedCamera,
+        };
+      }
+    }
 
-      const existingCallouts = Array.isArray(scene.callouts)
-        ? scene.callouts
-        : [];
-      nextScenes[targetIdx] = {
-        ...scene,
-        callouts: [...existingCallouts, ...addedCallouts],
-      };
+    if (hasAnyCallouts) {
+      const segBySlideIndex = new Map(segs.map((s) => [s.slideIndex, s]));
+      const lastSeg = segs[segs.length - 1];
+      const totalMs = lastSeg
+        ? lastSeg.startTimeMs + lastSeg.effectiveDurationMs
+        : 1000;
+      const totalSec = Math.max(0.001, totalMs / 1000);
+
+      for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+        const entry = entries[entryIdx];
+        if (entry.callouts.length === 0) continue;
+        const targetIdx = isBeatsMode ? entryIdx : entry.sourceSlideIndex;
+        const scene = nextScenes[targetIdx];
+        const playerPositions =
+          slidePlayerPositionsList[entry.sourceSlideIndex];
+        const seg = segBySlideIndex.get(targetIdx);
+        const sampleMs = seg
+          ? seg.playerPauseMs > 0
+            ? seg.startTimeMs + seg.playerMoveMs + seg.playerPauseMs * 0.5
+            : seg.startTimeMs + seg.effectiveDurationMs * 0.5
+          : totalMs * 0.5;
+        const timeSec = sampleMs / 1000;
+
+        const addedCallouts = entry.callouts.map((c) => {
+          const pos = provisionalPhase
+            ? resolveCalloutScreenPosition({
+                callout: c,
+                playerPositions,
+                aspectRatio,
+                phase: provisionalPhase,
+                timeSec,
+                totalSec,
+                width: dims.width,
+                height: dims.height,
+                cameraPreset,
+                cameraOverrides: nextOverlayOverrides?.camera,
+              })
+            : {
+                screenX: c.screenX ?? 0.5,
+                screenY: c.screenY ?? 0.18,
+              };
+          return convertCalloutPatch(c, aspectRatio, pos);
+        });
+
+        const existingCallouts = Array.isArray(scene.callouts)
+          ? scene.callouts
+          : [];
+        nextScenes[targetIdx] = {
+          ...scene,
+          callouts: [...existingCallouts, ...addedCallouts],
+        };
+      }
     }
   }
 

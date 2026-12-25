@@ -323,3 +323,54 @@ export function sampleCamera25D(params: {
   const t = easeInOutCubic((ratio - midRatio) / (1 - midRatio));
   return lerpCamera(kf1, kf2, t);
 }
+
+export interface BeatCameraSpec25D {
+  readonly zoom?: number;
+  readonly focusPitch?: PitchLocalPoint;
+  readonly tilt?: number;
+  readonly yaw?: number;
+}
+
+/**
+ * Converts a beat-level camera spec into an unscaled Tactical25DCameraKeyframeOverride.
+ * interpolateKeyframes multiplies tx/ty by layout.uiScale during sampling.
+ */
+export function resolveBeatCameraKeyframe(params: {
+  readonly timeSec: number;
+  readonly camera?: BeatCameraSpec25D;
+  readonly layout: PitchLayout25D;
+}): Tactical25DCameraKeyframeOverride {
+  const { timeSec, camera, layout } = params;
+  const zoom = camera?.zoom ?? 1.0;
+  const focusPitch = camera?.focusPitch ?? { x: 50, y: 50 };
+  const tilt = camera?.tilt ?? 43;
+  const yaw = camera?.yaw ?? 0;
+  const scale = 0.98 * zoom;
+
+  const lx = (focusPitch.x / 100 - 0.5) * layout.pitchW;
+  const ly = (focusPitch.y / 100 - 0.5) * layout.pitchH;
+
+  const radZ = (yaw * Math.PI) / 180;
+  const cosZ = Math.cos(radZ);
+  const sinZ = Math.sin(radZ);
+  const x1 = lx * cosZ - ly * sinZ;
+  const y1 = lx * sinZ + ly * cosZ;
+
+  const radX = (tilt * Math.PI) / 180;
+  const cosX = Math.cos(radX);
+  const x2 = x1;
+  const y2 = y1 * cosX;
+
+  const uiScale = layout.uiScale;
+  const rawTx = -(x2 * scale) / uiScale;
+  const rawTy = (16 * uiScale - y2 * scale) / uiScale;
+
+  return {
+    timeSec,
+    rotateX: tilt,
+    rotateZ: yaw,
+    scale,
+    tx: Object.is(rawTx, -0) ? 0 : rawTx,
+    ty: Object.is(rawTy, -0) ? 0 : rawTy,
+  };
+}

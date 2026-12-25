@@ -34,10 +34,6 @@ export type ManMarkGeometry25D =
       readonly dotRadius: number;
     };
 
-export const CALLOUT_CARD_PADDING_Y = 7;
-export const CALLOUT_CARD_LINE_HEIGHT = 18;
-export const CALLOUT_CARD_BORDER_WIDTH = 1;
-
 const CURVE_SAMPLE_SEGMENTS = 48;
 const DRIBBLE_AMPLITUDE = 1.1;
 const DRIBBLE_WAVELENGTH = 4.0;
@@ -324,6 +320,36 @@ function pointsToSvgPath(points: readonly PitchLocalPoint[]): string {
   return d;
 }
 
+function resolveCurveControlPoint(
+  points: readonly PitchLocalPoint[],
+  controlPoint?: PitchLocalPoint,
+): PitchLocalPoint | undefined {
+  if (controlPoint) return controlPoint;
+  if (points.length === 3) {
+    const p0 = points[0];
+    const m = points[1];
+    const p2 = points[2];
+    return {
+      x: 2 * m.x - 0.5 * (p0.x + p2.x),
+      y: 2 * m.y - 0.5 * (p0.y + p2.y),
+    };
+  }
+  if (points.length === 2) {
+    const p0 = points[0];
+    const p2 = points[1];
+    const dx = p2.x - p0.x;
+    const dy = p2.y - p0.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-6) return undefined;
+    const offset = dist * 0.18;
+    return {
+      x: (p0.x + p2.x) * 0.5 + (-dy / dist) * offset,
+      y: (p0.y + p2.y) * 0.5 + (dx / dist) * offset,
+    };
+  }
+  return undefined;
+}
+
 export function buildArrowPath25D(params: {
   readonly points: readonly PitchLocalPoint[];
   readonly controlPoint?: PitchLocalPoint;
@@ -346,15 +372,19 @@ export function buildArrowPath25D(params: {
     };
   }
 
-  const basePoly =
-    params.curveType !== 'straight' && params.controlPoint
-      ? sampleQuadraticBezier(
-          params.points[0],
-          params.controlPoint,
-          params.points[params.points.length - 1],
-          CURVE_SAMPLE_SEGMENTS,
-        )
-      : samplePolyline(params.points, CURVE_SAMPLE_SEGMENTS);
+  const resolvedControlPoint =
+    params.curveType !== 'straight'
+      ? resolveCurveControlPoint(params.points, params.controlPoint)
+      : undefined;
+
+  const basePoly = resolvedControlPoint
+    ? sampleQuadraticBezier(
+        params.points[0],
+        resolvedControlPoint,
+        params.points[params.points.length - 1],
+        CURVE_SAMPLE_SEGMENTS,
+      )
+    : samplePolyline(params.points, CURVE_SAMPLE_SEGMENTS);
 
   const shortened = shortenPolylineEnd(basePoly, params.shortenEndDist);
   const totalLen = computeTotalLength(shortened);
@@ -406,16 +436,4 @@ export function resolveManMarkGeometry(
     y2: to.y,
     dotRadius: MAN_MARK_LINK_DOT_RADIUS,
   };
-}
-
-export function computeCalloutCardHalfHeight(
-  lineCount: number,
-  uiScale: number,
-): number {
-  const lines = Math.max(1, lineCount);
-  const fullHeight =
-    CALLOUT_CARD_PADDING_Y * 2 +
-    CALLOUT_CARD_BORDER_WIDTH * 2 +
-    lines * CALLOUT_CARD_LINE_HEIGHT;
-  return (fullHeight / 2) * uiScale;
 }

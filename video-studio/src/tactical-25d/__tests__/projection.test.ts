@@ -8,6 +8,7 @@ import { BLUE_CHARCOAL_V2_PALETTE, getTactical25DPalette } from '../palette';
 import {
   buildCssPitchTransform,
   projectPitchToScreen,
+  resolveBeatCameraKeyframe,
   resolvePitchLayout25D,
   sampleCamera25D,
   scaleZoneDimsToPitchLocal,
@@ -242,5 +243,38 @@ describe('projection', () => {
         }
       }
     }
+  });
+
+  it('case 7: resolveBeatCameraKeyframe matches default static camera and pans focusPitch to center', () => {
+    const layout = resolvePitchLayout25D(720, 1280, '9:16');
+    const phase = makeMinimalPhase('9:16');
+
+    const defaultKf = resolveBeatCameraKeyframe({ timeSec: 1.0, layout });
+    expect(defaultKf.tx).toBe(0);
+    expect(defaultKf.ty).toBe(16);
+    expect(defaultKf.scale).toBe(0.98);
+    expect(defaultKf.rotateX).toBe(43);
+    expect(defaultKf.rotateZ).toBe(0);
+
+    const focusPitch = { x: 20, y: 30 };
+    const focusedKf = resolveBeatCameraKeyframe({
+      timeSec: 2.0,
+      camera: { focusPitch, zoom: 1.35 },
+      layout,
+    });
+    const cam = sampleCamera25D({
+      timeSec: 2.0,
+      totalSec: 5,
+      cameraPreset: 'static_tilt',
+      layout,
+      phase,
+      cameraOverrides: [focusedKf],
+    });
+    const projected = projectPitchToScreen(focusPitch, cam, layout);
+
+    expect(Math.abs(projected.sx - layout.width / 2)).toBeLessThan(15);
+    expect(
+      Math.abs(projected.sy - (layout.height / 2 + 16 * layout.uiScale)),
+    ).toBeLessThan(15);
   });
 });
