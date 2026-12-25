@@ -19,6 +19,7 @@ function renderPlayerPin(
   palette: Tactical25DPalette,
   uiScale: number,
   ringRotationDeg: number,
+  heatPulseScale: number,
 ): React.JSX.Element {
   const pinScale = player.depthScale * 0.95 * uiScale;
   const w = PIN_BASE_WIDTH * pinScale;
@@ -64,29 +65,40 @@ function renderPlayerPin(
         fillOpacity={shadowOpacity}
       />
 
-      {/* Double-dashed focus ring */}
+      {/* Spotlight & double-dashed focus ring */}
       {player.highlightRing ? (
-        <g transform={`scale(1 0.55) rotate(${ringRotationDeg})`}>
-          <circle
+        <>
+          <ellipse
             cx={0}
             cy={0}
-            r={w * 0.95}
-            fill="none"
-            stroke={palette.triggerPrimary}
-            strokeWidth={1.6 * uiScale}
-            strokeDasharray={`${5 * uiScale} ${4 * uiScale}`}
+            rx={w * 1.45 * heatPulseScale}
+            ry={w * 0.72 * heatPulseScale}
+            fill="url(#focus-spotlight-25d)"
           />
-          <circle
-            cx={0}
-            cy={0}
-            r={w * 1.22}
-            fill="none"
-            stroke={palette.triggerPrimary}
-            strokeOpacity={0.55}
-            strokeWidth={1.1 * uiScale}
-            strokeDasharray={`${3 * uiScale} ${6 * uiScale}`}
-          />
-        </g>
+          <g
+            transform={`scale(${heatPulseScale} ${heatPulseScale * 0.55}) rotate(${ringRotationDeg})`}
+          >
+            <circle
+              cx={0}
+              cy={0}
+              r={w * 0.95}
+              fill="none"
+              stroke={palette.triggerPrimary}
+              strokeWidth={2.8 * uiScale}
+              strokeDasharray={`${5 * uiScale} ${4 * uiScale}`}
+            />
+            <circle
+              cx={0}
+              cy={0}
+              r={w * 1.22}
+              fill="none"
+              stroke={palette.triggerPrimary}
+              strokeOpacity={0.55}
+              strokeWidth={1.8 * uiScale}
+              strokeDasharray={`${3 * uiScale} ${6 * uiScale}`}
+            />
+          </g>
+        </>
       ) : null}
 
       {/* Upright silhouette pin */}
@@ -111,6 +123,44 @@ function renderPlayerPin(
           strokeWidth={strokeWidth}
         />
       </g>
+
+      {/* Focus badge pill */}
+      {player.highlightRing && player.focusBadgeLabel
+        ? (() => {
+            const label = player.focusBadgeLabel;
+            const badgeCy = headCy - headR - 10 * uiScale;
+            const badgeH = 18 * uiScale;
+            const badgeW = Math.max(
+              22 * uiScale,
+              (label.length * 8 + 12) * uiScale,
+            );
+            return (
+              <g data-focus-badge={label}>
+                <rect
+                  x={-badgeW / 2}
+                  y={badgeCy - badgeH / 2}
+                  width={badgeW}
+                  height={badgeH}
+                  rx={badgeH / 2}
+                  fill={palette.cardBg}
+                  stroke={palette.triggerPrimary}
+                  strokeWidth={1.2 * uiScale}
+                />
+                <text
+                  x={0}
+                  y={badgeCy}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill="#F8FAFC"
+                  fontSize={13 * uiScale}
+                  fontWeight={700}
+                >
+                  {label}
+                </text>
+              </g>
+            );
+          })()
+        : null}
     </g>
   );
 }
@@ -119,7 +169,8 @@ export function ProjectedOverlay25D({
   frameData,
   palette,
 }: ProjectedOverlay25DProps): React.JSX.Element {
-  const { layout, players, ball, callouts, ringRotationDeg } = frameData;
+  const { layout, players, ball, callouts, ringRotationDeg, heatPulseScale } =
+    frameData;
   const { width, height, uiScale } = layout;
 
   return (
@@ -153,11 +204,23 @@ export function ProjectedOverlay25D({
             floodOpacity={0.9}
           />
         </filter>
+        <radialGradient id="focus-spotlight-25d" cx="50%" cy="50%" r="50%">
+          <stop
+            offset="0%"
+            stopColor={palette.triggerPrimary}
+            stopOpacity={0.42}
+          />
+          <stop
+            offset="100%"
+            stopColor={palette.triggerPrimary}
+            stopOpacity={0}
+          />
+        </radialGradient>
       </defs>
 
       {/* 1. Players sorted by screenY ascending */}
       {players.map((p) =>
-        renderPlayerPin(p, palette, uiScale, ringRotationDeg),
+        renderPlayerPin(p, palette, uiScale, ringRotationDeg, heatPulseScale),
       )}
 
       {/* 2. Ball */}
@@ -165,25 +228,27 @@ export function ProjectedOverlay25D({
         <g transform={`translate(${ball.screenX} ${ball.screenY})`}>
           {(() => {
             const r = 6.2 * ball.depthScale * ball.sizeScale * uiScale;
+            const shadowScale = 1 - 0.32 * ball.loftNormalized;
+            const ballCy = -r * 0.6 - ball.loftHeightPx;
             return (
               <>
                 <ellipse
                   cx={0}
                   cy={r * 0.35}
-                  rx={r * 1.1}
+                  rx={r * 1.1 * shadowScale}
                   ry={r * 0.42}
                   fill="#000000"
-                  fillOpacity={0.38}
+                  fillOpacity={0.38 * (1 - 0.45 * ball.loftNormalized)}
                 />
                 <circle
                   cx={0}
-                  cy={-r * 0.6}
+                  cy={ballCy}
                   r={r}
                   fill="#F8FAFC"
                   stroke="#0F172A"
                   strokeWidth={Math.max(1, r * 0.22)}
                 />
-                <circle cx={0} cy={-r * 0.6} r={r * 0.38} fill="#0F172A" />
+                <circle cx={0} cy={ballCy} r={r * 0.38} fill="#0F172A" />
               </>
             );
           })()}

@@ -460,4 +460,136 @@ describe('evaluate25DFrame', () => {
       expect(frame.blockBoxes[0]?.opacity).toBe(1);
     }
   });
+
+  it('computes parabolic loft height during lofted ball transitions and zero while paused', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 1
+          ? {
+              ...slide,
+              ball: {
+                ...slide.ball,
+                trajectory: { type: 'custom', lofted: true },
+              },
+            }
+          : slide,
+      ),
+    };
+
+    // s1 pauseMs = 500, s2 transitionDurationMs = 1000 -> midpoint of transition is t = 1.0s
+    const midTransition = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(midTransition.ball).not.toBeNull();
+    expect(midTransition.ball!.loftHeightPx).toBeGreaterThan(30);
+    expect(midTransition.ball!.loftNormalized).toBeCloseTo(1, 2);
+
+    // Paused hold on s2 (t = 1.75s)
+    const paused = evaluate25DFrame({
+      phase,
+      timeSec: 1.75,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(paused.ball).not.toBeNull();
+    expect(paused.ball!.loftHeightPx).toBe(0);
+    expect(paused.ball!.loftNormalized).toBe(0);
+  });
+
+  it('resolves focusBadgeLabel and dims non-focus players when 1..3 players are focused', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              players: [
+                makePlayer({
+                  id: 'p1',
+                  team: 'home',
+                  x: 35,
+                  y: 40,
+                  shirtNo: '20',
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+                makePlayer({
+                  id: 'p2',
+                  team: 'home',
+                  x: 55,
+                  y: 40,
+                  name: 'Cole Palmer',
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+                makePlayer({ id: 'p3', team: 'away', x: 50, y: 65 }),
+              ],
+            }
+          : slide,
+      ),
+    };
+
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.2,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const p1 = frame.players.find((p) => p.id === 'p1');
+    const p2 = frame.players.find((p) => p.id === 'p2');
+    const p3 = frame.players.find((p) => p.id === 'p3');
+    expect(p1?.focusBadgeLabel).toBe('20');
+    expect(p2?.focusBadgeLabel).toBe('Palmer');
+    expect(p3?.focusBadgeLabel).toBeUndefined();
+    expect(p1?.opacity).toBe(1);
+    expect(p3?.opacity).toBeCloseTo(0.8, 4);
+  });
+
+  it('keeps all players at opacity 1 when zero players are focused', () => {
+    const phase = makeBasePhase();
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.2,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame.players.length).toBeGreaterThan(0);
+    for (const p of frame.players) {
+      expect(p.opacity).toBe(1);
+    }
+  });
 });

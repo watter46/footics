@@ -111,6 +111,7 @@ export interface ResolvedPlayerPin25D {
   readonly screenY: number;
   readonly depthScale: number;
   readonly highlightRing: boolean;
+  readonly focusBadgeLabel?: string;
   readonly opacity: number;
 }
 
@@ -121,6 +122,15 @@ export interface ResolvedBall25D {
   readonly screenY: number;
   readonly depthScale: number;
   readonly sizeScale: number;
+  readonly loftHeightPx: number;
+  readonly loftNormalized: number;
+}
+
+function shortLastName(name: string): string | undefined {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1];
+  if (!last) return undefined;
+  return last.slice(0, 10);
 }
 
 export interface ResolvedCallout25D {
@@ -675,13 +685,30 @@ export function evaluate25DFrame(
   }
 
   // Players (screenY ascending Z-sort)
+  const highlightedIds = new Set<string>();
+  for (const p of pitchPlayers) {
+    if (p.focus?.enabled === true || ringTargetPlayerIds.has(p.id)) {
+      highlightedIds.add(p.id);
+    }
+  }
+  const focusCount = highlightedIds.size;
+  const shouldDimNonFocus = focusCount >= 1 && focusCount <= 3;
+
   const players: ResolvedPlayerPin25D[] = pitchPlayers
     .map((p) => {
       const pitchPos = pitchPlayersById.get(p.id)!;
       const proj = projectPitchToScreen(pitchPos, camera, layout);
-      const opacity = timelineFrame.playerOpacityMap[p.id]?.opacity ?? 1;
-      const highlightRing =
-        p.focus?.enabled === true || ringTargetPlayerIds.has(p.id);
+      const baseOpacity = timelineFrame.playerOpacityMap[p.id]?.opacity ?? 1;
+      const highlightRing = highlightedIds.has(p.id);
+      const opacity =
+        shouldDimNonFocus && !highlightRing ? baseOpacity * 0.8 : baseOpacity;
+      const focusBadgeLabel = highlightRing
+        ? p.shirtNo !== undefined
+          ? String(p.shirtNo)
+          : p.name !== undefined
+            ? shortLastName(p.name)
+            : undefined
+        : undefined;
       return {
         id: p.id,
         team: p.team,
@@ -694,6 +721,7 @@ export function evaluate25DFrame(
         screenY: proj.sy,
         depthScale: proj.depthScale,
         highlightRing,
+        focusBadgeLabel,
         opacity,
       };
     })
@@ -708,6 +736,43 @@ export function evaluate25DFrame(
       aspectRatio,
     );
     const proj = projectPitchToScreen(pitchPos, camera, layout);
+
+    let loftNormalized = 0;
+    let loftHeightPx = 0;
+    if (
+      timelineFrame.isPaused === false &&
+      timelineFrame.transitionSourceSlide &&
+      timelineFrame.transitionTargetSlide
+    ) {
+      const srcBall = timelineFrame.transitionSourceSlide.ball;
+      const dstBall = timelineFrame.transitionTargetSlide.ball;
+      const srcBallPitch = screenNormToPitchLocal(
+        { x: srcBall.x, y: srcBall.y },
+        aspectRatio,
+      );
+      const dstBallPitch = screenNormToPitchLocal(
+        { x: dstBall.x, y: dstBall.y },
+        aspectRatio,
+      );
+      const distPitch = Math.hypot(
+        dstBallPitch.x - srcBallPitch.x,
+        dstBallPitch.y - srcBallPitch.y,
+      );
+      const isLofted =
+        dstBall.trajectory?.lofted === true ||
+        (distPitch >= 28 &&
+          dstBall.trajectory?.type !== undefined &&
+          dstBall.trajectory.type !== 'straight');
+      if (isLofted) {
+        loftNormalized = Math.sin(Math.PI * timelineFrame.easedProgress);
+        const maxLoftPx =
+          Math.min(88, Math.max(36, distPitch * 1.15)) *
+          proj.depthScale *
+          layout.uiScale;
+        loftHeightPx = loftNormalized * maxLoftPx;
+      }
+    }
+
     ball = {
       pitchX: pitchPos.x,
       pitchY: pitchPos.y,
@@ -715,6 +780,8 @@ export function evaluate25DFrame(
       screenY: proj.sy,
       depthScale: proj.depthScale,
       sizeScale: rawBall.sizeScale ?? 1,
+      loftHeightPx,
+      loftNormalized,
     };
   }
 
