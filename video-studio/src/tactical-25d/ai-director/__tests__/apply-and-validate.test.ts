@@ -1243,4 +1243,98 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(preserved.ok).toBe(true);
     expect(preserved.payload?.overlayOverrides?.showProgressBar).toBe(false);
   });
+
+  it('wires top-level and per-beat focusBadgeBehavior into overlayOverrides and slideOverrides', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-a',
+          index: 0,
+          label: 'Phase 1',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 50, y: 50, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 'slide-b',
+          index: 1,
+          label: 'Phase 2',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 55, y: 45, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 40, y: 52 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 68, y: 48 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      focusBadgeBehavior: 'dim_during_move',
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 500,
+          focusBadgeBehavior: 'hide_during_move',
+        },
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 1,
+          mode: 'move',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    const payload = result.payload;
+    expect(payload).toBeDefined();
+    if (!payload) return;
+
+    const beat0SceneId = String(payload.scenes[0].id);
+    const beat1SceneId = String(payload.scenes[1].id);
+    expect(payload.overlayOverrides?.focusBadgeBehavior).toBe(
+      'dim_during_move',
+    );
+    expect(
+      payload.overlayOverrides?.slideOverrides?.[beat0SceneId]
+        ?.focusBadgeBehavior,
+    ).toBe('hide_during_move');
+    expect(
+      payload.overlayOverrides?.slideOverrides?.[beat1SceneId],
+    ).toBeUndefined();
+  });
+
+  it('keeps backward compatibility when focusBadgeBehavior is omitted and rejects invalid enum', () => {
+    const base = createBasePayload('4:5');
+
+    const omitted = applyAndValidateAi25DPatch(base, {
+      slides: [{ slideIndex: 0 }],
+    });
+    expect(omitted.ok).toBe(true);
+    expect(
+      omitted.payload?.overlayOverrides?.focusBadgeBehavior,
+    ).toBeUndefined();
+
+    const invalid = applyAndValidateAi25DPatch(base, {
+      focusBadgeBehavior: 'blink' as never,
+      slides: [{ slideIndex: 0 }],
+    });
+    expect(invalid.ok).toBe(false);
+  });
 });

@@ -5,9 +5,14 @@
 
 import { resolveEffectiveSlideSegments } from '@/lib/tactical/engine/slide-timing';
 import { evaluateTimelineFrame } from '@/lib/tactical/engine/timeline-evaluator';
-import { toMilliseconds } from '@/lib/types/tactical/branded';
+import { calculateBezierPoint } from '@/lib/tactical/engine/trajectory';
+import {
+  clampToScreenNorm,
+  toMilliseconds,
+} from '@/lib/types/tactical/branded';
 import type {
   DomainArrowAnnotation,
+  DomainBallState,
   DomainCalloutPhase,
   EllipseZone,
   PitchPlayer,
@@ -16,6 +21,7 @@ import type {
 import type {
   DomainSlide,
   DomainTacticalPhase,
+  FocusBadgeBehavior,
   FocusBadgeMode,
   Tactical25DOverlayOverrides,
 } from '@/lib/types/tactical/domain-hierarchy';
@@ -188,6 +194,68 @@ export interface ResolvedCallout25D {
   readonly opacity: number;
 }
 
+export function computeLoftHeightPx(
+  t: number,
+  distPitch: number,
+  depthScale: number,
+  uiScale: number,
+): { readonly loftNormalized: number; readonly loftHeightPx: number } {
+  const clampedT = Math.max(0, Math.min(1, t));
+  const loftNormalized = Math.sin(Math.PI * clampedT);
+  const maxLoftPx =
+    Math.min(88, Math.max(36, distPitch * 1.15)) * depthScale * uiScale;
+  return { loftNormalized, loftHeightPx: loftNormalized * maxLoftPx };
+}
+
+function evaluateBallPitchPointAt(
+  srcBall: DomainBallState,
+  dstBall: DomainBallState,
+  t: number,
+  aspectRatio: number,
+): PitchLocalPoint {
+  let x: number;
+  let y: number;
+  if (dstBall.trajectory && dstBall.trajectory.type !== 'straight') {
+    const pt = calculateBezierPoint(
+      { x: srcBall.x, y: srcBall.y },
+      { x: dstBall.x, y: dstBall.y },
+      t,
+      dstBall.trajectory,
+    );
+    x = clampToScreenNorm(pt.x);
+    y = clampToScreenNorm(pt.y);
+  } else {
+    x = clampToScreenNorm(srcBall.x + (dstBall.x - srcBall.x) * t);
+    y = clampToScreenNorm(srcBall.y + (dstBall.y - srcBall.y) * t);
+  }
+  return screenNormToPitchLocal({ x, y }, aspectRatio);
+}
+
+export function computeFocusBadgeOpacity(params: {
+  readonly behavior: FocusBadgeBehavior;
+  readonly isMoveBeat: boolean;
+  readonly isPaused: boolean;
+  readonly elapsedMoveSec: number;
+  readonly elapsedPauseSec: number;
+}): number {
+  const { behavior, isMoveBeat, isPaused, elapsedMoveSec, elapsedPauseSec } =
+    params;
+  if (behavior === 'always' || !isMoveBeat) {
+    return 1;
+  }
+  if (behavior === 'dim_during_move') {
+    if (!isPaused) {
+      return Math.max(0.3, 1 - 0.7 * Math.min(1, elapsedMoveSec / 0.15));
+    }
+    return Math.min(1, 0.3 + 0.7 * Math.min(1, elapsedPauseSec / 0.2));
+  }
+  // hide_during_move
+  if (!isPaused) {
+    return Math.max(0, 1 - Math.min(1, elapsedMoveSec / 0.15));
+  }
+  return Math.min(1, elapsedPauseSec / 0.2);
+}
+
 export interface Evaluated25DFrame {
   readonly timeSec: number;
   readonly layout: PitchLayout25D;
@@ -205,6 +273,7 @@ export interface Evaluated25DFrame {
   readonly ball: ResolvedBall25D | null;
   readonly callouts: readonly ResolvedCallout25D[];
   readonly beatProgress: ResolvedBeatProgress25D;
+  readonly focusBadgeOpacity: number;
 }
 
 function resolveBeatProgress25D(
@@ -401,6 +470,7 @@ interface MergedItem<T> {
   readonly endSec: number;
   readonly transitionSec: number;
   readonly ballLofted?: boolean;
+  readonly firstSlideIndex: number;
   lastSlideIndex: number;
 }
 
@@ -443,6 +513,7 @@ function mergeAcrossConsecutiveSlides<T extends { readonly id: string }>(
           transitionSec: span.transitionSec,
           ballLofted:
             span.slide.ball.trajectory?.lofted === true ? true : undefined,
+          firstSlideIndex: span.slideIndex,
           lastSlideIndex: span.slideIndex,
         };
         activeById.set(item.id, entry);
@@ -822,7 +893,47 @@ export function evaluate25DFrame(
     const a = entry.item;
     const timingOverride = overlayOverrides?.arrowTimings?.[a.id];
     const delaySec = a.effect?.delay ?? 0.15;
-    const startSec = timingOverride?.startSec ?? entry.startSec + delaySec;
+    const isLofted =
+      a.lofted === true ||
+      (a.arrowType === 'pass' &&
+        a.lofted !== false &&
+        entry.ballLofted === true);
+
+    const prevSlide =
+      entry.firstSlideIndex > 0
+        ? phase.slides[entry.firstSlideIndex - 1]
+        : undefined;
+    const currSlide = phase.slides[entry.firstSlideIndex];
+    const ballSyncSrc = prevSlide?.ball;
+    const ballSyncDst = currSlide?.ball;
+    const ballDistPitch =
+      isLofted && a.arrowType === 'pass' && ballSyncSrc && ballSyncDst
+        ? (() => {
+            const p0 = screenNormToPitchLocal(
+              { x: ballSyncSrc.x, y: ballSyncSrc.y },
+              aspectRatio,
+            );
+            const p1 = screenNormToPitchLocal(
+              { x: ballSyncDst.x, y: ballSyncDst.y },
+              aspectRatio,
+            );
+            return Math.hypot(p1.x - p0.x, p1.y - p0.y);
+          })()
+        : 0;
+    const isBallSyncMode =
+      isLofted &&
+      a.arrowType === 'pass' &&
+      ballSyncSrc !== undefined &&
+      ballSyncDst !== undefined &&
+      ballDistPitch > 1e-3;
+    const isBallSyncTransition =
+      isBallSyncMode &&
+      !timelineFrame.isPaused &&
+      timelineFrame.nextSlideIndex === entry.firstSlideIndex;
+
+    const startSec = isBallSyncTransition
+      ? (timingOverride?.startSec ?? entry.startSec)
+      : (timingOverride?.startSec ?? entry.startSec + delaySec);
     const endSec = timingOverride?.endSec ?? entry.endSec;
     const opacity = computeFadeAlpha(timeSec, startSec, endSec, FADE_ARROW_SEC);
     if (opacity <= 0) continue;
@@ -854,12 +965,6 @@ export function evaluate25DFrame(
       ? ARROW_SHORTEN_DIST
       : 0;
 
-    const isLofted =
-      a.lofted === true ||
-      (a.arrowType === 'pass' &&
-        a.lofted !== false &&
-        entry.ballLofted === true);
-
     const built = buildArrowPath25D({
       points: pts,
       controlPoint: cp,
@@ -887,85 +992,145 @@ export function evaluate25DFrame(
     });
 
     if (isLofted) {
-      const fullBuilt = buildArrowPath25D({
-        points: pts,
-        controlPoint: cp,
-        curveType: a.curveType,
-        arrowType: a.arrowType,
-        progress: 1,
-        shortenEndDist,
-        shortenStartDist,
-      });
-      const fullPoly = parseSvgPolyline(fullBuilt.d);
-      if (fullPoly.length >= 2) {
-        const sampled = resamplePolyline24(fullPoly);
-        const cumU = computeCumulativeU(sampled);
-        const distPitch = Math.hypot(
-          pts[pts.length - 1].x - pts[0].x,
-          pts[pts.length - 1].y - pts[0].y,
-        );
-        const clampedProgress = Math.max(0, Math.min(1, progress));
-        const screenPts: { readonly x: number; readonly y: number }[] = [];
-        for (let i = 0; i < sampled.length; i++) {
-          const u = cumU[i];
-          if (u > clampedProgress) {
-            if (i > 0) {
-              const prevU = cumU[i - 1];
-              const spanU = u - prevU;
-              const t = spanU > 1e-6 ? (clampedProgress - prevU) / spanU : 0;
-              const interpPt: PitchLocalPoint = {
-                x: sampled[i - 1].x + (sampled[i].x - sampled[i - 1].x) * t,
-                y: sampled[i - 1].y + (sampled[i].y - sampled[i - 1].y) * t,
-              };
-              const proj = projectPitchToScreen(interpPt, camera, layout);
-              const maxLoftPx =
-                Math.min(88, Math.max(36, distPitch * 1.15)) *
-                proj.depthScale *
-                layout.uiScale;
-              screenPts.push({
-                x: proj.sx,
-                y: proj.sy - Math.sin(Math.PI * clampedProgress) * maxLoftPx,
-              });
-            }
-            break;
-          }
-          const proj = projectPitchToScreen(sampled[i], camera, layout);
-          const maxLoftPx =
-            Math.min(88, Math.max(36, distPitch * 1.15)) *
-            proj.depthScale *
-            layout.uiScale;
-          screenPts.push({
-            x: proj.sx,
-            y: proj.sy - Math.sin(Math.PI * u) * maxLoftPx,
-          });
+      let screenPts: { readonly x: number; readonly y: number }[] = [];
+      let clampedProgress = Math.max(0, Math.min(1, progress));
+
+      if (isBallSyncMode && ballSyncSrc && ballSyncDst) {
+        const isAfterArrival =
+          timelineFrame.isPaused ||
+          timeSec >= entry.startSec + entry.transitionSec;
+        let endT: number;
+        if (isBallSyncTransition) {
+          clampedProgress = Math.max(
+            0,
+            Math.min(1, timelineFrame.easedProgress),
+          );
+          endT = clampedProgress;
+        } else if (isAfterArrival) {
+          clampedProgress = 1;
+          endT =
+            ballDistPitch > 4 ? Math.max(0.92, 1 - 1.5 / ballDistPitch) : 1;
+        } else {
+          endT = clampedProgress;
         }
-        if (screenPts.length >= 1) {
-          const head = screenPts[screenPts.length - 1];
-          const prev = screenPts[Math.max(0, screenPts.length - 2)];
-          const dx = head.x - prev.x;
-          const dy = head.y - prev.y;
-          const headAngleDeg =
-            Math.hypot(dx, dy) > 1e-6
-              ? (Math.atan2(dy, dx) * 180) / Math.PI + 90
-              : 0;
-          let d = `M ${head.x.toFixed(3)} ${head.y.toFixed(3)}`;
-          if (screenPts.length > 1) {
-            d = `M ${screenPts[0].x.toFixed(3)} ${screenPts[0].y.toFixed(3)}`;
-            for (let i = 1; i < screenPts.length; i++) {
-              d += ` L ${screenPts[i].x.toFixed(3)} ${screenPts[i].y.toFixed(3)}`;
-            }
+
+        if (endT <= 1e-6) {
+          const pt0 = evaluateBallPitchPointAt(
+            ballSyncSrc,
+            ballSyncDst,
+            0,
+            aspectRatio,
+          );
+          const proj0 = projectPitchToScreen(pt0, camera, layout);
+          const { loftHeightPx } = computeLoftHeightPx(
+            0,
+            ballDistPitch,
+            proj0.depthScale,
+            layout.uiScale,
+          );
+          screenPts = [{ x: proj0.sx, y: proj0.sy - loftHeightPx }];
+        } else {
+          const steps = 24;
+          for (let i = 0; i <= steps; i++) {
+            const t = (endT * i) / steps;
+            const pt = evaluateBallPitchPointAt(
+              ballSyncSrc,
+              ballSyncDst,
+              t,
+              aspectRatio,
+            );
+            const proj = projectPitchToScreen(pt, camera, layout);
+            const { loftHeightPx } = computeLoftHeightPx(
+              t,
+              ballDistPitch,
+              proj.depthScale,
+              layout.uiScale,
+            );
+            screenPts.push({ x: proj.sx, y: proj.sy - loftHeightPx });
           }
-          loftedArrows.push({
-            id: a.id,
-            d,
-            headX: head.x,
-            headY: head.y,
-            headAngleDeg,
-            color: a.color,
-            progress: clampedProgress,
-            opacity,
-          });
         }
+      } else {
+        const fullBuilt = buildArrowPath25D({
+          points: pts,
+          controlPoint: cp,
+          curveType: a.curveType,
+          arrowType: a.arrowType,
+          progress: 1,
+          shortenEndDist,
+          shortenStartDist,
+        });
+        const fullPoly = parseSvgPolyline(fullBuilt.d);
+        if (fullPoly.length >= 2) {
+          const sampled = resamplePolyline24(fullPoly);
+          const cumU = computeCumulativeU(sampled);
+          const distPitch = Math.hypot(
+            pts[pts.length - 1].x - pts[0].x,
+            pts[pts.length - 1].y - pts[0].y,
+          );
+          for (let i = 0; i < sampled.length; i++) {
+            const u = cumU[i];
+            if (u > clampedProgress) {
+              if (i > 0) {
+                const prevU = cumU[i - 1];
+                const spanU = u - prevU;
+                const t = spanU > 1e-6 ? (clampedProgress - prevU) / spanU : 0;
+                const interpPt: PitchLocalPoint = {
+                  x: sampled[i - 1].x + (sampled[i].x - sampled[i - 1].x) * t,
+                  y: sampled[i - 1].y + (sampled[i].y - sampled[i - 1].y) * t,
+                };
+                const proj = projectPitchToScreen(interpPt, camera, layout);
+                const { loftHeightPx } = computeLoftHeightPx(
+                  clampedProgress,
+                  distPitch,
+                  proj.depthScale,
+                  layout.uiScale,
+                );
+                screenPts.push({
+                  x: proj.sx,
+                  y: proj.sy - loftHeightPx,
+                });
+              }
+              break;
+            }
+            const proj = projectPitchToScreen(sampled[i], camera, layout);
+            const { loftHeightPx } = computeLoftHeightPx(
+              u,
+              distPitch,
+              proj.depthScale,
+              layout.uiScale,
+            );
+            screenPts.push({
+              x: proj.sx,
+              y: proj.sy - loftHeightPx,
+            });
+          }
+        }
+      }
+
+      if (screenPts.length >= 1) {
+        const head = screenPts[screenPts.length - 1];
+        const prev = screenPts[Math.max(0, screenPts.length - 2)];
+        const dx = head.x - prev.x;
+        const dy = head.y - prev.y;
+        const headAngleDeg =
+          Math.hypot(dx, dy) > 1e-6 ? (Math.atan2(dy, dx) * 180) / Math.PI : 0;
+        let d = `M ${head.x.toFixed(3)} ${head.y.toFixed(3)}`;
+        if (screenPts.length > 1) {
+          d = `M ${screenPts[0].x.toFixed(3)} ${screenPts[0].y.toFixed(3)}`;
+          for (let i = 1; i < screenPts.length; i++) {
+            d += ` L ${screenPts[i].x.toFixed(3)} ${screenPts[i].y.toFixed(3)}`;
+          }
+        }
+        loftedArrows.push({
+          id: a.id,
+          d,
+          headX: head.x,
+          headY: head.y,
+          headAngleDeg,
+          color: a.color,
+          progress: clampedProgress,
+          opacity,
+        });
       }
     }
   }
@@ -981,6 +1146,24 @@ export function evaluate25DFrame(
   const showFocusBadge = slideOverride?.showFocusBadge ?? true;
   const focusBadgeMode: FocusBadgeMode =
     slideOverride?.focusBadgeMode ?? overlayOverrides?.focusBadgeMode ?? 'name';
+  const focusBadgeBehavior: FocusBadgeBehavior =
+    slideOverride?.focusBadgeBehavior ??
+    overlayOverrides?.focusBadgeBehavior ??
+    'always';
+  const isMoveBeat =
+    (activeSpan?.slideIndex ?? 0) > 0 && (activeSpan?.transitionSec ?? 0) > 0;
+  const elapsedMoveSec = Math.max(0, timeSec - (activeSpan?.startSec ?? 0));
+  const elapsedPauseSec = Math.max(
+    0,
+    timeSec - ((activeSpan?.startSec ?? 0) + (activeSpan?.transitionSec ?? 0)),
+  );
+  const focusBadgeOpacity = computeFocusBadgeOpacity({
+    behavior: focusBadgeBehavior,
+    isMoveBeat,
+    isPaused: timelineFrame.isPaused,
+    elapsedMoveSec,
+    elapsedPauseSec,
+  });
 
   const highlightedIds = new Set<string>();
   for (const p of pitchPlayers) {
@@ -1075,12 +1258,14 @@ export function evaluate25DFrame(
           dstBall.trajectory?.type !== undefined &&
           dstBall.trajectory.type !== 'straight');
       if (isLofted) {
-        loftNormalized = Math.sin(Math.PI * timelineFrame.easedProgress);
-        const maxLoftPx =
-          Math.min(88, Math.max(36, distPitch * 1.15)) *
-          proj.depthScale *
-          layout.uiScale;
-        loftHeightPx = loftNormalized * maxLoftPx;
+        const loft = computeLoftHeightPx(
+          timelineFrame.easedProgress,
+          distPitch,
+          proj.depthScale,
+          layout.uiScale,
+        );
+        loftNormalized = loft.loftNormalized;
+        loftHeightPx = loft.loftHeightPx;
       }
     }
 
@@ -1115,5 +1300,6 @@ export function evaluate25DFrame(
     ball,
     callouts,
     beatProgress,
+    focusBadgeOpacity,
   };
 }

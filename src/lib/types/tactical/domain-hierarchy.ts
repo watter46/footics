@@ -106,10 +106,18 @@ export const FocusBadgeModeSchema = z.enum([
 ]);
 export type FocusBadgeMode = z.infer<typeof FocusBadgeModeSchema>;
 
+export const FocusBadgeBehaviorSchema = z.enum([
+  'always',
+  'dim_during_move',
+  'hide_during_move',
+]);
+export type FocusBadgeBehavior = z.infer<typeof FocusBadgeBehaviorSchema>;
+
 export const Tactical25DBeatDisplayOverrideSchema = z
   .object({
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
   })
   .strict();
@@ -131,6 +139,7 @@ export const Tactical25DOverlayOverridesSchema = z
       .record(z.string(), Tactical25DTimingOverrideSchema)
       .optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     showProgressBar: z.boolean().optional(),
     slideOverrides: z

@@ -124,27 +124,7 @@ function renderArrow(
 ): React.JSX.Element | null {
   if (!arrow.d) return null;
 
-  if (arrow.isLofted) {
-    return (
-      <g
-        key={arrow.id}
-        data-arrow-kind={arrow.styleKind}
-        data-lofted-arrow-shadow={arrow.id}
-        opacity={arrow.opacity}
-      >
-        <path
-          d={arrow.d}
-          fill="none"
-          stroke={palette.arrowPass}
-          strokeOpacity={0.26}
-          strokeWidth={0.58}
-          strokeDasharray="1.8 1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-    );
-  }
+  if (arrow.isLofted) return null;
 
   const stroke = resolveArrowStroke(arrow.styleKind, palette);
   const strokeWidth = arrow.styleKind === 'structure_line' ? 0.5 : 0.72;

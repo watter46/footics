@@ -171,7 +171,7 @@ describe('PitchSurface25D', () => {
     expect(html).toContain('stroke="#F59E0B"');
   });
 
-  it('renders only a ground shadow curve without an arrowhead polygon for lofted pass arrows', () => {
+  it('does not render ground dashed shadow or polygon for lofted pass arrows', () => {
     const phase = makePhase(
       [
         {
@@ -211,11 +211,8 @@ describe('PitchSurface25D', () => {
       />,
     );
 
-    expect(html).toContain('data-lofted-arrow-shadow="arr-lofted"');
-    expect(html).toContain('stroke="#F8FAFC"');
-    expect(html).toContain('stroke-opacity="0.26"');
-    expect(html).toContain('stroke-dasharray="1.8 1.4"');
-    expect(html).not.toContain('stroke="#000000"');
+    expect(html).not.toContain('data-lofted-arrow-shadow');
+    expect(html).not.toContain('stroke-dasharray="1.8 1.4"');
     expect(html).not.toContain('<polygon');
   });
 });

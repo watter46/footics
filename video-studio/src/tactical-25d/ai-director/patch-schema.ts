@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import {
+  FocusBadgeBehaviorSchema,
   FocusBadgeModeSchema,
   Tactical25DOverlayOverridesSchema,
   VideoBrandMarkSchema,
@@ -132,6 +133,7 @@ export const Ai25DSlidePatchSchema = z
     connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
   })
   .strict();
@@ -152,6 +154,7 @@ export const Ai25DBeatPatchSchema = z
     camera: Ai25DBeatCameraSchema.optional(),
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
   })
   .strict();
@@ -163,6 +166,7 @@ export const Ai25DPatchSchema = z
     autoSlideLabelCard: z.boolean().optional(),
     brand: VideoBrandMarkSchema.optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     showProgressBar: z.boolean().optional(),
     beats: z.array(Ai25DBeatPatchSchema).min(1).optional(),

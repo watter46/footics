@@ -230,6 +230,42 @@ describe('video preset ACL passthrough', () => {
     expect(parsed).toEqual(input);
   });
 
+  it('accepts focusBadgeBehavior on Tactical25DOverlayOverridesSchema and slideOverrides', () => {
+    const input = {
+      focusBadgeBehavior: 'dim_during_move' as const,
+      slideOverrides: {
+        s1: {
+          focusBadgeBehavior: 'hide_during_move' as const,
+        },
+      },
+    };
+    const parsed = Tactical25DOverlayOverridesSchema.parse(input);
+    expect(parsed).toEqual(input);
+  });
+
+  it('rejects invalid focusBadgeBehavior values and stays backward-compatible when omitted', () => {
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({
+        focusBadgeBehavior: 'invalid_mode',
+      }).success,
+    ).toBe(false);
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({
+        slideOverrides: {
+          s1: {
+            focusBadgeBehavior: 'invalid_mode',
+          },
+        },
+      }).success,
+    ).toBe(false);
+
+    const omitted = Tactical25DOverlayOverridesSchema.safeParse({});
+    expect(omitted.success).toBe(true);
+    if (omitted.success) {
+      expect(omitted.data.focusBadgeBehavior).toBeUndefined();
+    }
+  });
+
   it('supports optional brand watermark flags without injecting keys when omitted', () => {
     const minimal = VideoBrandMarkSchema.parse({
       prefix: 'wa',

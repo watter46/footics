@@ -18,6 +18,7 @@ import type {
   DomainZoneAnnotation,
 } from '@/lib/types/tactical/domain-entities';
 import type {
+  FocusBadgeBehavior,
   FocusBadgeMode,
   Tactical25DBeatDisplayOverride,
   Tactical25DCameraKeyframeOverride,
@@ -634,6 +635,7 @@ export function applyAndValidateAi25DPatch(
     }[];
     readonly showFocusBadge?: boolean;
     readonly focusBadgeMode?: FocusBadgeMode;
+    readonly focusBadgeBehavior?: FocusBadgeBehavior;
     readonly dimOthersOpacity?: number;
   }
 
@@ -668,6 +670,7 @@ export function applyAndValidateAi25DPatch(
         connectLines: beat.connectLines ?? [],
         showFocusBadge: beat.showFocusBadge,
         focusBadgeMode: beat.focusBadgeMode,
+        focusBadgeBehavior: beat.focusBadgeBehavior,
         dimOthersOpacity: beat.dimOthersOpacity,
       });
     }
@@ -683,6 +686,7 @@ export function applyAndValidateAi25DPatch(
         connectLines: slidePatch.connectLines ?? [],
         showFocusBadge: slidePatch.showFocusBadge,
         focusBadgeMode: slidePatch.focusBadgeMode,
+        focusBadgeBehavior: slidePatch.focusBadgeBehavior,
         dimOthersOpacity: slidePatch.dimOthersOpacity,
       });
     }
@@ -906,6 +910,7 @@ export function applyAndValidateAi25DPatch(
     if (
       entry.showFocusBadge === undefined &&
       entry.focusBadgeMode === undefined &&
+      entry.focusBadgeBehavior === undefined &&
       entry.dimOthersOpacity === undefined
     ) {
       continue;
@@ -928,6 +933,9 @@ export function applyAndValidateAi25DPatch(
       ...(entry.focusBadgeMode !== undefined
         ? { focusBadgeMode: entry.focusBadgeMode }
         : {}),
+      ...(entry.focusBadgeBehavior !== undefined
+        ? { focusBadgeBehavior: entry.focusBadgeBehavior }
+        : {}),
       ...(entry.dimOthersOpacity !== undefined
         ? { dimOthersOpacity: entry.dimOthersOpacity }
         : {}),
@@ -942,6 +950,7 @@ export function applyAndValidateAi25DPatch(
 
   if (
     patch.focusBadgeMode !== undefined ||
+    patch.focusBadgeBehavior !== undefined ||
     patch.dimOthersOpacity !== undefined ||
     patch.showProgressBar !== undefined ||
     collectedSlideOverrides !== null
@@ -950,6 +959,9 @@ export function applyAndValidateAi25DPatch(
       ...nextOverlayOverrides,
       ...(patch.focusBadgeMode !== undefined
         ? { focusBadgeMode: patch.focusBadgeMode }
+        : {}),
+      ...(patch.focusBadgeBehavior !== undefined
+        ? { focusBadgeBehavior: patch.focusBadgeBehavior }
         : {}),
       ...(patch.dimOthersOpacity !== undefined
         ? { dimOthersOpacity: patch.dimOthersOpacity }

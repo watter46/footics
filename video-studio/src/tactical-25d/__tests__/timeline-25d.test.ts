@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { clampToScreenNorm } from '@/lib/types/tactical/branded';
+import { evaluateTimelineFrame } from '@/lib/tactical/engine/timeline-evaluator';
+import {
+  clampToScreenNorm,
+  toMilliseconds,
+} from '@/lib/types/tactical/branded';
 import type { PitchPlayer } from '@/lib/types/tactical/domain-entities';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
 import { projectPitchToScreen, screenNormToPitchLocal } from '../projection';
-import { evaluate25DFrame } from '../timeline-25d';
+import { computeFocusBadgeOpacity, evaluate25DFrame } from '../timeline-25d';
 
 function makePlayer(
   overrides: Omit<Partial<PitchPlayer>, 'x' | 'y'> & {
@@ -1146,5 +1150,260 @@ describe('evaluate25DFrame', () => {
       Number(nearMatch![2]) - Number(awayMatch![2]),
     );
     expect(startDelta).toBeGreaterThanOrEqual(2.7);
+  });
+
+  it('computes lofted arrow headAngleDeg aligned with movement tangent without +90 offset', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: [
+        {
+          ...base.slides[0],
+          ball: {
+            ...base.slides[0].ball,
+            x: clampToScreenNorm(30),
+            y: clampToScreenNorm(50),
+            visible: true,
+          },
+          arrows: [
+            {
+              id: 'arr-loft-angle',
+              arrowType: 'pass',
+              points: [
+                clampToScreenNorm(30),
+                clampToScreenNorm(50),
+                clampToScreenNorm(70),
+                clampToScreenNorm(50),
+              ],
+              color: '#facc15',
+              strokeWidth: 2,
+              curveType: 'straight',
+              lofted: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 2.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const lofted = frame.loftedArrows.find((a) => a.id === 'arr-loft-angle');
+    expect(lofted).toBeDefined();
+    expect(lofted!.progress).toBe(1);
+
+    const coords = [...lofted!.d.matchAll(/[-\d.]+/g)].map((m) => Number(m[0]));
+    expect(coords.length).toBeGreaterThanOrEqual(4);
+    const headX = coords[coords.length - 2];
+    const headY = coords[coords.length - 1];
+    const prevX = coords[coords.length - 4];
+    const prevY = coords[coords.length - 3];
+    const expectedAngleDeg =
+      (Math.atan2(headY - prevY, headX - prevX) * 180) / Math.PI;
+    expect(lofted!.headAngleDeg).toBeCloseTo(expectedAngleDeg, 3);
+    expect(
+      Math.abs(lofted!.headAngleDeg - (expectedAngleDeg + 90)),
+    ).toBeGreaterThan(80);
+  });
+
+  it('synchronizes lofted pass arrow tip and height with moving ball trajectory during transition', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: [
+        {
+          ...base.slides[0],
+          id: 's1',
+          pauseMs: toMilliseconds(500),
+          transitionDurationMs: toMilliseconds(0),
+          ball: {
+            ...base.slides[0].ball,
+            x: clampToScreenNorm(25),
+            y: clampToScreenNorm(65),
+            visible: true,
+          },
+          arrows: [],
+        },
+        {
+          ...base.slides[1],
+          id: 's2',
+          pauseMs: toMilliseconds(1000),
+          transitionDurationMs: toMilliseconds(1000),
+          easing: 'easeInOut',
+          ball: {
+            ...base.slides[1].ball,
+            x: clampToScreenNorm(75),
+            y: clampToScreenNorm(35),
+            visible: true,
+            trajectory: {
+              type: 'arc_right',
+              curveOffset: 25,
+              lofted: true,
+            },
+          },
+          arrows: [
+            {
+              id: 'arr-sync-pass',
+              arrowType: 'pass',
+              points: [
+                clampToScreenNorm(25),
+                clampToScreenNorm(65),
+                clampToScreenNorm(75),
+                clampToScreenNorm(35),
+              ],
+              color: '#facc15',
+              strokeWidth: 2,
+              curveType: 'straight',
+              lofted: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    // s1 pauseMs = 500 -> s2 transition runs from 0.5s to 1.5s
+    for (const frac of [0.25, 0.5, 0.75]) {
+      const timeSec = 0.5 + frac;
+      const timelineFrame = evaluateTimelineFrame(
+        phase.slides,
+        toMilliseconds(timeSec * 1000),
+      );
+      const frame = evaluate25DFrame({
+        phase,
+        timeSec,
+        totalSec: 2.5,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides: null,
+      });
+
+      const lofted = frame.loftedArrows.find((a) => a.id === 'arr-sync-pass');
+      expect(lofted).toBeDefined();
+      expect(frame.ball).not.toBeNull();
+      expect(lofted!.progress).toBeCloseTo(timelineFrame.easedProgress, 4);
+      expect(Math.abs(lofted!.headX - frame.ball!.screenX)).toBeLessThanOrEqual(
+        0.5,
+      );
+      expect(
+        Math.abs(
+          lofted!.headY - (frame.ball!.screenY - frame.ball!.loftHeightPx),
+        ),
+      ).toBeLessThanOrEqual(0.5);
+    }
+
+    // Paused after arrival (t = 1.8s)
+    const pausedFrame = evaluate25DFrame({
+      phase,
+      timeSec: 1.8,
+      totalSec: 2.5,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    const pausedLofted = pausedFrame.loftedArrows.find(
+      (a) => a.id === 'arr-sync-pass',
+    );
+    expect(pausedLofted).toBeDefined();
+    expect(pausedLofted!.progress).toBe(1);
+    expect(pausedFrame.ball).not.toBeNull();
+    const distToBall = Math.hypot(
+      pausedLofted!.headX - pausedFrame.ball!.screenX,
+      pausedLofted!.headY - pausedFrame.ball!.screenY,
+    );
+    expect(distToBall).toBeGreaterThan(0);
+    expect(distToBall).toBeLessThan(40);
+  });
+
+  it('evaluates focusBadgeOpacity for always, dim_during_move, and hide_during_move across move and pause', () => {
+    // Move beat mid-transition (elapsedMoveSec = 0.4)
+    expect(
+      computeFocusBadgeOpacity({
+        behavior: 'always',
+        isMoveBeat: true,
+        isPaused: false,
+        elapsedMoveSec: 0.4,
+        elapsedPauseSec: 0,
+      }),
+    ).toBe(1);
+    expect(
+      computeFocusBadgeOpacity({
+        behavior: 'dim_during_move',
+        isMoveBeat: true,
+        isPaused: false,
+        elapsedMoveSec: 0.4,
+        elapsedPauseSec: 0,
+      }),
+    ).toBeCloseTo(0.3, 4);
+    expect(
+      computeFocusBadgeOpacity({
+        behavior: 'hide_during_move',
+        isMoveBeat: true,
+        isPaused: false,
+        elapsedMoveSec: 0.4,
+        elapsedPauseSec: 0,
+      }),
+    ).toBeCloseTo(0, 4);
+
+    // Pause recovery mid-way (elapsedPauseSec = 0.1)
+    expect(
+      computeFocusBadgeOpacity({
+        behavior: 'dim_during_move',
+        isMoveBeat: true,
+        isPaused: true,
+        elapsedMoveSec: 1.0,
+        elapsedPauseSec: 0.1,
+      }),
+    ).toBeCloseTo(0.65, 4);
+    expect(
+      computeFocusBadgeOpacity({
+        behavior: 'hide_during_move',
+        isMoveBeat: true,
+        isPaused: true,
+        elapsedMoveSec: 1.0,
+        elapsedPauseSec: 0.1,
+      }),
+    ).toBeCloseTo(0.5, 4);
+
+    // Pause settled (elapsedPauseSec = 0.3, matching still preview)
+    for (const behavior of [
+      'always',
+      'dim_during_move',
+      'hide_during_move',
+    ] as const) {
+      expect(
+        computeFocusBadgeOpacity({
+          behavior,
+          isMoveBeat: true,
+          isPaused: true,
+          elapsedMoveSec: 1.0,
+          elapsedPauseSec: 0.3,
+        }),
+      ).toBe(1);
+      // Hold beat always 1
+      expect(
+        computeFocusBadgeOpacity({
+          behavior,
+          isMoveBeat: false,
+          isPaused: false,
+          elapsedMoveSec: 0.4,
+          elapsedPauseSec: 0,
+        }),
+      ).toBe(1);
+    }
   });
 });
