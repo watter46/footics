@@ -1055,4 +1055,171 @@ describe('applyAndValidateAi25DPatch', () => {
         ?.dimOthersOpacity,
     ).toBe(0.5);
   });
+
+  it('auto-inherits lofted: true for pass arrows when ball trajectory is lofted and respects explicit lofted: false', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-lofted',
+          index: 0,
+          label: 'Lofted Pass',
+          transitionDurationMs: 1200,
+          pauseMs: 600,
+          ball: {
+            x: 50,
+            y: 50,
+            visible: true,
+            trajectory: {
+              curveHeight: 40,
+              lofted: true,
+            },
+          },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      slides: [
+        {
+          slideIndex: 0,
+          arrows: [
+            {
+              id: 'arr-pass-auto',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              points: [
+                { x: 35, y: 60 },
+                { x: 65, y: 55 },
+              ],
+            },
+            {
+              id: 'arr-pass-flat',
+              kind: 'pass',
+              lofted: false,
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              points: [
+                { x: 35, y: 60 },
+                { x: 65, y: 55 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const outScene = result.payload?.scenes[0] as {
+      arrows: Array<{ id: string; color?: string; lofted?: boolean }>;
+    };
+    const autoArrow = outScene.arrows.find((a) => a.id === 'arr-pass-auto');
+    const flatArrow = outScene.arrows.find((a) => a.id === 'arr-pass-flat');
+    expect(autoArrow?.lofted).toBe(true);
+    expect(autoArrow?.color).toBe('#F8FAFC');
+    expect(flatArrow?.lofted).toBe(false);
+  });
+
+  it('expands drawWithMotion and hideAfterMove into arrowTimings and preserves explicit overrides', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-a',
+          index: 0,
+          label: 'Hold',
+          transitionDurationMs: 1000,
+          pauseMs: 1800,
+          ball: { x: 40, y: 60, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 'slide-b',
+          index: 1,
+          label: 'Move',
+          transitionDurationMs: 1200,
+          pauseMs: 1400,
+          ball: { x: 65, y: 55, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const explicitTiming = { startSec: 2.0, endSec: 4.0, drawDurationSec: 0.5 };
+    const result = applyAndValidateAi25DPatch(base, {
+      overlayOverrides: {
+        arrowTimings: {
+          'arr-explicit': explicitTiming,
+        },
+      },
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1800,
+        },
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 1,
+          mode: 'move',
+          transitionDurationMs: 1200,
+          pauseMs: 1400,
+          arrows: [
+            {
+              id: 'arr-auto',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              drawWithMotion: true,
+              hideAfterMove: true,
+              points: [
+                { x: 35, y: 60 },
+                { x: 65, y: 55 },
+              ],
+            },
+            {
+              id: 'arr-explicit',
+              kind: 'move',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              drawWithMotion: true,
+              hideAfterMove: true,
+              points: [
+                { x: 35, y: 60 },
+                { x: 65, y: 55 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const arrowTimings = result.payload?.overlayOverrides?.arrowTimings;
+    expect(arrowTimings?.['arr-auto']).toEqual({
+      startSec: 1.8,
+      endSec: 3.3,
+      drawDurationSec: 1.2,
+    });
+    expect(arrowTimings?.['arr-explicit']).toEqual(explicitTiming);
+  });
 });

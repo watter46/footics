@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { PitchPlayer } from '@/lib/types/tactical/domain-entities';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
-import { screenNormToPitchLocal } from '../projection';
+import { projectPitchToScreen, screenNormToPitchLocal } from '../projection';
 import { evaluate25DFrame } from '../timeline-25d';
 
 function makePlayer(
@@ -808,5 +808,123 @@ describe('evaluate25DFrame', () => {
       startY - source!.pitchY,
     );
     expect(distFromSource).toBeGreaterThanOrEqual(2.7);
+  });
+
+  it('generates lofted 3D arc arrow on layer 2 elevated by maxLoftPx at midpoint progress', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              arrows: slide.arrows.map((arrow) => ({
+                ...arrow,
+                lofted: true,
+              })),
+            }
+          : slide,
+      ),
+    };
+
+    // delay = 0.15, drawDurationSec = min(0.65, 1.0 * 0.65) = 0.65
+    // easeOutCubic(t) = 0.5 => t = 1 - 0.5^(1/3) ~= 0.2063 => timeSec ~= 0.15 + 0.65 * 0.2063 ~= 0.284
+    const tMid = 0.15 + 0.65 * (1 - 0.5 ** (1 / 3));
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: tMid,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame.arrows[0]?.isLofted).toBe(true);
+    expect(frame.loftedArrows).toHaveLength(1);
+
+    const lofted = frame.loftedArrows[0];
+    expect(lofted.progress).toBeCloseTo(0.5, 2);
+
+    const groundProj = projectPitchToScreen(
+      { x: frame.arrows[0].headX, y: frame.arrows[0].headY },
+      frame.camera,
+      frame.layout,
+    );
+    const p0 = screenNormToPitchLocal({ x: 40, y: 40 }, '9:16');
+    const p1 = screenNormToPitchLocal({ x: 60, y: 40 }, '9:16');
+    const distPitch = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const expectedMaxLoftPx =
+      Math.min(88, Math.max(36, distPitch * 1.15)) *
+      groundProj.depthScale *
+      frame.layout.uiScale;
+    const expectedY =
+      groundProj.sy - Math.sin(Math.PI * lofted.progress) * expectedMaxLoftPx;
+
+    expect(lofted.headY).toBeCloseTo(expectedY, 1);
+    expect(groundProj.sy - lofted.headY).toBeGreaterThan(
+      expectedMaxLoftPx * 0.9,
+    );
+  });
+
+  it('lands lofted arrow head on ground projection when progress reaches 1', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              arrows: slide.arrows.map((arrow) => ({
+                ...arrow,
+                lofted: true,
+              })),
+            }
+          : slide,
+      ),
+    };
+
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame.loftedArrows).toHaveLength(1);
+    const lofted = frame.loftedArrows[0];
+    expect(lofted.progress).toBe(1);
+
+    const groundProj = projectPitchToScreen(
+      { x: frame.arrows[0].headX, y: frame.arrows[0].headY },
+      frame.camera,
+      frame.layout,
+    );
+    expect(Math.abs(lofted.headY - groundProj.sy)).toBeLessThan(1);
+  });
+
+  it('keeps ground pass arrows out of loftedArrows when neither arrow nor ball is lofted', () => {
+    const phase = makeBasePhase();
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.6,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame.arrows[0]?.isLofted).toBe(false);
+    expect(frame.loftedArrows).toHaveLength(0);
   });
 });

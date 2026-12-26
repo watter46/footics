@@ -246,6 +246,15 @@ function convertArrowPatch(
     };
   }
 
+  const resolvedLofted =
+    arrow.lofted !== undefined
+      ? arrow.lofted
+      : arrow.kind === 'pass' &&
+          arrow.inheritTrajectory !== false &&
+          sourceScene?.ball?.trajectory?.lofted === true
+        ? true
+        : undefined;
+
   return {
     id: arrow.id,
     annotationType: 'arrow',
@@ -255,7 +264,7 @@ function convertArrowPatch(
     ...(controlPoint ? { controlPoint } : {}),
     color:
       arrow.kind === 'pass'
-        ? '#FFFFFF'
+        ? '#F8FAFC'
         : arrow.kind === 'dribble'
           ? '#38BDF8'
           : '#FDE047',
@@ -265,6 +274,7 @@ function convertArrowPatch(
     endMarker: 'arrow',
     sourcePlayerId: arrow.sourcePlayerId,
     targetPlayerId: arrow.targetPlayerId,
+    ...(resolvedLofted !== undefined ? { lofted: resolvedLofted } : {}),
   };
 }
 
@@ -955,9 +965,12 @@ export function applyAndValidateAi25DPatch(
     patch.beats.some((b) => b.camera !== undefined) &&
     patch.overlayOverrides?.camera === undefined;
 
-  // Build provisional normalized phase when expanding beat cameras or resolving callout positions
+  // Build provisional normalized phase when expanding beat cameras, arrow timings, or resolving callout positions
   const hasAnyCallouts = entries.some((e) => e.callouts.length > 0);
-  if (hasAnyCallouts || shouldExpandBeatCamera) {
+  const hasAnyArrowTimingFlags = entries.some((e) =>
+    e.arrows.some((a) => a.drawWithMotion === true || a.hideAfterMove === true),
+  );
+  if (hasAnyCallouts || shouldExpandBeatCamera || hasAnyArrowTimingFlags) {
     const provisionalCandidate: Record<string, unknown> = {
       ...basePayload,
       scenes: nextScenes,
@@ -992,6 +1005,54 @@ export function applyAndValidateAi25DPatch(
     const segs = provisionalPhase
       ? resolveEffectiveSlideSegments(provisionalPhase.slides)
       : [];
+
+    if (hasAnyArrowTimingFlags && segs.length > 0) {
+      const segBySlideIndex = new Map(segs.map((s) => [s.slideIndex, s]));
+      const explicitArrowTimings = patch.overlayOverrides?.arrowTimings;
+      let nextArrowTimings: Record<
+        string,
+        { startSec?: number; endSec?: number; drawDurationSec?: number }
+      > | null = null;
+
+      for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+        const entry = entries[entryIdx];
+        const targetIdx = isBeatsMode ? entryIdx : entry.sourceSlideIndex;
+        const seg = segBySlideIndex.get(targetIdx);
+        if (!seg) continue;
+
+        const segStartSec = seg.startTimeMs / 1000;
+        const moveSec = seg.playerMoveMs / 1000;
+        const segEndSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
+
+        for (const arrow of entry.arrows) {
+          if (arrow.drawWithMotion !== true && arrow.hideAfterMove !== true) {
+            continue;
+          }
+          if (explicitArrowTimings?.[arrow.id] !== undefined) {
+            continue;
+          }
+          if (!nextArrowTimings) {
+            nextArrowTimings = { ...nextOverlayOverrides?.arrowTimings };
+          }
+          nextArrowTimings[arrow.id] = {
+            startSec: segStartSec,
+            endSec: arrow.hideAfterMove
+              ? Math.min(segEndSec, segStartSec + moveSec + 0.3)
+              : segEndSec,
+            ...(arrow.drawWithMotion
+              ? { drawDurationSec: moveSec > 0 ? moveSec : 0.4 }
+              : {}),
+          };
+        }
+      }
+
+      if (nextArrowTimings !== null) {
+        nextOverlayOverrides = {
+          ...nextOverlayOverrides,
+          arrowTimings: nextArrowTimings,
+        };
+      }
+    }
 
     if (shouldExpandBeatCamera && patch.beats && segs.length > 0) {
       const layout = resolvePitchLayout25D(

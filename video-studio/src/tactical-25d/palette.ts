@@ -31,6 +31,9 @@ export interface Tactical25DPalette {
   readonly cardTextStructure: string;
   readonly triggerPrimary: string;
   readonly triggerGlow: string;
+  readonly arrowPass: string;
+  readonly arrowMove: string;
+  readonly arrowDribble: string;
   readonly heatInner: string;
   readonly heatMid: string;
   readonly heatOuter: string;
@@ -73,15 +76,18 @@ export const BLUE_CHARCOAL_V2_PALETTE: Tactical25DPalette = {
   cardTextStructure: '#F8FAFC',
   triggerPrimary: '#FBFF00',
   triggerGlow: 'rgba(251,255,0,0.50)',
+  arrowPass: '#F8FAFC',
+  arrowMove: '#FDE047',
+  arrowDribble: '#38BDF8',
   heatInner: '#EF4444',
   heatMid: '#F97316',
   heatOuter: '#FDBA74',
   exploitedInner: '#22C55E',
   exploitedMid: '#4ADE80',
   exploitedOuter: '#86EFAC',
-  manMarkStroke: '#38BDF8',
-  manMarkFill: 'rgba(56,189,248,0.10)',
-  manMarkGlow: 'rgba(56,189,248,0.32)',
+  manMarkStroke: '#F59E0B',
+  manMarkFill: 'rgba(245,158,11,0.12)',
+  manMarkGlow: 'rgba(245,158,11,0.36)',
   brandPrefix: '#60A5FA',
   brandRest: '#F8FAFC',
   showSilhouette: false,

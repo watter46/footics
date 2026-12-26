@@ -131,6 +131,7 @@ export function normalizeArrows(rawArrows: unknown): DomainArrowAnnotation[] {
       targetPlayerId:
         typeof a.targetPlayerId === 'string' ? a.targetPlayerId : undefined,
       locked: typeof a.locked === 'boolean' ? a.locked : undefined,
+      lofted: typeof a.lofted === 'boolean' ? a.lofted : undefined,
       effect:
         a.effect && typeof a.effect === 'object'
           ? (a.effect as DomainArrowAnnotation['effect'])

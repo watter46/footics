@@ -386,8 +386,15 @@ export function ProjectedOverlay25D({
   frameData,
   palette,
 }: ProjectedOverlay25DProps): React.JSX.Element {
-  const { layout, players, ball, callouts, ringRotationDeg, heatPulseScale } =
-    frameData;
+  const {
+    layout,
+    players,
+    loftedArrows,
+    ball,
+    callouts,
+    ringRotationDeg,
+    heatPulseScale,
+  } = frameData;
   const { width, height, uiScale } = layout;
   const badgeLayouts = resolveFocusBadgeLayouts(players, uiScale, height);
   const playersById = new Map(players.map((p) => [p.id, p]));
@@ -423,6 +430,19 @@ export function ProjectedOverlay25D({
             floodOpacity={0.9}
           />
         </filter>
+        <filter
+          id="lofted-arrow-glow-25d"
+          x="-20%"
+          y="-20%"
+          width="140%"
+          height="140%"
+        >
+          <feGaussianBlur stdDeviation={2.2} result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
         <radialGradient id="focus-spotlight-25d" cx="50%" cy="50%" r="50%">
           <stop
             offset="0%"
@@ -441,6 +461,32 @@ export function ProjectedOverlay25D({
       {players.map((p) =>
         renderPlayerPin(p, palette, uiScale, ringRotationDeg, heatPulseScale),
       )}
+
+      {/* 1.5 Lofted 3D arc arrows (above pins, below ball) */}
+      {loftedArrows.map((arrow) => (
+        <g
+          key={arrow.id}
+          data-lofted-arrow={arrow.id}
+          opacity={arrow.opacity}
+          filter="url(#lofted-arrow-glow-25d)"
+        >
+          <path
+            d={arrow.d}
+            fill="none"
+            stroke={palette.arrowPass}
+            strokeWidth={3.2 * uiScale}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {arrow.progress > 0.04 ? (
+            <polygon
+              points={`0,0 ${-11 * uiScale},${-5.5 * uiScale} ${-11 * uiScale},${5.5 * uiScale}`}
+              fill={palette.arrowPass}
+              transform={`translate(${arrow.headX} ${arrow.headY}) rotate(${arrow.headAngleDeg})`}
+            />
+          ) : null}
+        </g>
+      ))}
 
       {/* 2. Ball */}
       {ball ? (

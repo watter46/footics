@@ -37,6 +37,7 @@ function createBaseFrame(
     areaZones: [],
     manMarks: [],
     arrows: [],
+    loftedArrows: [],
     players: [],
     ball: null,
     callouts: [],
@@ -293,5 +294,55 @@ describe('ProjectedOverlay25D', () => {
     });
 
     expect(endpoint.y).toBeLessThanOrEqual(pinTop - 8 * uiScale + 0.1);
+  });
+
+  it('renders lofted 3D arc arrow with stroke and arrowhead polygon when progress > 0.04', () => {
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          loftedArrows: [
+            {
+              id: 'a-loft',
+              d: 'M 100 300 L 200 220 L 300 250',
+              headX: 300,
+              headY: 250,
+              headAngleDeg: 18,
+              progress: 0.6,
+              opacity: 1,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(html).toContain('data-lofted-arrow="a-loft"');
+    expect(html).toContain('stroke="#F8FAFC"');
+    expect(html).toContain('<polygon');
+    expect(html).toContain('url(#lofted-arrow-glow-25d)');
+  });
+
+  it('hides lofted arrow head polygon when progress is <= 0.04', () => {
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          loftedArrows: [
+            {
+              id: 'a-loft-start',
+              d: 'M 100 300 L 105 296',
+              headX: 105,
+              headY: 296,
+              headAngleDeg: -38,
+              progress: 0.02,
+              opacity: 1,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(html).toContain('data-lofted-arrow="a-loft-start"');
+    expect(html).not.toContain('<polygon');
   });
 });

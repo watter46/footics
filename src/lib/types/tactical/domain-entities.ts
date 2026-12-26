@@ -173,6 +173,7 @@ export const DomainArrowAnnotationSchema = z
     sourcePlayerId: z.string().optional(),
     targetPlayerId: z.string().optional(),
     locked: z.boolean().optional(),
+    lofted: z.boolean().optional(),
     effect: ArrowEffectConfigSchema.optional(),
   })
   .strict();

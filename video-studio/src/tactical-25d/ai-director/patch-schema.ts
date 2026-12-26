@@ -90,6 +90,9 @@ export const Ai25DArrowPatchSchema = z
     points: z.array(PitchLocalPointSchema).min(2).optional(),
     controlPoint: PitchLocalPointSchema.optional(),
     inheritTrajectory: z.boolean().optional(),
+    lofted: z.boolean().optional(),
+    drawWithMotion: z.boolean().optional(),
+    hideAfterMove: z.boolean().optional(),
   })
   .strict();
 export type Ai25DArrowPatch = Readonly<z.infer<typeof Ai25DArrowPatchSchema>>;

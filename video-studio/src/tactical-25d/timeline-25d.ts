@@ -97,6 +97,19 @@ export interface ResolvedArrow25D {
   readonly headAngleDeg: number;
   readonly dashArray: string | undefined;
   readonly useGlow: boolean;
+  readonly color?: string;
+  readonly isLofted: boolean;
+  readonly progress: number;
+  readonly opacity: number;
+}
+
+export interface ResolvedLoftedArrow25D {
+  readonly id: string;
+  readonly d: string;
+  readonly headX: number;
+  readonly headY: number;
+  readonly headAngleDeg: number;
+  readonly color?: string;
   readonly progress: number;
   readonly opacity: number;
 }
@@ -181,6 +194,7 @@ export interface Evaluated25DFrame {
   readonly areaZones: readonly ResolvedAreaZone25D[];
   readonly manMarks: readonly ResolvedManMark25D[];
   readonly arrows: readonly ResolvedArrow25D[];
+  readonly loftedArrows: readonly ResolvedLoftedArrow25D[];
   readonly players: readonly ResolvedPlayerPin25D[];
   readonly ball: ResolvedBall25D | null;
   readonly callouts: readonly ResolvedCallout25D[];
@@ -209,6 +223,74 @@ const ARROW_NEAR_PLAYER_DIST = 5.0;
 function easeOutCubic(t: number): number {
   const c = Math.max(0, Math.min(1, t));
   return 1 - (1 - c) ** 3;
+}
+
+function parseSvgPolyline(d: string): PitchLocalPoint[] {
+  const pts: PitchLocalPoint[] = [];
+  const regex = /[ML]\s*([-\d.eE+]+)\s+([-\d.eE+]+)/g;
+  for (let match = regex.exec(d); match !== null; match = regex.exec(d)) {
+    const x = Number(match[1]);
+    const y = Number(match[2]);
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      pts.push({ x, y });
+    }
+  }
+  return pts;
+}
+
+function computeCumulativeU(points: readonly PitchLocalPoint[]): number[] {
+  const cumLen: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y,
+    );
+    cumLen.push(total);
+  }
+  if (total <= 1e-6) {
+    return points.map((_, i) =>
+      points.length <= 1 ? 0 : i / (points.length - 1),
+    );
+  }
+  return cumLen.map((l) => l / total);
+}
+
+function resamplePolyline24(
+  points: readonly PitchLocalPoint[],
+): PitchLocalPoint[] {
+  if (points.length < 2) return [...points];
+  const segments = 24;
+  const cumLen: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y,
+    );
+    cumLen.push(total);
+  }
+  if (total <= 1e-6) return [points[0], points[points.length - 1]];
+
+  const result: PitchLocalPoint[] = [];
+  let segIdx = 0;
+  for (let i = 0; i <= segments; i++) {
+    const target = (total * i) / segments;
+    while (segIdx < points.length - 2 && cumLen[segIdx + 1] < target) {
+      segIdx++;
+    }
+    const segStart = cumLen[segIdx];
+    const segEnd = cumLen[segIdx + 1];
+    const segLen = segEnd - segStart;
+    const ratio = segLen > 1e-6 ? (target - segStart) / segLen : 0;
+    const a = points[segIdx];
+    const b = points[segIdx + 1];
+    result.push({
+      x: a.x + (b.x - a.x) * ratio,
+      y: a.y + (b.y - a.y) * ratio,
+    });
+  }
+  return result;
 }
 
 function computeFadeAlpha(
@@ -266,6 +348,7 @@ interface MergedItem<T> {
   readonly startSec: number;
   readonly endSec: number;
   readonly transitionSec: number;
+  readonly ballLofted?: boolean;
   lastSlideIndex: number;
 }
 
@@ -306,6 +389,8 @@ function mergeAcrossConsecutiveSlides<T extends { readonly id: string }>(
           startSec: span.startSec,
           endSec: span.endSec,
           transitionSec: span.transitionSec,
+          ballLofted:
+            span.slide.ball.trajectory?.lofted === true ? true : undefined,
           lastSlideIndex: span.slideIndex,
         };
         activeById.set(item.id, entry);
@@ -664,6 +749,7 @@ export function evaluate25DFrame(
     slide.arrows.filter((a) => !isManMarkArrow(a)),
   );
   const arrows: ResolvedArrow25D[] = [];
+  const loftedArrows: ResolvedLoftedArrow25D[] = [];
   for (const entry of mergedArrows) {
     const a = entry.item;
     const timingOverride = overlayOverrides?.arrowTimings?.[a.id];
@@ -696,6 +782,12 @@ export function evaluate25DFrame(
       ? ARROW_SHORTEN_DIST
       : 0;
 
+    const isLofted =
+      a.lofted === true ||
+      (a.arrowType === 'pass' &&
+        a.lofted !== false &&
+        entry.ballLofted === true);
+
     const built = buildArrowPath25D({
       points: pts,
       controlPoint: cp,
@@ -716,9 +808,94 @@ export function evaluate25DFrame(
       headAngleDeg: built.headAngleDeg,
       dashArray: built.dashArray,
       useGlow: built.useGlow,
+      color: a.color,
+      isLofted,
       progress,
       opacity,
     });
+
+    if (isLofted) {
+      const fullBuilt = buildArrowPath25D({
+        points: pts,
+        controlPoint: cp,
+        curveType: a.curveType,
+        arrowType: a.arrowType,
+        progress: 1,
+        shortenEndDist,
+        shortenStartDist,
+      });
+      const fullPoly = parseSvgPolyline(fullBuilt.d);
+      if (fullPoly.length >= 2) {
+        const sampled = resamplePolyline24(fullPoly);
+        const cumU = computeCumulativeU(sampled);
+        const distPitch = Math.hypot(
+          pts[pts.length - 1].x - pts[0].x,
+          pts[pts.length - 1].y - pts[0].y,
+        );
+        const clampedProgress = Math.max(0, Math.min(1, progress));
+        const screenPts: { readonly x: number; readonly y: number }[] = [];
+        for (let i = 0; i < sampled.length; i++) {
+          const u = cumU[i];
+          if (u > clampedProgress) {
+            if (i > 0) {
+              const prevU = cumU[i - 1];
+              const spanU = u - prevU;
+              const t = spanU > 1e-6 ? (clampedProgress - prevU) / spanU : 0;
+              const interpPt: PitchLocalPoint = {
+                x: sampled[i - 1].x + (sampled[i].x - sampled[i - 1].x) * t,
+                y: sampled[i - 1].y + (sampled[i].y - sampled[i - 1].y) * t,
+              };
+              const proj = projectPitchToScreen(interpPt, camera, layout);
+              const maxLoftPx =
+                Math.min(88, Math.max(36, distPitch * 1.15)) *
+                proj.depthScale *
+                layout.uiScale;
+              screenPts.push({
+                x: proj.sx,
+                y: proj.sy - Math.sin(Math.PI * clampedProgress) * maxLoftPx,
+              });
+            }
+            break;
+          }
+          const proj = projectPitchToScreen(sampled[i], camera, layout);
+          const maxLoftPx =
+            Math.min(88, Math.max(36, distPitch * 1.15)) *
+            proj.depthScale *
+            layout.uiScale;
+          screenPts.push({
+            x: proj.sx,
+            y: proj.sy - Math.sin(Math.PI * u) * maxLoftPx,
+          });
+        }
+        if (screenPts.length >= 1) {
+          const head = screenPts[screenPts.length - 1];
+          const prev = screenPts[Math.max(0, screenPts.length - 2)];
+          const dx = head.x - prev.x;
+          const dy = head.y - prev.y;
+          const headAngleDeg =
+            Math.hypot(dx, dy) > 1e-6
+              ? (Math.atan2(dy, dx) * 180) / Math.PI + 90
+              : 0;
+          let d = `M ${head.x.toFixed(3)} ${head.y.toFixed(3)}`;
+          if (screenPts.length > 1) {
+            d = `M ${screenPts[0].x.toFixed(3)} ${screenPts[0].y.toFixed(3)}`;
+            for (let i = 1; i < screenPts.length; i++) {
+              d += ` L ${screenPts[i].x.toFixed(3)} ${screenPts[i].y.toFixed(3)}`;
+            }
+          }
+          loftedArrows.push({
+            id: a.id,
+            d,
+            headX: head.x,
+            headY: head.y,
+            headAngleDeg,
+            color: a.color,
+            progress: clampedProgress,
+            opacity,
+          });
+        }
+      }
+    }
   }
 
   // Players (screenY ascending Z-sort)
@@ -859,6 +1036,7 @@ export function evaluate25DFrame(
     areaZones,
     manMarks,
     arrows,
+    loftedArrows,
     players,
     ball,
     callouts,

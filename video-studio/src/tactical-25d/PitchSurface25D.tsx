@@ -102,13 +102,50 @@ function renderManMark(
   );
 }
 
+function resolveArrowStroke(
+  styleKind: ResolvedArrow25D['styleKind'],
+  palette: Tactical25DPalette,
+): string {
+  switch (styleKind) {
+    case 'pass':
+      return palette.arrowPass;
+    case 'move':
+      return palette.arrowMove;
+    case 'dribble':
+      return palette.arrowDribble;
+    case 'structure_line':
+      return palette.structurePrimary;
+  }
+}
+
 function renderArrow(
   arrow: ResolvedArrow25D,
   palette: Tactical25DPalette,
 ): React.JSX.Element | null {
   if (!arrow.d) return null;
-  const isTrigger = arrow.styleKind !== 'structure_line';
-  const stroke = isTrigger ? palette.triggerPrimary : palette.structurePrimary;
+
+  if (arrow.isLofted) {
+    return (
+      <g
+        key={arrow.id}
+        data-arrow-kind={arrow.styleKind}
+        data-lofted-arrow-shadow={arrow.id}
+        opacity={arrow.opacity}
+      >
+        <path
+          d={arrow.d}
+          fill="none"
+          stroke="#000000"
+          strokeOpacity={0.32}
+          strokeWidth={0.62}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    );
+  }
+
+  const stroke = resolveArrowStroke(arrow.styleKind, palette);
   const strokeWidth = arrow.styleKind === 'structure_line' ? 0.5 : 0.72;
   const showHead =
     arrow.styleKind !== 'structure_line' && arrow.progress > 0.04;
@@ -116,6 +153,7 @@ function renderArrow(
   return (
     <g
       key={arrow.id}
+      data-arrow-kind={arrow.styleKind}
       opacity={arrow.opacity}
       filter={arrow.useGlow ? 'url(#arrow-glow-25d)' : undefined}
     >
