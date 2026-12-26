@@ -4,182 +4,49 @@ import {
   computeCalloutCardHalfHeight,
   measureLineEmWidth,
 } from './callout-metrics';
+import {
+  type BadgeLayoutPlayerInput,
+  FOCUS_BADGE_FONT_BASE,
+  type FocusBadgeBox25D,
+  type FocusBadgeConnector25D,
+  type FocusBadgeLayoutOptions25D,
+  type FocusBadgeSlot25D,
+  getPinMetrics,
+  resolveFocusBadgeLayouts,
+} from './focus-badge-layout';
 import type { Tactical25DPalette } from './palette';
+import { projectPitchToScreen } from './projection';
 import type { Evaluated25DFrame, ResolvedPlayerPin25D } from './timeline-25d';
+
+export {
+  type FocusBadgeBox25D,
+  type FocusBadgeConnector25D,
+  type FocusBadgeLayoutOptions25D,
+  type FocusBadgeSlot25D,
+  resolveFocusBadgeLayouts,
+};
 
 export interface ProjectedOverlay25DProps {
   readonly frameData: Evaluated25DFrame;
   readonly palette: Tactical25DPalette;
 }
 
-export interface FocusBadgeBox25D {
-  readonly playerId: string;
-  readonly label: string;
-  readonly cx: number;
-  readonly cy: number;
-  readonly width: number;
-  readonly height: number;
-  readonly top: number;
-  readonly bottom: number;
-  readonly left: number;
-  readonly right: number;
-}
-
-const PIN_BASE_WIDTH = 18;
-const PIN_BASE_HEIGHT = 42;
-const FOCUS_BADGE_FONT_BASE = 19;
-const FOCUS_BADGE_HEIGHT_BASE = 26;
-const FOCUS_BADGE_MIN_WIDTH_BASE = 30;
-const FOCUS_BADGE_PAD_X_BASE = 18;
-const FOCUS_BADGE_COLLIDE_PAD_X_BASE = 6;
-const FOCUS_BADGE_COLLIDE_PAD_Y_BASE = 4;
-const FOCUS_BADGE_STEP_GAP_BASE = 6;
-const FOCUS_BADGE_MAX_UP_STEPS = 3;
-const FOCUS_BADGE_TOP_MARGIN_BASE = 24;
 const LEADER_CLEARANCE_BASE = 8;
 
-interface PinMetrics {
-  readonly pinScale: number;
-  readonly w: number;
-  readonly h: number;
-  readonly headR: number;
-  readonly headCy: number;
-}
-
-function getPinMetrics(
-  player: ResolvedPlayerPin25D,
-  uiScale: number,
-): PinMetrics {
-  const pinScale = player.depthScale * 0.95 * uiScale;
-  const w = PIN_BASE_WIDTH * pinScale;
-  const h = PIN_BASE_HEIGHT * pinScale;
-  const headR = w * 0.31;
-  const headCy = -h + headR + 1.2 * pinScale;
-  return { pinScale, w, h, headR, headCy };
-}
-
-function makeBadgeBox(
-  playerId: string,
-  label: string,
+function makePentagonPoints(
   cx: number,
   cy: number,
-  width: number,
-  height: number,
-): FocusBadgeBox25D {
-  return {
-    playerId,
-    label,
-    cx,
-    cy,
-    width,
-    height,
-    top: cy - height / 2,
-    bottom: cy + height / 2,
-    left: cx - width / 2,
-    right: cx + width / 2,
-  };
-}
-
-function badgesOverlap(
-  a: FocusBadgeBox25D,
-  b: FocusBadgeBox25D,
-  padX: number,
-  padY: number,
-): boolean {
-  return !(
-    a.right + padX <= b.left ||
-    a.left >= b.right + padX ||
-    a.bottom + padY <= b.top ||
-    a.top >= b.bottom + padY
-  );
-}
-
-export function resolveFocusBadgeLayouts(
-  players: readonly ResolvedPlayerPin25D[],
-  uiScale: number,
-  canvasHeight: number,
-): ReadonlyMap<string, FocusBadgeBox25D> {
-  const fontSize = FOCUS_BADGE_FONT_BASE * uiScale;
-  const badgeH = FOCUS_BADGE_HEIGHT_BASE * uiScale;
-  const minW = FOCUS_BADGE_MIN_WIDTH_BASE * uiScale;
-  const padX = FOCUS_BADGE_COLLIDE_PAD_X_BASE * uiScale;
-  const padY = FOCUS_BADGE_COLLIDE_PAD_Y_BASE * uiScale;
-  const stepY = badgeH + FOCUS_BADGE_STEP_GAP_BASE * uiScale;
-  const topMargin = FOCUS_BADGE_TOP_MARGIN_BASE * uiScale;
-
-  const candidates = players
-    .filter(
-      (p): p is ResolvedPlayerPin25D & { readonly focusBadgeLabel: string } =>
-        Boolean(p.highlightRing && p.focusBadgeLabel),
-    )
-    .sort((a, b) => {
-      if (a.screenX !== b.screenX) return a.screenX - b.screenX;
-      if (a.screenY !== b.screenY) return a.screenY - b.screenY;
-      return a.id.localeCompare(b.id);
-    });
-
-  const placed: FocusBadgeBox25D[] = [];
-  const result = new Map<string, FocusBadgeBox25D>();
-
-  for (const player of candidates) {
-    const label = player.focusBadgeLabel;
-    const { headR, headCy } = getPinMetrics(player, uiScale);
-    const badgeW = Math.max(
-      minW,
-      measureLineEmWidth(label) * fontSize + FOCUS_BADGE_PAD_X_BASE * uiScale,
+  radius: number,
+  angleOffsetRad = -Math.PI / 2,
+): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    const a = angleOffsetRad + (i * 2 * Math.PI) / 5;
+    pts.push(
+      `${(cx + Math.cos(a) * radius).toFixed(2)},${(cy + Math.sin(a) * radius).toFixed(2)}`,
     );
-    const cx = player.screenX;
-    const baseCy = player.screenY + headCy - headR - 14 * uiScale;
-
-    let chosen: FocusBadgeBox25D | null = null;
-    for (let step = 0; step <= FOCUS_BADGE_MAX_UP_STEPS; step += 1) {
-      const box = makeBadgeBox(
-        player.id,
-        label,
-        cx,
-        baseCy - step * stepY,
-        badgeW,
-        badgeH,
-      );
-      if (box.top < topMargin) {
-        break;
-      }
-      if (!placed.some((p) => badgesOverlap(box, p, padX, padY))) {
-        chosen = box;
-        break;
-      }
-    }
-
-    if (!chosen) {
-      const downBaseCy = player.screenY + 20 * uiScale;
-      const maxDownSteps = Math.max(
-        FOCUS_BADGE_MAX_UP_STEPS,
-        Math.ceil(canvasHeight / stepY),
-      );
-      for (let step = 0; step <= maxDownSteps; step += 1) {
-        const box = makeBadgeBox(
-          player.id,
-          label,
-          cx,
-          downBaseCy + step * stepY,
-          badgeW,
-          badgeH,
-        );
-        if (!placed.some((p) => badgesOverlap(box, p, padX, padY))) {
-          chosen = box;
-          break;
-        }
-      }
-      if (!chosen) {
-        chosen = makeBadgeBox(player.id, label, cx, downBaseCy, badgeW, badgeH);
-      }
-    }
-
-    placed.push(chosen);
-    result.set(player.id, chosen);
   }
-
-  return result;
+  return pts.join(' ');
 }
 
 export function resolveCalloutLeaderEndpoint(params: {
@@ -388,15 +255,58 @@ export function ProjectedOverlay25D({
 }: ProjectedOverlay25DProps): React.JSX.Element {
   const {
     layout,
+    camera,
+    areaZones,
     players,
     loftedArrows,
     ball,
     callouts,
     ringRotationDeg,
     heatPulseScale,
+    preferredBadgeSlots,
+    focusBadgeOpacity,
   } = frameData;
   const { width, height, uiScale } = layout;
-  const badgeLayouts = resolveFocusBadgeLayouts(players, uiScale, height);
+  const badgePlayers: BadgeLayoutPlayerInput[] = players.map((p) => ({
+    id: p.id,
+    screenX: p.screenX,
+    screenY: p.screenY,
+    depthScale: p.depthScale,
+    isFocused: p.highlightRing,
+    focusLabel: p.highlightRing ? p.focusBadgeLabel : undefined,
+  }));
+  const areaZoneCenters = areaZones.map((zone) => {
+    const center = projectPitchToScreen(
+      { x: zone.x, y: zone.y },
+      camera,
+      layout,
+    );
+    const edgeX = projectPitchToScreen(
+      { x: zone.x + zone.width * 0.5, y: zone.y },
+      camera,
+      layout,
+    );
+    const edgeY = projectPitchToScreen(
+      { x: zone.x, y: zone.y + zone.height * 0.5 },
+      camera,
+      layout,
+    );
+    return {
+      cx: center.sx,
+      cy: center.sy,
+      rx: Math.abs(edgeX.sx - center.sx),
+      ry: Math.abs(edgeY.sy - center.sy),
+    };
+  });
+  const badgeLayouts = resolveFocusBadgeLayouts(badgePlayers, uiScale, {
+    canvasWidth: width,
+    canvasHeight: height,
+    ball,
+    loftedArrows,
+    areaZoneCenters,
+    callouts,
+    preferredSlots: preferredBadgeSlots,
+  });
   const playersById = new Map(players.map((p) => [p.id, p]));
 
   return (
@@ -455,6 +365,26 @@ export function ProjectedOverlay25D({
             stopOpacity={0}
           />
         </radialGradient>
+        <radialGradient id="ball-sphere-25d" cx="35%" cy="32%" r="72%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="58%" stopColor="#F1F5F9" />
+          <stop offset="100%" stopColor="#CBD5E1" />
+        </radialGradient>
+        <filter
+          id="ball-rim-glow-25d"
+          x="-60%"
+          y="-60%"
+          width="220%"
+          height="220%"
+        >
+          <feDropShadow
+            dx={0}
+            dy={0}
+            stdDeviation={1.8}
+            floodColor="#FFFFFF"
+            floodOpacity={0.55}
+          />
+        </filter>
       </defs>
 
       {/* 1. Players sorted by screenY ascending */}
@@ -492,28 +422,75 @@ export function ProjectedOverlay25D({
       {ball ? (
         <g transform={`translate(${ball.screenX} ${ball.screenY})`}>
           {(() => {
-            const r = 6.2 * ball.depthScale * ball.sizeScale * uiScale;
-            const shadowScale = 1 - 0.32 * ball.loftNormalized;
+            const r = 8.0 * ball.depthScale * ball.sizeScale * uiScale;
+            const shadowScale = 1 - 0.35 * ball.loftNormalized;
+            const shadowOpacity = 0.62 - 0.3 * ball.loftNormalized;
             const ballCy = -r * 0.6 - ball.loftHeightPx;
+            const centerPentagon = makePentagonPoints(0, 0, r * 0.38);
+            const outerAngles = Array.from(
+              { length: 5 },
+              (_, i) => -Math.PI / 2 + (i * 2 * Math.PI) / 5,
+            );
             return (
               <>
                 <ellipse
+                  data-ball-shadow="true"
                   cx={0}
                   cy={r * 0.35}
-                  rx={r * 1.1 * shadowScale}
-                  ry={r * 0.42}
+                  rx={r * 1.15 * shadowScale}
+                  ry={r * 0.44 * shadowScale}
                   fill="#000000"
-                  fillOpacity={0.38 * (1 - 0.45 * ball.loftNormalized)}
+                  fillOpacity={shadowOpacity}
                 />
-                <circle
-                  cx={0}
-                  cy={ballCy}
-                  r={r}
-                  fill="#F8FAFC"
-                  stroke="#0F172A"
-                  strokeWidth={Math.max(1, r * 0.22)}
-                />
-                <circle cx={0} cy={ballCy} r={r * 0.38} fill="#0F172A" />
+                <g
+                  data-ball-25d="true"
+                  transform={`translate(0 ${ballCy})`}
+                  filter="url(#ball-rim-glow-25d)"
+                >
+                  <clipPath id="ball-clip-25d">
+                    <circle cx={0} cy={0} r={r} />
+                  </clipPath>
+                  <circle cx={0} cy={0} r={r} fill="url(#ball-sphere-25d)" />
+                  <g clipPath="url(#ball-clip-25d)">
+                    <g
+                      data-ball-spin={ball.spinAngleDeg.toFixed(1)}
+                      transform={`rotate(${ball.spinAngleDeg})`}
+                    >
+                      {outerAngles.map((a) => (
+                        <line
+                          key={`seam-${a.toFixed(3)}`}
+                          x1={Math.cos(a) * r * 0.34}
+                          y1={Math.sin(a) * r * 0.34}
+                          x2={Math.cos(a) * r * 0.96}
+                          y2={Math.sin(a) * r * 0.96}
+                          stroke="#64748B"
+                          strokeWidth={Math.max(0.6, r * 0.08)}
+                        />
+                      ))}
+                      <polygon points={centerPentagon} fill="#0F172A" />
+                      {outerAngles.map((a) => (
+                        <polygon
+                          key={`pent-${a.toFixed(3)}`}
+                          points={makePentagonPoints(
+                            Math.cos(a) * r * 0.96,
+                            Math.sin(a) * r * 0.96,
+                            r * 0.36,
+                            a + Math.PI,
+                          )}
+                          fill="#0F172A"
+                        />
+                      ))}
+                    </g>
+                  </g>
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={r}
+                    fill="none"
+                    stroke="#0F172A"
+                    strokeWidth={Math.max(0.9, r * 0.14)}
+                  />
+                </g>
               </>
             );
           })()}
@@ -521,16 +498,30 @@ export function ProjectedOverlay25D({
       ) : null}
 
       {/* 2.5 Focus badges layer (above all pins) */}
-      {badgeLayouts.size > 0 ? (
+      {badgeLayouts.size > 0 && focusBadgeOpacity > 0.001 ? (
         <g data-focus-badges-layer="true">
           {[...badgeLayouts.values()].map((box) => {
             const player = playersById.get(box.playerId);
+            const badgeOpacity = (player?.opacity ?? 1) * focusBadgeOpacity;
             return (
               <g
                 key={`badge-${box.playerId}`}
                 data-focus-badge={box.label}
-                opacity={player?.opacity ?? 1}
+                opacity={badgeOpacity}
               >
+                {box.connector ? (
+                  <line
+                    data-focus-badge-connector={box.playerId}
+                    x1={box.connector.x1}
+                    y1={box.connector.y1}
+                    x2={box.connector.x2}
+                    y2={box.connector.y2}
+                    stroke={palette.triggerPrimary}
+                    strokeWidth={1.2 * uiScale}
+                    strokeOpacity={0.65}
+                    strokeLinecap="round"
+                  />
+                ) : null}
                 <rect
                   x={box.left}
                   y={box.top}

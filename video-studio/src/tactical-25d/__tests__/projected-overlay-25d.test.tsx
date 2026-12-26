@@ -41,6 +41,8 @@ function createBaseFrame(
     players: [],
     ball: null,
     callouts: [],
+    focusBadgeOpacity: 1,
+    preferredBadgeSlots: new Map(),
     activeSlideLabel: undefined,
     activeSlideId: 's1',
     phaseProgress: 0.5,
@@ -54,8 +56,26 @@ function createBaseFrame(
 }
 
 describe('ProjectedOverlay25D', () => {
-  it('separates lofted ball body upward from ground shadow ellipse', () => {
-    const html = renderToStaticMarkup(
+  it('separates lofted ball body upward from ground shadow ellipse with pentagons and spin', () => {
+    const groundedHtml = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          ball: {
+            pitchX: 50,
+            pitchY: 50,
+            screenX: 960,
+            screenY: 540,
+            depthScale: 1,
+            sizeScale: 1,
+            loftHeightPx: 0,
+            loftNormalized: 0,
+            spinAngleDeg: 0,
+          },
+        })}
+      />,
+    );
+    const loftedHtml = renderToStaticMarkup(
       <ProjectedOverlay25D
         palette={BLUE_CHARCOAL_V2_PALETTE}
         frameData={createBaseFrame({
@@ -68,22 +88,37 @@ describe('ProjectedOverlay25D', () => {
             sizeScale: 1,
             loftHeightPx: 45,
             loftNormalized: 1,
+            spinAngleDeg: 72,
           },
         })}
       />,
     );
 
-    const ellipseMatch = html.match(/<ellipse[^>]*cy="([^"]+)"[^>]*\/>/);
-    expect(ellipseMatch).not.toBeNull();
-    expect(Number(ellipseMatch?.[1])).toBeGreaterThan(0);
+    const groundedShadow = groundedHtml.match(
+      /<ellipse[^>]*data-ball-shadow="true"[^>]*\/>/,
+    );
+    const loftedShadow = loftedHtml.match(
+      /<ellipse[^>]*data-ball-shadow="true"[^>]*\/>/,
+    );
+    expect(groundedShadow).not.toBeNull();
+    expect(loftedShadow).not.toBeNull();
+    expect(groundedShadow?.[0]).toContain('fill-opacity="0.62"');
+    expect(loftedShadow?.[0]).toContain('fill-opacity="0.32"');
 
-    const circleMatches = [
-      ...html.matchAll(/<circle[^>]*cy="([^"]+)"[^>]*\/>/g),
-    ];
-    expect(circleMatches.length).toBeGreaterThanOrEqual(2);
-    for (const match of circleMatches) {
-      expect(Number(match[1])).toBeLessThan(-45);
-    }
+    const groundedRx = Number(groundedShadow?.[0].match(/rx="([^"]+)"/)?.[1]);
+    const loftedRx = Number(loftedShadow?.[0].match(/rx="([^"]+)"/)?.[1]);
+    expect(loftedRx).toBeLessThan(groundedRx);
+
+    const ballGroupMatch = loftedHtml.match(
+      /<g[^>]*data-ball-25d="true"[^>]*transform="translate\(0 ([^)]+)\)"/,
+    );
+    expect(ballGroupMatch).not.toBeNull();
+    expect(Number(ballGroupMatch?.[1])).toBeLessThan(-45);
+
+    expect(loftedHtml).toContain('r="8"');
+    expect(loftedHtml).toContain('transform="rotate(72)"');
+    const polygons = loftedHtml.match(/<polygon /g) ?? [];
+    expect(polygons.length).toBe(6);
   });
 
   it('renders spotlight glow, thick pulse ring, and focus badge for highlighted player', () => {
@@ -192,49 +227,41 @@ describe('ProjectedOverlay25D', () => {
     expect(Number(rectHMatch?.[1])).toBeCloseTo(26 * uiScale, 3);
   });
 
-  it('separates colliding focus badges vertically in resolveFocusBadgeLayouts', () => {
+  it('separates colliding focus badges in resolveFocusBadgeLayouts', () => {
     const uiScale = 1;
     const layouts = resolveFocusBadgeLayouts(
       [
         {
           id: 'p1',
-          team: 'home',
-          shirtNo: '45',
-          pitchX: 50,
-          pitchY: 50,
           screenX: 500,
           screenY: 600,
           depthScale: 1,
-          highlightRing: true,
-          focusBadgeLabel: 'Lavia',
-          opacity: 1,
+          isFocused: true,
+          focusLabel: 'Lavia',
         },
         {
           id: 'p2',
-          team: 'home',
-          shirtNo: '20',
-          pitchX: 52,
-          pitchY: 50,
           screenX: 525,
           screenY: 600,
           depthScale: 1,
-          highlightRing: true,
-          focusBadgeLabel: 'Palmer',
-          opacity: 1,
+          isFocused: true,
+          focusLabel: 'Palmer',
         },
       ],
       uiScale,
-      1080,
+      { canvasWidth: 1920, canvasHeight: 1080 },
     );
 
     const box1 = layouts.get('p1');
     const box2 = layouts.get('p2');
     expect(box1).toBeDefined();
     expect(box2).toBeDefined();
-    const verticallyDisjoint =
+    const disjoint =
       (box1?.bottom ?? 0) <= (box2?.top ?? 0) ||
-      (box2?.bottom ?? 0) <= (box1?.top ?? 0);
-    expect(verticallyDisjoint).toBe(true);
+      (box2?.bottom ?? 0) <= (box1?.top ?? 0) ||
+      (box1?.right ?? 0) <= (box2?.left ?? 0) ||
+      (box2?.right ?? 0) <= (box1?.left ?? 0);
+    expect(disjoint).toBe(true);
   });
 
   it('stops upper callout leader outside focus badge box with clearance', () => {
@@ -252,7 +279,20 @@ describe('ProjectedOverlay25D', () => {
       focusBadgeLabel: 'Lavia',
       opacity: 1,
     };
-    const layouts = resolveFocusBadgeLayouts([player], uiScale, 1080);
+    const layouts = resolveFocusBadgeLayouts(
+      [
+        {
+          id: player.id,
+          screenX: player.screenX,
+          screenY: player.screenY,
+          depthScale: player.depthScale,
+          isFocused: player.highlightRing,
+          focusLabel: player.focusBadgeLabel,
+        },
+      ],
+      uiScale,
+      { canvasWidth: 1920, canvasHeight: 1080 },
+    );
     const badgeBox = layouts.get('p1');
     expect(badgeBox).toBeDefined();
 
@@ -349,5 +389,83 @@ describe('ProjectedOverlay25D', () => {
 
     expect(html).toContain('data-lofted-arrow="a-loft-start"');
     expect(html).not.toContain('<polygon');
+  });
+
+  it('renders short connector line only when focus badge relocates away from top slot', () => {
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          players: [
+            {
+              id: 'back',
+              team: 'home',
+              shirtNo: '6',
+              pitchX: 50,
+              pitchY: 45,
+              screenX: 500,
+              screenY: 540,
+              depthScale: 1,
+              highlightRing: true,
+              focusBadgeLabel: 'Back',
+              opacity: 1,
+            },
+            {
+              id: 'front',
+              team: 'home',
+              shirtNo: '8',
+              pitchX: 50,
+              pitchY: 50,
+              screenX: 500,
+              screenY: 600,
+              depthScale: 1,
+              highlightRing: true,
+              focusBadgeLabel: 'Front',
+              opacity: 1,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(html).not.toContain('data-focus-badge-connector="back"');
+    expect(html).toContain('data-focus-badge-connector="front"');
+  });
+
+  it('applies focusBadgeOpacity dimming and hides badge layer when opacity is 0', () => {
+    const player = {
+      id: 'p-dim',
+      team: 'home' as const,
+      shirtNo: '20',
+      pitchX: 50,
+      pitchY: 50,
+      screenX: 960,
+      screenY: 540,
+      depthScale: 1,
+      highlightRing: true,
+      focusBadgeLabel: 'Palmer',
+      opacity: 1,
+    };
+    const dimmedHtml = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          players: [player],
+          focusBadgeOpacity: 0.3,
+        })}
+      />,
+    );
+    expect(dimmedHtml).toContain('data-focus-badge="Palmer" opacity="0.3"');
+
+    const hiddenHtml = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          players: [player],
+          focusBadgeOpacity: 0,
+        })}
+      />,
+    );
+    expect(hiddenHtml).not.toContain('data-focus-badges-layer');
   });
 });

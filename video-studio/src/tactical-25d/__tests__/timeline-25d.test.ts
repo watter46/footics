@@ -1406,4 +1406,107 @@ describe('evaluate25DFrame', () => {
       ).toBe(1);
     }
   });
+
+  it('advances ball spinAngleDeg proportionally to travel distance and preserves final angle on pause', () => {
+    const phase = makeBasePhase();
+    const srcPitch = screenNormToPitchLocal(
+      { x: phase.slides[0].ball.x, y: phase.slides[0].ball.y },
+      '9:16',
+    );
+    const dstPitch = screenNormToPitchLocal(
+      { x: phase.slides[1].ball.x, y: phase.slides[1].ball.y },
+      '9:16',
+    );
+    const distPitch = Math.hypot(
+      dstPitch.x - srcPitch.x,
+      dstPitch.y - srcPitch.y,
+    );
+
+    // s1 pauseMs = 500, s2 transitionDurationMs = 1000 (linear) -> at t = 1.0s easedProgress = 0.5
+    const mid = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(mid.ball).not.toBeNull();
+    expect(mid.ball!.spinAngleDeg).toBeCloseTo((distPitch * 0.5 * 12) % 360, 4);
+
+    const expectedLanding = projectPitchToScreen(
+      dstPitch,
+      mid.camera,
+      mid.layout,
+    );
+    expect(mid.ball!.landingScreenX).toBeCloseTo(expectedLanding.sx, 4);
+    expect(mid.ball!.landingScreenY).toBeCloseTo(expectedLanding.sy, 4);
+
+    // Paused after arrival on s2 (t = 1.75s) -> preserves final spin angle, no landingScreenX/Y
+    const paused = evaluate25DFrame({
+      phase,
+      timeSec: 1.75,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(paused.ball).not.toBeNull();
+    expect(paused.ball!.spinAngleDeg).toBeCloseTo((distPitch * 12) % 360, 4);
+    expect(paused.ball!.landingScreenX).toBeUndefined();
+    expect(paused.ball!.landingScreenY).toBeUndefined();
+  });
+
+  it('produces deterministic preferredBadgeSlots from the beat pause midpoint', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide) => ({
+        ...slide,
+        players: slide.players.map((p) =>
+          p.id === 'h1'
+            ? {
+                ...p,
+                name: 'Cole Palmer',
+                focus: { enabled: true, color: '#f59e0b', style: 'ring' },
+              }
+            : p,
+        ),
+      })),
+    };
+
+    // Same beat (s2: [0.5..2.0], move 1.0s, pause 0.5s) at two different times with auto_cinematic drift
+    const t1 = evaluate25DFrame({
+      phase,
+      timeSec: 1.55,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'auto_cinematic',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    const t2 = evaluate25DFrame({
+      phase,
+      timeSec: 1.95,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'auto_cinematic',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(t1.preferredBadgeSlots.size).toBe(1);
+    expect(t1.preferredBadgeSlots.get('h1')).toBeDefined();
+    expect(t1.preferredBadgeSlots).toEqual(t2.preferredBadgeSlots);
+  });
 });

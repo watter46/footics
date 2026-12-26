@@ -26,6 +26,10 @@ import type {
   Tactical25DOverlayOverrides,
 } from '@/lib/types/tactical/domain-hierarchy';
 import {
+  type FocusBadgeSlot25D,
+  resolveFocusBadgeLayouts,
+} from './focus-badge-layout';
+import {
   type ArrowStyleKind25D,
   buildArrowPath25D,
   buildCatmullRomPath,
@@ -145,6 +149,9 @@ export interface ResolvedBall25D {
   readonly sizeScale: number;
   readonly loftHeightPx: number;
   readonly loftNormalized: number;
+  readonly spinAngleDeg: number;
+  readonly landingScreenX?: number;
+  readonly landingScreenY?: number;
 }
 
 function shortLastName(name: string): string | undefined {
@@ -274,6 +281,7 @@ export interface Evaluated25DFrame {
   readonly callouts: readonly ResolvedCallout25D[];
   readonly beatProgress: ResolvedBeatProgress25D;
   readonly focusBadgeOpacity: number;
+  readonly preferredBadgeSlots: ReadonlyMap<string, FocusBadgeSlot25D>;
 }
 
 function resolveBeatProgress25D(
@@ -1233,6 +1241,9 @@ export function evaluate25DFrame(
 
     let loftNormalized = 0;
     let loftHeightPx = 0;
+    let spinAngleDeg = 0;
+    let landingScreenX: number | undefined;
+    let landingScreenY: number | undefined;
     if (
       timelineFrame.isPaused === false &&
       timelineFrame.transitionSourceSlide &&
@@ -1252,6 +1263,10 @@ export function evaluate25DFrame(
         dstBallPitch.x - srcBallPitch.x,
         dstBallPitch.y - srcBallPitch.y,
       );
+      spinAngleDeg = (distPitch * timelineFrame.easedProgress * 12) % 360;
+      const landingProj = projectPitchToScreen(dstBallPitch, camera, layout);
+      landingScreenX = landingProj.sx;
+      landingScreenY = landingProj.sy;
       const isLofted =
         dstBall.trajectory?.lofted === true ||
         (distPitch >= 28 &&
@@ -1267,6 +1282,23 @@ export function evaluate25DFrame(
         loftNormalized = loft.loftNormalized;
         loftHeightPx = loft.loftHeightPx;
       }
+    } else if (timelineFrame.isPaused && activeSpan) {
+      const prevSlide = phase.slides[activeSpan.slideIndex - 1];
+      if (prevSlide) {
+        const prevBallPitch = screenNormToPitchLocal(
+          { x: prevSlide.ball.x, y: prevSlide.ball.y },
+          aspectRatio,
+        );
+        const curBallPitch = screenNormToPitchLocal(
+          { x: activeSpan.slide.ball.x, y: activeSpan.slide.ball.y },
+          aspectRatio,
+        );
+        const prevDistPitch = Math.hypot(
+          curBallPitch.x - prevBallPitch.x,
+          curBallPitch.y - prevBallPitch.y,
+        );
+        spinAngleDeg = (prevDistPitch * 12) % 360;
+      }
     }
 
     ball = {
@@ -1278,7 +1310,104 @@ export function evaluate25DFrame(
       sizeScale: rawBall.sizeScale ?? 1,
       loftHeightPx,
       loftNormalized,
+      spinAngleDeg,
+      ...(landingScreenX !== undefined ? { landingScreenX } : {}),
+      ...(landingScreenY !== undefined ? { landingScreenY } : {}),
     };
+  }
+
+  // Deterministic beat-midpoint preferred badge slots (zero jitter across camera drift)
+  const preferredBadgeSlots = new Map<string, FocusBadgeSlot25D>();
+  const hasFocusBadges = players.some(
+    (p) =>
+      typeof p.focusBadgeLabel === 'string' && p.focusBadgeLabel.length > 0,
+  );
+  if (hasFocusBadges && activeSpan) {
+    const pauseSec = Math.max(
+      0,
+      activeSpan.endSec - activeSpan.startSec - activeSpan.transitionSec,
+    );
+    const repTimeSec =
+      pauseSec > 0
+        ? activeSpan.startSec + activeSpan.transitionSec + pauseSec * 0.5
+        : activeSpan.startSec + (activeSpan.endSec - activeSpan.startSec) * 0.5;
+    const repCamera = sampleCamera25D({
+      timeSec: repTimeSec,
+      totalSec,
+      cameraPreset,
+      layout,
+      phase,
+      cameraOverrides: overlayOverrides?.camera,
+    });
+    const repPlayers = activeSpan.slide.players
+      .filter((p) => p.area === 'pitch')
+      .map((p) => {
+        const pitchPos = screenNormToPitchLocal(
+          { x: p.x, y: p.y },
+          aspectRatio,
+        );
+        const proj = projectPitchToScreen(pitchPos, repCamera, layout);
+        const isFocused = highlightedIds.has(p.id);
+        const focusLabel =
+          isFocused && showFocusBadge
+            ? resolveFocusBadgeLabel(p, focusBadgeMode)
+            : undefined;
+        return {
+          id: p.id,
+          screenX: proj.sx,
+          screenY: proj.sy,
+          depthScale: proj.depthScale,
+          focusLabel,
+          isFocused,
+        };
+      });
+    const repBall = activeSpan.slide.ball.visible
+      ? (() => {
+          const bPitch = screenNormToPitchLocal(
+            { x: activeSpan.slide.ball.x, y: activeSpan.slide.ball.y },
+            aspectRatio,
+          );
+          const bProj = projectPitchToScreen(bPitch, repCamera, layout);
+          return {
+            screenX: bProj.sx,
+            screenY: bProj.sy,
+            depthScale: bProj.depthScale,
+            sizeScale: activeSpan.slide.ball.sizeScale ?? 1,
+            loftHeightPx: 0,
+          };
+        })()
+      : null;
+    const repZoneCenters = activeSpan.slide.zones
+      .filter(
+        (z): z is EllipseZone =>
+          z.shapeType === 'ellipse' &&
+          (z.zoneType === 'danger' || z.zoneType === 'exploited'),
+      )
+      .map((z) => {
+        const zPitch = screenNormToPitchLocal({ x: z.x, y: z.y }, aspectRatio);
+        const zProj = projectPitchToScreen(zPitch, repCamera, layout);
+        const dims = scaleZoneDimsToPitchLocal(
+          z.width,
+          z.height,
+          layout.pitchWidth,
+          layout.pitchHeight,
+        );
+        return {
+          cx: zProj.sx,
+          cy: zProj.sy,
+          rx: (dims.rx * zProj.depthScale * layout.uiScale) / 2,
+          ry: (dims.ry * zProj.depthScale * layout.uiScale) / 2,
+        };
+      });
+    const repLayouts = resolveFocusBadgeLayouts(repPlayers, layout.uiScale, {
+      canvasWidth: width,
+      canvasHeight: height,
+      ball: repBall,
+      areaZoneCenters: repZoneCenters,
+    });
+    for (const [playerId, box] of repLayouts) {
+      preferredBadgeSlots.set(playerId, box.slot);
+    }
   }
 
   const beatProgress = resolveBeatProgress25D(spans, timeSec);
@@ -1301,5 +1430,6 @@ export function evaluate25DFrame(
     callouts,
     beatProgress,
     focusBadgeOpacity,
+    preferredBadgeSlots,
   };
 }
