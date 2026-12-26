@@ -229,6 +229,31 @@ function computeTotalLength(points: readonly PitchLocalPoint[]): number {
   return total;
 }
 
+export function shortenPolylineStart(
+  points: readonly PitchLocalPoint[],
+  shortenDist: number,
+): PitchLocalPoint[] {
+  if (points.length < 2 || shortenDist <= 0) return [...points];
+  let acc = 0;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const segLen = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    if (acc + segLen >= shortenDist) {
+      const remain = shortenDist - acc;
+      const ratio = segLen > 1e-6 ? remain / segLen : 0;
+      const startPt: PitchLocalPoint = {
+        x: prev.x + (curr.x - prev.x) * ratio,
+        y: prev.y + (curr.y - prev.y) * ratio,
+      };
+      return [startPt, ...points.slice(i)];
+    }
+    acc += segLen;
+  }
+  const last = points[points.length - 1];
+  return [last, last];
+}
+
 export function shortenPolylineEnd(
   points: readonly PitchLocalPoint[],
   shortenDist: number,
@@ -357,6 +382,7 @@ export function buildArrowPath25D(params: {
   readonly arrowType: DomainArrowAnnotation['arrowType'];
   readonly progress: number;
   readonly shortenEndDist: number;
+  readonly shortenStartDist?: number;
 }): BuiltArrowPath25D {
   const style = classifyArrowStyle(params.arrowType);
   const clampedProgress = Math.max(0, Math.min(1, params.progress));
@@ -386,7 +412,20 @@ export function buildArrowPath25D(params: {
       )
     : samplePolyline(params.points, CURVE_SAMPLE_SEGMENTS);
 
-  const shortened = shortenPolylineEnd(basePoly, params.shortenEndDist);
+  const rawLen = computeTotalLength(basePoly);
+  const startDist = Math.max(0, params.shortenStartDist ?? 0);
+  const endDist = Math.max(0, params.shortenEndDist);
+  const maxTotalShorten = rawLen * 0.7;
+  const totalShorten = startDist + endDist;
+  const scale =
+    totalShorten > maxTotalShorten && totalShorten > 1e-6
+      ? maxTotalShorten / totalShorten
+      : 1;
+  const safeStart = startDist * scale;
+  const safeEnd = endDist * scale;
+
+  const startShortened = shortenPolylineStart(basePoly, safeStart);
+  const shortened = shortenPolylineEnd(startShortened, safeEnd);
   const totalLen = computeTotalLength(shortened);
   const trimmed = trimPolylineFromStart(shortened, totalLen * clampedProgress);
   const finalPoints =

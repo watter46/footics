@@ -786,4 +786,88 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(beat2Kf).toBeDefined();
     expect(beat2Kf && beat2Kf.tx).toBeLessThan(0);
   });
+
+  it('wires top-level focusBadgeMode and per-beat showFocusBadge/focusBadgeMode into overlayOverrides', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-a',
+          index: 0,
+          label: 'Phase 1',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 50, y: 50, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 55 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 'slide-b',
+          index: 1,
+          label: 'Phase 2',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 55, y: 45, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 40, y: 52 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 68, y: 48 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      focusBadgeMode: 'number_and_name',
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 500,
+          showFocusBadge: false,
+        },
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 1,
+          mode: 'move',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          focusBadgeMode: 'shirtNo',
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    const payload = result.payload;
+    expect(payload).toBeDefined();
+    if (!payload) return;
+
+    const beat0SceneId = String(payload.scenes[0].id);
+    const beat1SceneId = String(payload.scenes[1].id);
+    expect(payload.overlayOverrides?.focusBadgeMode).toBe('number_and_name');
+    expect(
+      payload.overlayOverrides?.slideOverrides?.[beat0SceneId]?.showFocusBadge,
+    ).toBe(false);
+    expect(
+      payload.overlayOverrides?.slideOverrides?.[beat1SceneId]?.focusBadgeMode,
+    ).toBe('shirtNo');
+  });
+
+  it('leaves slideOverrides undefined when patch does not specify showFocusBadge or focusBadgeMode', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      slides: [{ slideIndex: 0 }],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.payload?.overlayOverrides?.slideOverrides).toBeUndefined();
+  });
 });

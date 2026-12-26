@@ -592,4 +592,134 @@ describe('evaluate25DFrame', () => {
       expect(p.opacity).toBe(1);
     }
   });
+
+  it('resolves focusBadgeLabel according to focusBadgeMode and slideOverrides', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              players: [
+                makePlayer({
+                  id: 'lavia',
+                  team: 'home',
+                  x: 40,
+                  y: 45,
+                  name: 'Romeo Lavia',
+                  shirtNo: '45',
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+                makePlayer({
+                  id: 'num-only',
+                  team: 'home',
+                  x: 55,
+                  y: 45,
+                  shirtNo: '20',
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+                makePlayer({
+                  id: 'empty',
+                  team: 'home',
+                  x: 65,
+                  y: 45,
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+              ],
+            }
+          : slide,
+      ),
+    };
+
+    const evalWith = (
+      overlayOverrides: Parameters<
+        typeof evaluate25DFrame
+      >[0]['overlayOverrides'],
+    ) =>
+      evaluate25DFrame({
+        phase,
+        timeSec: 0.2,
+        totalSec: 3.0,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides,
+      });
+
+    const defaultFrame = evalWith(null);
+    expect(
+      defaultFrame.players.find((p) => p.id === 'lavia')?.focusBadgeLabel,
+    ).toBe('Lavia');
+    expect(
+      defaultFrame.players.find((p) => p.id === 'num-only')?.focusBadgeLabel,
+    ).toBe('20');
+    expect(
+      defaultFrame.players.find((p) => p.id === 'empty')?.focusBadgeLabel,
+    ).toBeUndefined();
+
+    const shirtNoFrame = evalWith({ focusBadgeMode: 'shirtNo' });
+    expect(
+      shirtNoFrame.players.find((p) => p.id === 'lavia')?.focusBadgeLabel,
+    ).toBe('45');
+
+    const bothFrame = evalWith({ focusBadgeMode: 'number_and_name' });
+    expect(
+      bothFrame.players.find((p) => p.id === 'lavia')?.focusBadgeLabel,
+    ).toBe('#45 Lavia');
+
+    const hiddenFrame = evalWith({
+      focusBadgeMode: 'name',
+      slideOverrides: {
+        s1: { showFocusBadge: false },
+      },
+    });
+    const hiddenLavia = hiddenFrame.players.find((p) => p.id === 'lavia');
+    expect(hiddenLavia?.highlightRing).toBe(true);
+    expect(hiddenLavia?.focusBadgeLabel).toBeUndefined();
+  });
+
+  it('shortens arrow start away from sourcePlayerId center', () => {
+    const phase = makeBasePhase();
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.8,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const arrow = frame.arrows.find((a) => a.id === 'arr-1');
+    const source = frame.players.find((p) => p.id === 'h1');
+    expect(arrow).toBeDefined();
+    expect(source).toBeDefined();
+
+    const match = arrow?.d.match(/^M\s+([-\d.]+)\s+([-\d.]+)/);
+    expect(match).not.toBeNull();
+    const startX = Number(match![1]);
+    const startY = Number(match![2]);
+    const distFromSource = Math.hypot(
+      startX - source!.pitchX,
+      startY - source!.pitchY,
+    );
+    expect(distFromSource).toBeGreaterThanOrEqual(2.7);
+  });
 });

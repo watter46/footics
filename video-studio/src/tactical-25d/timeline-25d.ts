@@ -16,6 +16,7 @@ import type {
 import type {
   DomainSlide,
   DomainTacticalPhase,
+  FocusBadgeMode,
   Tactical25DOverlayOverrides,
 } from '@/lib/types/tactical/domain-hierarchy';
 import {
@@ -133,6 +134,26 @@ function shortLastName(name: string): string | undefined {
   return last.slice(0, 10);
 }
 
+export function resolveFocusBadgeLabel(
+  player: PitchPlayer,
+  mode: FocusBadgeMode,
+): string | undefined {
+  const lastName =
+    player.name !== undefined ? shortLastName(player.name) : undefined;
+  const shirtNo =
+    player.shirtNo !== undefined && player.shirtNo !== ''
+      ? String(player.shirtNo)
+      : undefined;
+  if (mode === 'shirtNo') {
+    return shirtNo ?? lastName;
+  }
+  if (mode === 'number_and_name') {
+    if (shirtNo && lastName) return `#${shirtNo} ${lastName}`;
+    return lastName ?? shirtNo;
+  }
+  return lastName ?? shirtNo;
+}
+
 export interface ResolvedCallout25D {
   readonly id: string;
   readonly lines: readonly string[];
@@ -180,6 +201,7 @@ const FADE_ARROW_SEC = 0.25;
 const FADE_CALLOUT_SEC = 0.25;
 const CALLOUT_SLIDE_UP_DURATION_SEC = 0.3;
 const CALLOUT_SLIDE_UP_PX = 12;
+const ARROW_START_MARGIN = 2.8;
 const ARROW_SHORTEN_DIST = 3.2;
 const ARROW_NEAR_PLAYER_DIST = 5.0;
 
@@ -298,6 +320,16 @@ function mergeAcrossConsecutiveSlides<T extends { readonly id: string }>(
   }
 
   return result;
+}
+
+function shouldShortenArrowStart(
+  arrow: DomainArrowAnnotation,
+  pitchPlayersById: ReadonlyMap<string, PitchLocalPoint>,
+): boolean {
+  return (
+    arrow.sourcePlayerId !== undefined &&
+    pitchPlayersById.has(arrow.sourcePlayerId)
+  );
 }
 
 function shouldShortenArrowEnd(
@@ -652,6 +684,9 @@ export function evaluate25DFrame(
     const cp = a.controlPoint
       ? screenNormToPitchLocal(a.controlPoint, aspectRatio)
       : undefined;
+    const shortenStartDist = shouldShortenArrowStart(a, pitchPlayersById)
+      ? ARROW_START_MARGIN
+      : 0;
     const shortenEndDist = shouldShortenArrowEnd(
       a,
       pts[pts.length - 1],
@@ -667,6 +702,7 @@ export function evaluate25DFrame(
       arrowType: a.arrowType,
       progress,
       shortenEndDist,
+      shortenStartDist,
     });
 
     arrows.push({
@@ -685,6 +721,17 @@ export function evaluate25DFrame(
   }
 
   // Players (screenY ascending Z-sort)
+  const activeSpan =
+    spans.find((s) => timeSec >= s.startSec && timeSec <= s.endSec) ??
+    spans[spans.length - 1];
+  const activeSlideId = activeSpan?.slide.id ?? timelineFrame.slide.id;
+  const slideOverride = activeSlideId
+    ? overlayOverrides?.slideOverrides?.[activeSlideId]
+    : undefined;
+  const showFocusBadge = slideOverride?.showFocusBadge ?? true;
+  const focusBadgeMode: FocusBadgeMode =
+    slideOverride?.focusBadgeMode ?? overlayOverrides?.focusBadgeMode ?? 'name';
+
   const highlightedIds = new Set<string>();
   for (const p of pitchPlayers) {
     if (p.focus?.enabled === true || ringTargetPlayerIds.has(p.id)) {
@@ -702,13 +749,10 @@ export function evaluate25DFrame(
       const highlightRing = highlightedIds.has(p.id);
       const opacity =
         shouldDimNonFocus && !highlightRing ? baseOpacity * 0.8 : baseOpacity;
-      const focusBadgeLabel = highlightRing
-        ? p.shirtNo !== undefined
-          ? String(p.shirtNo)
-          : p.name !== undefined
-            ? shortLastName(p.name)
-            : undefined
-        : undefined;
+      const focusBadgeLabel =
+        highlightRing && showFocusBadge
+          ? resolveFocusBadgeLabel(p, focusBadgeMode)
+          : undefined;
       return {
         id: p.id,
         team: p.team,

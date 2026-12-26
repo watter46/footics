@@ -202,6 +202,31 @@ describe('video preset ACL passthrough', () => {
         unknownKey: [],
       }).success,
     ).toBe(false);
+
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({
+        slideOverrides: {
+          s1__beat_0a: {
+            showFocusBadge: false,
+            unknownKey: true,
+          },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts focusBadgeMode and slideOverrides on Tactical25DOverlayOverridesSchema', () => {
+    const input = {
+      focusBadgeMode: 'number_and_name' as const,
+      slideOverrides: {
+        s1__beat_0a: {
+          showFocusBadge: false,
+          focusBadgeMode: 'shirtNo' as const,
+        },
+      },
+    };
+    const parsed = Tactical25DOverlayOverridesSchema.parse(input);
+    expect(parsed).toEqual(input);
   });
 
   it('keeps legacy JSON and share payloads without new fields valid with undefined values', () => {

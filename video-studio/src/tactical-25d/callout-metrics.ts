@@ -15,7 +15,7 @@ export interface EstimatedCalloutCardBox {
   readonly halfHeightPx: number;
 }
 
-function measureLineEmWidth(line: string): number {
+export function measureLineEmWidth(line: string): number {
   let widthEm = 0;
   for (const ch of line) {
     const code = ch.codePointAt(0) ?? 0;

@@ -97,6 +97,23 @@ export type Tactical25DLineGroupOverride = Readonly<
   z.infer<typeof Tactical25DLineGroupOverrideSchema>
 >;
 
+export const FocusBadgeModeSchema = z.enum([
+  'name',
+  'shirtNo',
+  'number_and_name',
+]);
+export type FocusBadgeMode = z.infer<typeof FocusBadgeModeSchema>;
+
+export const Tactical25DBeatDisplayOverrideSchema = z
+  .object({
+    showFocusBadge: z.boolean().optional(),
+    focusBadgeMode: FocusBadgeModeSchema.optional(),
+  })
+  .strict();
+export type Tactical25DBeatDisplayOverride = Readonly<
+  z.infer<typeof Tactical25DBeatDisplayOverrideSchema>
+>;
+
 export const Tactical25DOverlayOverridesSchema = z
   .object({
     camera: z.array(Tactical25DCameraKeyframeOverrideSchema).min(1).optional(),
@@ -109,6 +126,10 @@ export const Tactical25DOverlayOverridesSchema = z
       .optional(),
     zoneTimings: z
       .record(z.string(), Tactical25DTimingOverrideSchema)
+      .optional(),
+    focusBadgeMode: FocusBadgeModeSchema.optional(),
+    slideOverrides: z
+      .record(z.string(), Tactical25DBeatDisplayOverrideSchema)
       .optional(),
   })
   .strict();

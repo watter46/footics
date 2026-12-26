@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import {
+  FocusBadgeModeSchema,
   Tactical25DOverlayOverridesSchema,
   VideoBrandMarkSchema,
   VideoCameraPresetSchema,
@@ -104,6 +105,8 @@ export const Ai25DSlidePatchSchema = z
     zones: z.array(Ai25DZonePatchSchema).max(2).optional(),
     focusPlayerIds: z.array(z.string().min(1)).optional(),
     connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
+    showFocusBadge: z.boolean().optional(),
+    focusBadgeMode: FocusBadgeModeSchema.optional(),
   })
   .strict();
 export type Ai25DSlidePatch = Readonly<z.infer<typeof Ai25DSlidePatchSchema>>;
@@ -122,6 +125,7 @@ export const Ai25DBeatPatchSchema = z
     connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
     camera: Ai25DBeatCameraSchema.optional(),
     showFocusBadge: z.boolean().optional(),
+    focusBadgeMode: FocusBadgeModeSchema.optional(),
   })
   .strict();
 export type Ai25DBeatPatch = Readonly<z.infer<typeof Ai25DBeatPatchSchema>>;
@@ -131,6 +135,7 @@ export const Ai25DPatchSchema = z
     cameraPreset: VideoCameraPresetSchema.optional(),
     autoSlideLabelCard: z.boolean().optional(),
     brand: VideoBrandMarkSchema.optional(),
+    focusBadgeMode: FocusBadgeModeSchema.optional(),
     beats: z.array(Ai25DBeatPatchSchema).min(1).optional(),
     slides: z.array(Ai25DSlidePatchSchema).optional(),
     overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),

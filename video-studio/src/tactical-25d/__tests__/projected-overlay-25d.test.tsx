@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ProjectedOverlay25D } from '../ProjectedOverlay25D';
+import {
+  ProjectedOverlay25D,
+  resolveCalloutLeaderEndpoint,
+  resolveFocusBadgeLayouts,
+} from '../ProjectedOverlay25D';
 import { BLUE_CHARCOAL_V2_PALETTE } from '../palette';
 import type { Evaluated25DFrame } from '../timeline-25d';
 
@@ -136,5 +140,158 @@ describe('ProjectedOverlay25D', () => {
 
     expect(html).not.toContain('data-focus-badge=');
     expect(html).not.toContain('url(#focus-spotlight-25d)');
+  });
+
+  it('scales focus badge font-size and height with uiScale', () => {
+    const uiScale = 1.0547;
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          layout: {
+            width: 1080,
+            height: 1350,
+            uiScale,
+            pitchRect: { x: 0, y: 0, width: 1000, height: 700 },
+            centerX: 540,
+            centerY: 675,
+            perspectivePx: 1400,
+          } as Evaluated25DFrame['layout'],
+          players: [
+            {
+              id: 'p-lavia',
+              team: 'home',
+              shirtNo: '45',
+              pitchX: 50,
+              pitchY: 50,
+              screenX: 540,
+              screenY: 600,
+              depthScale: 1,
+              highlightRing: true,
+              focusBadgeLabel: 'ラヴィア',
+              opacity: 1,
+            },
+          ],
+        })}
+      />,
+    );
+
+    const badgeMatch = html.match(
+      /<g data-focus-badge="ラヴィア"[^>]*>([\s\S]*?)<\/g>/,
+    );
+    expect(badgeMatch).not.toBeNull();
+    const rectHMatch = badgeMatch?.[1].match(/height="([^"]+)"/);
+    const fontSizeMatch = badgeMatch?.[1].match(/font-size="([^"]+)"/);
+    expect(Number(fontSizeMatch?.[1])).toBeCloseTo(19 * uiScale, 3);
+    expect(Number(rectHMatch?.[1])).toBeCloseTo(26 * uiScale, 3);
+  });
+
+  it('separates colliding focus badges vertically in resolveFocusBadgeLayouts', () => {
+    const uiScale = 1;
+    const layouts = resolveFocusBadgeLayouts(
+      [
+        {
+          id: 'p1',
+          team: 'home',
+          shirtNo: '45',
+          pitchX: 50,
+          pitchY: 50,
+          screenX: 500,
+          screenY: 600,
+          depthScale: 1,
+          highlightRing: true,
+          focusBadgeLabel: 'Lavia',
+          opacity: 1,
+        },
+        {
+          id: 'p2',
+          team: 'home',
+          shirtNo: '20',
+          pitchX: 52,
+          pitchY: 50,
+          screenX: 525,
+          screenY: 600,
+          depthScale: 1,
+          highlightRing: true,
+          focusBadgeLabel: 'Palmer',
+          opacity: 1,
+        },
+      ],
+      uiScale,
+      1080,
+    );
+
+    const box1 = layouts.get('p1');
+    const box2 = layouts.get('p2');
+    expect(box1).toBeDefined();
+    expect(box2).toBeDefined();
+    const verticallyDisjoint =
+      (box1?.bottom ?? 0) <= (box2?.top ?? 0) ||
+      (box2?.bottom ?? 0) <= (box1?.top ?? 0);
+    expect(verticallyDisjoint).toBe(true);
+  });
+
+  it('stops upper callout leader outside focus badge box with clearance', () => {
+    const uiScale = 1;
+    const player = {
+      id: 'p1',
+      team: 'home' as const,
+      shirtNo: '45',
+      pitchX: 50,
+      pitchY: 50,
+      screenX: 500,
+      screenY: 600,
+      depthScale: 1,
+      highlightRing: true,
+      focusBadgeLabel: 'Lavia',
+      opacity: 1,
+    };
+    const layouts = resolveFocusBadgeLayouts([player], uiScale, 1080);
+    const badgeBox = layouts.get('p1');
+    expect(badgeBox).toBeDefined();
+
+    const endpoint = resolveCalloutLeaderEndpoint({
+      startX: 500,
+      startY: 200,
+      targetScreenX: 500,
+      targetScreenY: 600,
+      targetPlayer: player,
+      badgeBox,
+      uiScale,
+    });
+
+    expect(endpoint.y).toBeLessThanOrEqual(
+      (badgeBox?.top ?? 0) - 8 * uiScale + 0.1,
+    );
+  });
+
+  it('stops leader outside pin top when target player has no focus badge', () => {
+    const uiScale = 1;
+    const player = {
+      id: 'p3',
+      team: 'home' as const,
+      shirtNo: '10',
+      pitchX: 50,
+      pitchY: 50,
+      screenX: 500,
+      screenY: 600,
+      depthScale: 1,
+      highlightRing: true,
+      focusBadgeLabel: undefined,
+      opacity: 1,
+    };
+    const pinTop = player.screenY - 42 * player.depthScale * 0.95 * uiScale;
+
+    const endpoint = resolveCalloutLeaderEndpoint({
+      startX: 500,
+      startY: 200,
+      targetScreenX: 500,
+      targetScreenY: 600,
+      targetPlayer: player,
+      badgeBox: undefined,
+      uiScale,
+    });
+
+    expect(endpoint.y).toBeLessThanOrEqual(pinTop - 8 * uiScale + 0.1);
   });
 });

@@ -4,6 +4,7 @@ import {
   buildCatmullRomPath,
   resolveManMarkGeometry,
   shortenPolylineEnd,
+  shortenPolylineStart,
 } from '../geometry';
 import { detectPinOverlaps } from '../pin-validator';
 
@@ -184,5 +185,46 @@ describe('geometry & pin-validator', () => {
     const midExplicit = ptsExplicit[Math.floor(ptsExplicit.length / 2)];
     expect(midExplicit.x).toBeCloseTo(50, 1);
     expect(midExplicit.y).toBeCloseTo(50, 1);
+  });
+
+  it('case 6: shortenPolylineStart and buildArrowPath25D apply start margin and proportionally clamp very short arrows', () => {
+    const startTrimmed = shortenPolylineStart(
+      [
+        { x: 10, y: 50 },
+        { x: 50, y: 50 },
+      ],
+      2.8,
+    );
+    expect(startTrimmed[0].x).toBeCloseTo(12.8, 3);
+    expect(startTrimmed[startTrimmed.length - 1].x).toBeCloseTo(50, 3);
+
+    const normalArrow = buildArrowPath25D({
+      points: [
+        { x: 10, y: 50 },
+        { x: 50, y: 50 },
+      ],
+      curveType: 'straight',
+      arrowType: 'pass',
+      progress: 1,
+      shortenStartDist: 2.8,
+      shortenEndDist: 3.2,
+    });
+    const normalPts = parsePathPoints(normalArrow.d);
+    expect(normalPts[0].x).toBeCloseTo(12.8, 2);
+    expect(normalArrow.headX).toBeCloseTo(46.8, 2);
+
+    const shortArrow = buildArrowPath25D({
+      points: [
+        { x: 50, y: 50 },
+        { x: 53, y: 50 },
+      ],
+      curveType: 'straight',
+      arrowType: 'pass',
+      progress: 1,
+      shortenStartDist: 2.8,
+      shortenEndDist: 3.2,
+    });
+    const shortLen = polylineLength(parsePathPoints(shortArrow.d));
+    expect(shortLen).toBeGreaterThanOrEqual(0.8);
   });
 });

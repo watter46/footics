@@ -17,7 +17,11 @@ import type {
   DomainCallout,
   DomainZoneAnnotation,
 } from '@/lib/types/tactical/domain-entities';
-import type { Tactical25DCameraKeyframeOverride } from '@/lib/types/tactical/domain-hierarchy';
+import type {
+  FocusBadgeMode,
+  Tactical25DBeatDisplayOverride,
+  Tactical25DCameraKeyframeOverride,
+} from '@/lib/types/tactical/domain-hierarchy';
 import {
   type ConnectLine,
   ConnectLineSchema,
@@ -584,6 +588,8 @@ export function applyAndValidateAi25DPatch(
       readonly fromPlayerId: string;
       readonly toPlayerId: string;
     }[];
+    readonly showFocusBadge?: boolean;
+    readonly focusBadgeMode?: FocusBadgeMode;
   }
 
   const isBeatsMode = patch.beats !== undefined;
@@ -615,6 +621,8 @@ export function applyAndValidateAi25DPatch(
         zones: beat.zones ?? [],
         focusPlayerIds: beat.focusPlayerIds ?? [],
         connectLines: beat.connectLines ?? [],
+        showFocusBadge: beat.showFocusBadge,
+        focusBadgeMode: beat.focusBadgeMode,
       });
     }
   } else {
@@ -627,6 +635,8 @@ export function applyAndValidateAi25DPatch(
         zones: slidePatch.zones ?? [],
         focusPlayerIds: slidePatch.focusPlayerIds ?? [],
         connectLines: slidePatch.connectLines ?? [],
+        showFocusBadge: slidePatch.showFocusBadge,
+        focusBadgeMode: slidePatch.focusBadgeMode,
       });
     }
   }
@@ -839,6 +849,57 @@ export function applyAndValidateAi25DPatch(
   };
   let nextOverlayOverrides =
     patch.overlayOverrides ?? basePayload.overlayOverrides;
+
+  let collectedSlideOverrides: Record<
+    string,
+    Tactical25DBeatDisplayOverride
+  > | null = null;
+  for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+    const entry = entries[entryIdx];
+    if (
+      entry.showFocusBadge === undefined &&
+      entry.focusBadgeMode === undefined
+    ) {
+      continue;
+    }
+    const targetIdx = isBeatsMode ? entryIdx : entry.sourceSlideIndex;
+    const scene = nextScenes[targetIdx];
+    const sceneId =
+      typeof scene.id === 'string' && scene.id.length > 0
+        ? scene.id
+        : `slide-${targetIdx}`;
+    if (scene.id !== sceneId) {
+      nextScenes[targetIdx] = { ...scene, id: sceneId };
+    }
+    const baseEntryOverride = nextOverlayOverrides?.slideOverrides?.[sceneId];
+    const mergedEntry: Tactical25DBeatDisplayOverride = {
+      ...baseEntryOverride,
+      ...(entry.showFocusBadge !== undefined
+        ? { showFocusBadge: entry.showFocusBadge }
+        : {}),
+      ...(entry.focusBadgeMode !== undefined
+        ? { focusBadgeMode: entry.focusBadgeMode }
+        : {}),
+    };
+    if (!collectedSlideOverrides) {
+      collectedSlideOverrides = {
+        ...nextOverlayOverrides?.slideOverrides,
+      };
+    }
+    collectedSlideOverrides[sceneId] = mergedEntry;
+  }
+
+  if (patch.focusBadgeMode !== undefined || collectedSlideOverrides !== null) {
+    nextOverlayOverrides = {
+      ...nextOverlayOverrides,
+      ...(patch.focusBadgeMode !== undefined
+        ? { focusBadgeMode: patch.focusBadgeMode }
+        : {}),
+      ...(collectedSlideOverrides !== null
+        ? { slideOverrides: collectedSlideOverrides }
+        : {}),
+    };
+  }
 
   const shouldExpandBeatCamera =
     isBeatsMode &&
