@@ -44,6 +44,11 @@ function createBaseFrame(
     activeSlideLabel: undefined,
     activeSlideId: 's1',
     phaseProgress: 0.5,
+    beatProgress: {
+      totalBeats: 1,
+      activeBeatIndex: 0,
+      activeBeatProgress: 0.5,
+    },
     ...overrides,
   } as unknown as Evaluated25DFrame;
 }

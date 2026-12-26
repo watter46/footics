@@ -5,13 +5,96 @@ import { CalloutCards25D } from './tactical-25d/CalloutCards25D';
 import { useTactical25DFonts } from './tactical-25d/fonts';
 import { PitchSurface25D } from './tactical-25d/PitchSurface25D';
 import { ProjectedOverlay25D } from './tactical-25d/ProjectedOverlay25D';
-import { getTactical25DPalette } from './tactical-25d/palette';
+import {
+  getTactical25DPalette,
+  type Tactical25DPalette,
+} from './tactical-25d/palette';
 import { validatePhasePinDistances } from './tactical-25d/pin-validator';
-import { evaluate25DFrame } from './tactical-25d/timeline-25d';
+import {
+  evaluate25DFrame,
+  type ResolvedBeatProgress25D,
+} from './tactical-25d/timeline-25d';
 import {
   resolveTacticalVideoMetadata,
   type TacticalVideoProps,
 } from './tactical-video-adapter';
+
+export function BeatProgressBar25D(props: {
+  readonly beatProgress: ResolvedBeatProgress25D;
+  readonly palette: Tactical25DPalette;
+  readonly uiScale: number;
+}): React.JSX.Element | null {
+  const { beatProgress, palette, uiScale } = props;
+  if (beatProgress.totalBeats < 1) {
+    return null;
+  }
+
+  const top = Math.round(16 * uiScale);
+  const side = Math.round(44 * uiScale);
+  const height = Math.max(3, Math.round(4 * uiScale));
+  const gap = Math.max(4, Math.round(8 * uiScale));
+  const borderRadius = Math.max(2, Math.round(height / 2));
+
+  return (
+    <div
+      data-beat-progress-bar="true"
+      style={{
+        position: 'absolute',
+        top,
+        left: side,
+        right: side,
+        display: 'flex',
+        flexDirection: 'row',
+        gap,
+        pointerEvents: 'none',
+      }}
+    >
+      {Array.from({ length: beatProgress.totalBeats }, (_, idx) => {
+        const isCompleted = idx < beatProgress.activeBeatIndex;
+        const isActive = idx === beatProgress.activeBeatIndex;
+        const fillPercent = isActive
+          ? Math.round(
+              Math.max(0, Math.min(1, beatProgress.activeBeatProgress)) * 100,
+            )
+          : 0;
+
+        return (
+          <div
+            key={`beat-seg-${idx}`}
+            data-beat-segment={
+              isCompleted ? 'completed' : isActive ? 'active' : 'upcoming'
+            }
+            style={{
+              position: 'relative',
+              flex: 1,
+              height,
+              borderRadius,
+              overflow: 'hidden',
+              backgroundColor: isCompleted
+                ? 'rgba(248,250,252,0.85)'
+                : 'rgba(226,232,240,0.22)',
+            }}
+          >
+            {isActive ? (
+              <div
+                data-beat-segment-fill="true"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  bottom: 0,
+                  width: `${fillPercent}%`,
+                  borderRadius,
+                  backgroundColor: palette.brandPrefix,
+                }}
+              />
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function TacticalBoard25DComposition(
   props: TacticalVideoProps,
@@ -65,6 +148,7 @@ export function TacticalBoard25DComposition(
   const brandFontSize = Math.round(30 * frameData.layout.uiScale);
   const brandPaddingTop = Math.round(36 * frameData.layout.uiScale);
   const brandPaddingRight = Math.round(44 * frameData.layout.uiScale);
+  const showProgressBar = meta.overlayOverrides?.showProgressBar ?? true;
 
   return (
     <AbsoluteFill
@@ -80,6 +164,13 @@ export function TacticalBoard25DComposition(
           pointerEvents: 'none',
         }}
       />
+      {showProgressBar && frameData.beatProgress.totalBeats >= 1 ? (
+        <BeatProgressBar25D
+          beatProgress={frameData.beatProgress}
+          palette={palette}
+          uiScale={frameData.layout.uiScale}
+        />
+      ) : null}
       {meta.brand.showCornerLogo ? (
         <div
           style={{

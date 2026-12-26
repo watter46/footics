@@ -168,6 +168,12 @@ export function resolveFocusBadgeLabel(
   return lastName ?? shirtNo;
 }
 
+export interface ResolvedBeatProgress25D {
+  readonly totalBeats: number;
+  readonly activeBeatIndex: number;
+  readonly activeBeatProgress: number;
+}
+
 export interface ResolvedCallout25D {
   readonly id: string;
   readonly lines: readonly string[];
@@ -198,6 +204,52 @@ export interface Evaluated25DFrame {
   readonly players: readonly ResolvedPlayerPin25D[];
   readonly ball: ResolvedBall25D | null;
   readonly callouts: readonly ResolvedCallout25D[];
+  readonly beatProgress: ResolvedBeatProgress25D;
+}
+
+function resolveBeatProgress25D(
+  spans: readonly SlideSpan[],
+  timeSec: number,
+): ResolvedBeatProgress25D {
+  if (spans.length === 0) {
+    return {
+      totalBeats: 0,
+      activeBeatIndex: 0,
+      activeBeatProgress: 0,
+    };
+  }
+  const first = spans[0];
+  if (timeSec < first.startSec) {
+    return {
+      totalBeats: spans.length,
+      activeBeatIndex: 0,
+      activeBeatProgress: 0,
+    };
+  }
+  const lastIndex = spans.length - 1;
+  const last = spans[lastIndex];
+  if (timeSec >= last.endSec) {
+    return {
+      totalBeats: spans.length,
+      activeBeatIndex: lastIndex,
+      activeBeatProgress: 1,
+    };
+  }
+  const activeIdx = spans.findIndex(
+    (s) => timeSec >= s.startSec && timeSec < s.endSec,
+  );
+  const idx = activeIdx >= 0 ? activeIdx : lastIndex;
+  const span = spans[idx];
+  const duration = Math.max(0.001, span.endSec - span.startSec);
+  const progress = Math.max(
+    0,
+    Math.min(1, (timeSec - span.startSec) / duration),
+  );
+  return {
+    totalBeats: spans.length,
+    activeBeatIndex: idx,
+    activeBeatProgress: progress,
+  };
 }
 
 interface SlideSpan {
@@ -1024,6 +1076,8 @@ export function evaluate25DFrame(
     };
   }
 
+  const beatProgress = resolveBeatProgress25D(spans, timeSec);
+
   return {
     timeSec,
     layout,
@@ -1040,5 +1094,6 @@ export function evaluate25DFrame(
     players,
     ball,
     callouts,
+    beatProgress,
   };
 }

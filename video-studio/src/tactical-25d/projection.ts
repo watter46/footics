@@ -35,6 +35,7 @@ export interface PitchLayout25D {
   readonly perspective: number;
   readonly uiScale: number;
   readonly isHorizontal: boolean;
+  readonly defaultTyOffset: number;
 }
 
 export interface ProjectedPoint25D {
@@ -141,6 +142,7 @@ export function resolvePitchLayout25D(
 
   let pitchW: number;
   let pitchH: number;
+  let defaultTyOffset = 16;
 
   if (isHorizontal) {
     pitchH = height * 0.58;
@@ -148,8 +150,12 @@ export function resolvePitchLayout25D(
   } else if (aspectRatio === '9:16') {
     pitchW = 520 * uiScale;
     pitchH = 780 * uiScale;
+  } else if (aspectRatio === '4:5') {
+    pitchH = height * 0.7;
+    pitchW = pitchH * (2 / 3);
+    defaultTyOffset = 72;
   } else {
-    // '4:5' and '1:1'
+    // '1:1'
     pitchH = height * 0.62;
     pitchW = pitchH * (2 / 3);
   }
@@ -162,6 +168,7 @@ export function resolvePitchLayout25D(
     perspective: 1100 * uiScale,
     uiScale,
     isHorizontal,
+    defaultTyOffset,
   };
 }
 
@@ -276,7 +283,7 @@ export function sampleCamera25D(params: {
       rotateZ: 0,
       scale: 0.98,
       tx: 0,
-      ty: 16 * uiScale,
+      ty: layout.defaultTyOffset * uiScale,
     };
   }
 
@@ -295,7 +302,7 @@ export function sampleCamera25D(params: {
         : dir.yaw - 90,
       scale: Math.max(0.4, Math.min(2.5, 0.98 * dir.zoom)),
       tx: dir.panX * uiScale,
-      ty: (16 + dir.panY) * uiScale,
+      ty: (layout.defaultTyOffset + dir.panY) * uiScale,
     };
   }
 
@@ -305,16 +312,52 @@ export function sampleCamera25D(params: {
   const midRatio = 0.1875;
 
   const kf0: Camera25DState = isHorizontal
-    ? { rotateX: 46, rotateZ: -8, scale: 1.08, tx: 0, ty: 24 * uiScale }
-    : { rotateX: 54, rotateZ: -20, scale: 1.08, tx: 0, ty: 24 * uiScale };
+    ? {
+        rotateX: 46,
+        rotateZ: -8,
+        scale: 1.08,
+        tx: 0,
+        ty: (layout.defaultTyOffset + 8) * uiScale,
+      }
+    : {
+        rotateX: 54,
+        rotateZ: -20,
+        scale: 1.08,
+        tx: 0,
+        ty: (layout.defaultTyOffset + 8) * uiScale,
+      };
 
   const kf1: Camera25DState = isHorizontal
-    ? { rotateX: 38, rotateZ: 0, scale: 0.98, tx: 0, ty: 18 * uiScale }
-    : { rotateX: 43, rotateZ: -1, scale: 0.98, tx: 0, ty: 18 * uiScale };
+    ? {
+        rotateX: 38,
+        rotateZ: 0,
+        scale: 0.98,
+        tx: 0,
+        ty: (layout.defaultTyOffset + 2) * uiScale,
+      }
+    : {
+        rotateX: 43,
+        rotateZ: -1,
+        scale: 0.98,
+        tx: 0,
+        ty: (layout.defaultTyOffset + 2) * uiScale,
+      };
 
   const kf2: Camera25DState = isHorizontal
-    ? { rotateX: 35, rotateZ: 4, scale: 0.96, tx: 0, ty: 14 * uiScale }
-    : { rotateX: 39, rotateZ: 9, scale: 0.96, tx: 0, ty: 14 * uiScale };
+    ? {
+        rotateX: 35,
+        rotateZ: 4,
+        scale: 0.96,
+        tx: 0,
+        ty: (layout.defaultTyOffset - 2) * uiScale,
+      }
+    : {
+        rotateX: 39,
+        rotateZ: 9,
+        scale: 0.96,
+        tx: 0,
+        ty: (layout.defaultTyOffset - 2) * uiScale,
+      };
 
   if (ratio <= midRatio) {
     const t = easeInOutCubic(ratio / midRatio);
@@ -363,7 +406,7 @@ export function resolveBeatCameraKeyframe(params: {
 
   const uiScale = layout.uiScale;
   const rawTx = -(x2 * scale) / uiScale;
-  const rawTy = (16 * uiScale - y2 * scale) / uiScale;
+  const rawTy = (layout.defaultTyOffset * uiScale - y2 * scale) / uiScale;
 
   return {
     timeSec,

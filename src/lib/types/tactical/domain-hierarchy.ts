@@ -132,6 +132,7 @@ export const Tactical25DOverlayOverridesSchema = z
       .optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
+    showProgressBar: z.boolean().optional(),
     slideOverrides: z
       .record(z.string(), Tactical25DBeatDisplayOverrideSchema)
       .optional(),

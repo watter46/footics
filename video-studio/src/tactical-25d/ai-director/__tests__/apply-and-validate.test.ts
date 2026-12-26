@@ -1222,4 +1222,25 @@ describe('applyAndValidateAi25DPatch', () => {
     });
     expect(arrowTimings?.['arr-explicit']).toEqual(explicitTiming);
   });
+
+  it('wires patch.showProgressBar into overlayOverrides and preserves existing value when omitted', () => {
+    const base = createBasePayload('4:5', {
+      overlayOverrides: { showProgressBar: false },
+    });
+
+    const explicitFalse = applyAndValidateAi25DPatch(createBasePayload('4:5'), {
+      showProgressBar: false,
+      slides: [{ slideIndex: 0 }],
+    });
+    expect(explicitFalse.ok).toBe(true);
+    expect(explicitFalse.payload?.overlayOverrides?.showProgressBar).toBe(
+      false,
+    );
+
+    const preserved = applyAndValidateAi25DPatch(base, {
+      slides: [{ slideIndex: 0 }],
+    });
+    expect(preserved.ok).toBe(true);
+    expect(preserved.payload?.overlayOverrides?.showProgressBar).toBe(false);
+  });
 });

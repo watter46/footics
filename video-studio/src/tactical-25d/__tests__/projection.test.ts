@@ -277,4 +277,56 @@ describe('projection', () => {
       Math.abs(projected.sy - (layout.height / 2 + 16 * layout.uiScale)),
     ).toBeLessThan(15);
   });
+
+  it('case 8: 4:5 vertical layout uses pitchH=0.70*height and defaultTyOffset=72 while other ratios keep 16', () => {
+    const layout45 = resolvePitchLayout25D(1080, 1350, '4:5');
+    expect(layout45.pitchH).toBe(945);
+    expect(layout45.pitchW).toBe(630);
+    expect(layout45.defaultTyOffset).toBe(72);
+
+    const phase45 = makeMinimalPhase('4:5');
+    const staticCam45 = sampleCamera25D({
+      timeSec: 0,
+      totalSec: 8,
+      cameraPreset: 'static_tilt',
+      layout: layout45,
+      phase: phase45,
+    });
+    const top45 = projectPitchToScreen({ x: 50, y: 0 }, staticCam45, layout45);
+    const bot45 = projectPitchToScreen(
+      { x: 50, y: 100 },
+      staticCam45,
+      layout45,
+    );
+    expect(top45.sy / layout45.height).toBeGreaterThanOrEqual(0.3);
+    expect(top45.sy / layout45.height).toBeLessThanOrEqual(0.38);
+    expect(
+      (layout45.height - bot45.sy) / layout45.height,
+    ).toBeGreaterThanOrEqual(0.05);
+    expect((layout45.height - bot45.sy) / layout45.height).toBeLessThanOrEqual(
+      0.1,
+    );
+
+    const topDownKf = resolveBeatCameraKeyframe({
+      timeSec: 0,
+      camera: { tilt: 0 },
+      layout: layout45,
+    });
+    const topDownCam = sampleCamera25D({
+      timeSec: 0,
+      totalSec: 8,
+      cameraPreset: 'static_tilt',
+      layout: layout45,
+      phase: phase45,
+      cameraOverrides: [topDownKf],
+    });
+    const tdTop = projectPitchToScreen({ x: 50, y: 0 }, topDownCam, layout45);
+    const tdBot = projectPitchToScreen({ x: 50, y: 100 }, topDownCam, layout45);
+    expect(tdTop.sy).toBeGreaterThanOrEqual(0);
+    expect(tdBot.sy).toBeLessThanOrEqual(layout45.height);
+
+    expect(resolvePitchLayout25D(720, 1280, '9:16').defaultTyOffset).toBe(16);
+    expect(resolvePitchLayout25D(1280, 720, '16:9').defaultTyOffset).toBe(16);
+    expect(resolvePitchLayout25D(1080, 1080, '1:1').defaultTyOffset).toBe(16);
+  });
 });

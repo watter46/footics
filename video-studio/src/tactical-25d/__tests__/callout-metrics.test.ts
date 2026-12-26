@@ -4,6 +4,8 @@ import {
   CALLOUT_CARD_LINE_HEIGHT,
   computeCalloutCardHalfHeight,
   estimateCalloutCardBox,
+  parseCalloutLineSegments,
+  stripCalloutEmphasisMarkers,
 } from '../callout-metrics';
 
 const CANVAS_WIDTH_4_5 = 1080;
@@ -59,5 +61,37 @@ describe('callout-metrics', () => {
       CANVAS_WIDTH_4_5,
     );
     expect(box.widthPx).toBeCloseTo(CANVAS_WIDTH_4_5 * 0.82, 6);
+  });
+
+  it('parses emphasis markers into highlighted and plain segments', () => {
+    expect(parseCalloutLineSegments('**ラヴィア**が中央で受ける')).toEqual([
+      { text: 'ラヴィア', highlighted: true },
+      { text: 'が中央で受ける', highlighted: false },
+    ]);
+    expect(parseCalloutLineSegments('**A**と**B**')).toEqual([
+      { text: 'A', highlighted: true },
+      { text: 'と', highlighted: false },
+      { text: 'B', highlighted: true },
+    ]);
+    expect(parseCalloutLineSegments('**途中')).toEqual([
+      { text: '**途中', highlighted: false },
+    ]);
+    expect(stripCalloutEmphasisMarkers('**ラヴィア**反転')).toBe(
+      'ラヴィア反転',
+    );
+  });
+
+  it('excludes emphasis markers from card width estimation', () => {
+    const withMarkers = estimateCalloutCardBox(
+      ['**ラヴィア**反転'],
+      1.05,
+      CANVAS_WIDTH_4_5,
+    );
+    const plain = estimateCalloutCardBox(
+      ['ラヴィア反転'],
+      1.05,
+      CANVAS_WIDTH_4_5,
+    );
+    expect(withMarkers.widthPx).toBe(plain.widthPx);
   });
 });

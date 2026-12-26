@@ -29,6 +29,8 @@ export interface Tactical25DPalette {
   readonly lineGroupOpacity: number;
   readonly cardBg: string;
   readonly cardTextStructure: string;
+  readonly cardAccentStructure: string;
+  readonly cardAccentTrigger: string;
   readonly triggerPrimary: string;
   readonly triggerGlow: string;
   readonly arrowPass: string;
@@ -74,6 +76,8 @@ export const BLUE_CHARCOAL_V2_PALETTE: Tactical25DPalette = {
   lineGroupOpacity: 0.58,
   cardBg: 'rgba(9,10,14,0.94)',
   cardTextStructure: '#F8FAFC',
+  cardAccentStructure: '#38BDF8',
+  cardAccentTrigger: '#FBFF00',
   triggerPrimary: '#FBFF00',
   triggerGlow: 'rgba(251,255,0,0.50)',
   arrowPass: '#F8FAFC',

@@ -6,6 +6,7 @@ import {
   CALLOUT_CARD_LINE_HEIGHT,
   CALLOUT_CARD_PADDING_X,
   CALLOUT_CARD_PADDING_Y,
+  parseCalloutLineSegments,
 } from './callout-metrics';
 import type { Tactical25DPalette } from './palette';
 import type { ResolvedCallout25D } from './timeline-25d';
@@ -40,15 +41,27 @@ export function CalloutCards25D({
     >
       {callouts.map((callout) => {
         const isTrigger = callout.phase === 'trigger';
+        const parsedLines = callout.lines.map((line) =>
+          parseCalloutLineSegments(line),
+        );
+        const hasEmphasis = parsedLines.some((segments) =>
+          segments.some((segment) => segment.highlighted),
+        );
+        const accentColor = isTrigger
+          ? palette.cardAccentTrigger
+          : palette.cardAccentStructure;
         const borderColor = isTrigger
           ? palette.triggerPrimary
           : palette.structurePrimary;
-        const textColor = isTrigger
-          ? palette.triggerPrimary
-          : palette.cardTextStructure;
+        const textColor =
+          isTrigger && !hasEmphasis
+            ? palette.triggerPrimary
+            : palette.cardTextStructure;
         const glowColor = isTrigger
           ? palette.triggerGlow
           : palette.structureGlow;
+        const accentBarWidth = 4 * uiScale;
+        const accentBarInsetY = 6 * uiScale;
 
         return (
           <div
@@ -76,14 +89,45 @@ export function CalloutCards25D({
               opacity: callout.opacity,
             }}
           >
-            {callout.lines.map((line, index) => (
+            <div
+              data-callout-accent-bar="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: accentBarInsetY,
+                bottom: accentBarInsetY,
+                width: accentBarWidth,
+                borderRadius: 2 * uiScale,
+                backgroundColor: accentColor,
+              }}
+            />
+            {parsedLines.map((segments, index) => (
               <div
                 key={`${callout.id}-line-${index}`}
                 style={{
                   lineHeight: `${lineHeight}px`,
                 }}
               >
-                {line}
+                {segments.map((segment, segmentIndex) =>
+                  segment.highlighted ? (
+                    <span
+                      key={`${callout.id}-line-${index}-seg-${segmentIndex}`}
+                      data-callout-emphasis="true"
+                      style={{
+                        color: accentColor,
+                        fontWeight: 900,
+                      }}
+                    >
+                      {segment.text}
+                    </span>
+                  ) : (
+                    <span
+                      key={`${callout.id}-line-${index}-seg-${segmentIndex}`}
+                    >
+                      {segment.text}
+                    </span>
+                  ),
+                )}
               </div>
             ))}
           </div>

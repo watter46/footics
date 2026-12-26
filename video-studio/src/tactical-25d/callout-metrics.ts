@@ -15,9 +15,58 @@ export interface EstimatedCalloutCardBox {
   readonly halfHeightPx: number;
 }
 
+export interface CalloutTextSegment {
+  readonly text: string;
+  readonly highlighted: boolean;
+}
+
+const CALLOUT_EMPHASIS_PATTERN = /\*\*([^*]+)\*\*/g;
+
+export function parseCalloutLineSegments(
+  line: string,
+): readonly CalloutTextSegment[] {
+  const segments: CalloutTextSegment[] = [];
+  CALLOUT_EMPHASIS_PATTERN.lastIndex = 0;
+  let lastIndex = 0;
+  for (
+    let match = CALLOUT_EMPHASIS_PATTERN.exec(line);
+    match !== null;
+    match = CALLOUT_EMPHASIS_PATTERN.exec(line)
+  ) {
+    if (match.index > lastIndex) {
+      segments.push({
+        text: line.slice(lastIndex, match.index),
+        highlighted: false,
+      });
+    }
+    const inner = match[1];
+    if (inner.length > 0) {
+      segments.push({
+        text: inner,
+        highlighted: true,
+      });
+    }
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < line.length) {
+    segments.push({
+      text: line.slice(lastIndex),
+      highlighted: false,
+    });
+  }
+  return segments;
+}
+
+export function stripCalloutEmphasisMarkers(line: string): string {
+  return parseCalloutLineSegments(line)
+    .map((segment) => segment.text)
+    .join('');
+}
+
 export function measureLineEmWidth(line: string): number {
+  const visibleLine = stripCalloutEmphasisMarkers(line);
   let widthEm = 0;
-  for (const ch of line) {
+  for (const ch of visibleLine) {
     const code = ch.codePointAt(0) ?? 0;
     const isHalfWidth = code <= 0x7f || (code >= 0xff61 && code <= 0xff9f);
     widthEm += isHalfWidth ? 0.58 : 1.0;

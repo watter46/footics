@@ -927,4 +927,67 @@ describe('evaluate25DFrame', () => {
     expect(frame.arrows[0]?.isLofted).toBe(false);
     expect(frame.loftedArrows).toHaveLength(0);
   });
+
+  it('computes beatProgress across 3 beat spans', () => {
+    const base = makeBasePhase();
+    const s0 = {
+      ...base.slides[0],
+      id: 'b0',
+      index: 0,
+      transitionDurationMs: 600,
+      pauseMs: 1200,
+    };
+    const s1 = {
+      ...base.slides[0],
+      id: 'b1',
+      index: 1,
+      transitionDurationMs: 1200,
+      pauseMs: 1200,
+    };
+    const s2 = {
+      ...base.slides[0],
+      id: 'b2',
+      index: 2,
+      transitionDurationMs: 1200,
+      pauseMs: 1200,
+    };
+    const phase = {
+      ...base,
+      slides: [s0, s1, s2],
+    };
+
+    const atBeat0Mid = evaluate25DFrame({
+      phase,
+      timeSec: 0.9,
+      totalSec: 6.6,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(atBeat0Mid.beatProgress).toEqual({
+      totalBeats: 3,
+      activeBeatIndex: 0,
+      activeBeatProgress: 0.5,
+    });
+
+    const atBeat1Mid = evaluate25DFrame({
+      phase,
+      timeSec: 3.0,
+      totalSec: 6.6,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    expect(atBeat1Mid.beatProgress).toEqual({
+      totalBeats: 3,
+      activeBeatIndex: 1,
+      activeBeatProgress: 0.5,
+    });
+  });
 });

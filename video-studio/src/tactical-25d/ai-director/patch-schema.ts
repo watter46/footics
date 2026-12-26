@@ -164,6 +164,7 @@ export const Ai25DPatchSchema = z
     brand: VideoBrandMarkSchema.optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
+    showProgressBar: z.boolean().optional(),
     beats: z.array(Ai25DBeatPatchSchema).min(1).optional(),
     slides: z.array(Ai25DSlidePatchSchema).optional(),
     overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),

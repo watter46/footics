@@ -943,6 +943,7 @@ export function applyAndValidateAi25DPatch(
   if (
     patch.focusBadgeMode !== undefined ||
     patch.dimOthersOpacity !== undefined ||
+    patch.showProgressBar !== undefined ||
     collectedSlideOverrides !== null
   ) {
     nextOverlayOverrides = {
@@ -952,6 +953,9 @@ export function applyAndValidateAi25DPatch(
         : {}),
       ...(patch.dimOthersOpacity !== undefined
         ? { dimOthersOpacity: patch.dimOthersOpacity }
+        : {}),
+      ...(patch.showProgressBar !== undefined
+        ? { showProgressBar: patch.showProgressBar }
         : {}),
       ...(collectedSlideOverrides !== null
         ? { slideOverrides: collectedSlideOverrides }
