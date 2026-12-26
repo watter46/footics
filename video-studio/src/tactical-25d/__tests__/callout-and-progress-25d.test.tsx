@@ -83,6 +83,27 @@ describe('CalloutCards25D emphasis and accent bar', () => {
     expect(html).toContain('color:#FBFF00');
     expect(html).not.toContain('data-callout-emphasis="true"');
   });
+
+  it('uses max-content width with 82% maxWidth to prevent premature line wrapping near screen edges', () => {
+    const html = renderToStaticMarkup(
+      <CalloutCards25D
+        callouts={[
+          createCallout({
+            id: 'c-right-edge',
+            screenX: 920,
+            lines: ['右端でも語中改行せず表示する'],
+          }),
+        ]}
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        uiScale={1}
+        fontFamily="sans-serif"
+      />,
+    );
+
+    expect(html).toContain('width:max-content');
+    expect(html).toContain('max-width:82%');
+    expect(html).not.toContain('width:fit-content');
+  });
 });
 
 describe('BeatProgressBar25D', () => {

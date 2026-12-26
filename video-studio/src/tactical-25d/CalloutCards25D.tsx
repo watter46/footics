@@ -71,7 +71,7 @@ export function CalloutCards25D({
               left: callout.screenX,
               top: callout.screenY + callout.slideUpOffsetPx,
               transform: 'translate(-50%, -50%)',
-              width: 'fit-content',
+              width: 'max-content',
               maxWidth: '82%',
               boxSizing: 'border-box',
               padding: `${paddingY}px ${paddingX}px`,

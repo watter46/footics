@@ -462,12 +462,21 @@ function mergeAcrossConsecutiveSlides<T extends { readonly id: string }>(
 
 function shouldShortenArrowStart(
   arrow: DomainArrowAnnotation,
+  startPitch: PitchLocalPoint,
   pitchPlayersById: ReadonlyMap<string, PitchLocalPoint>,
 ): boolean {
-  return (
-    arrow.sourcePlayerId !== undefined &&
-    pitchPlayersById.has(arrow.sourcePlayerId)
-  );
+  if (arrow.sourcePlayerId && pitchPlayersById.has(arrow.sourcePlayerId)) {
+    return true;
+  }
+  for (const pos of pitchPlayersById.values()) {
+    if (
+      Math.hypot(startPitch.x - pos.x, startPitch.y - pos.y) <=
+      ARROW_NEAR_PLAYER_DIST
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function shouldShortenArrowEnd(
@@ -775,6 +784,7 @@ export function evaluate25DFrame(
     slide.arrows.filter(isManMarkArrow),
   );
   const manMarks: ResolvedManMark25D[] = [];
+  const manMarkPlayerIds = new Set<string>();
   for (const entry of mergedManMarks) {
     const timingOverride = overlayOverrides?.arrowTimings?.[entry.id];
     const startSec = timingOverride?.startSec ?? entry.startSec;
@@ -789,6 +799,12 @@ export function evaluate25DFrame(
 
     const pts = resolveArrowPoints(entry.item, aspectRatio, pitchPlayersById);
     if (pts.length < 2) continue;
+    if (entry.item.sourcePlayerId) {
+      manMarkPlayerIds.add(entry.item.sourcePlayerId);
+    }
+    if (entry.item.targetPlayerId) {
+      manMarkPlayerIds.add(entry.item.targetPlayerId);
+    }
     manMarks.push({
       id: entry.id,
       geometry: resolveManMarkGeometry(pts[0], pts[pts.length - 1]),
@@ -823,7 +839,11 @@ export function evaluate25DFrame(
     const cp = a.controlPoint
       ? screenNormToPitchLocal(a.controlPoint, aspectRatio)
       : undefined;
-    const shortenStartDist = shouldShortenArrowStart(a, pitchPlayersById)
+    const shortenStartDist = shouldShortenArrowStart(
+      a,
+      pts[0],
+      pitchPlayersById,
+    )
       ? ARROW_START_MARGIN
       : 0;
     const shortenEndDist = shouldShortenArrowEnd(
@@ -985,7 +1005,7 @@ export function evaluate25DFrame(
       const baseOpacity = timelineFrame.playerOpacityMap[p.id]?.opacity ?? 1;
       const highlightRing = highlightedIds.has(p.id);
       const opacity =
-        shouldDimNonFocus && !highlightRing
+        shouldDimNonFocus && !highlightRing && !manMarkPlayerIds.has(p.id)
           ? p.team === 'away'
             ? Math.min(
                 baseOpacity,

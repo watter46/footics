@@ -67,7 +67,7 @@ export const BLUE_CHARCOAL_V2_PALETTE: Tactical25DPalette = {
   neutralPlayer: '#CBD5E1',
   neutralOpacity: 0.55,
   nonFocusDimOpacity: 0.38,
-  awayDimMinOpacity: 0.22,
+  awayDimMinOpacity: 0.28,
   structurePrimary: '#CBD5E1',
   structureGlow: 'rgba(226,232,240,0.18)',
   structureFill: 'rgba(226,232,240,0.05)',

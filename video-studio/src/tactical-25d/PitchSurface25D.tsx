@@ -135,9 +135,10 @@ function renderArrow(
         <path
           d={arrow.d}
           fill="none"
-          stroke="#000000"
-          strokeOpacity={0.32}
-          strokeWidth={0.62}
+          stroke={palette.arrowPass}
+          strokeOpacity={0.26}
+          strokeWidth={0.58}
+          strokeDasharray="1.8 1.4"
           strokeLinecap="round"
           strokeLinejoin="round"
         />

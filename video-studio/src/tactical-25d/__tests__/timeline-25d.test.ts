@@ -570,7 +570,7 @@ describe('evaluate25DFrame', () => {
     expect(p2?.focusBadgeLabel).toBe('Palmer');
     expect(p3?.focusBadgeLabel).toBeUndefined();
     expect(p1?.opacity).toBe(1);
-    expect(p3?.opacity).toBeCloseTo(0.22 / 0.45, 4);
+    expect(p3?.opacity).toBeCloseTo(0.28 / 0.45, 4);
   });
 
   it('applies nonFocusDimOpacity, slideOverrides/overlayOverrides dimOthersOpacity, and protects away effective floor', () => {
@@ -619,7 +619,7 @@ describe('evaluate25DFrame', () => {
         overlayOverrides,
       });
 
-    // Default 1-player focus: home 0.38, away floor 0.22 / 0.45 (effective 0.22)
+    // Default 1-player focus: home 0.38, away floor 0.28 / 0.45 (effective 0.28)
     const defaultDim = evalPhase(focusedPhase, null);
     expect(defaultDim.players.find((p) => p.id === 'h-focus')?.opacity).toBe(1);
     expect(
@@ -628,30 +628,30 @@ describe('evaluate25DFrame', () => {
     const awayDefault = defaultDim.players.find(
       (p) => p.id === 'a-dim',
     )?.opacity;
-    expect(awayDefault).toBeCloseTo(0.22 / 0.45, 4);
-    expect((awayDefault ?? 0) * 0.45).toBeCloseTo(0.22, 4);
+    expect(awayDefault).toBeCloseTo(0.28 / 0.45, 4);
+    expect((awayDefault ?? 0) * 0.45).toBeCloseTo(0.28, 4);
 
-    // slideOverrides.dimOthersOpacity = 0.6 -> home 0.6, away 0.6 (0.6 * 0.45 = 0.27 >= 0.22)
+    // slideOverrides.dimOthersOpacity = 0.7 -> home 0.7, away 0.7 (0.7 * 0.45 = 0.315 >= 0.28)
     const slideDim = evalPhase(focusedPhase, {
-      slideOverrides: { s1: { dimOthersOpacity: 0.6 } },
+      slideOverrides: { s1: { dimOthersOpacity: 0.7 } },
     });
     expect(slideDim.players.find((p) => p.id === 'h-dim')?.opacity).toBeCloseTo(
-      0.6,
+      0.7,
       4,
     );
     expect(slideDim.players.find((p) => p.id === 'a-dim')?.opacity).toBeCloseTo(
-      0.6,
+      0.7,
       4,
     );
 
-    // overlayOverrides.dimOthersOpacity = 0.2 -> home 0.2, away protected at 0.22 / 0.45
+    // overlayOverrides.dimOthersOpacity = 0.2 -> home 0.2, away protected at 0.28 / 0.45
     const strongDim = evalPhase(focusedPhase, { dimOthersOpacity: 0.2 });
     expect(
       strongDim.players.find((p) => p.id === 'h-dim')?.opacity,
     ).toBeCloseTo(0.2, 4);
     expect(
       strongDim.players.find((p) => p.id === 'a-dim')?.opacity,
-    ).toBeCloseTo(0.22 / 0.45, 4);
+    ).toBeCloseTo(0.28 / 0.45, 4);
 
     // 0 focused players + dimOthersOpacity = 0.3 -> everyone stays 1
     const zeroFocus = evalPhase(base, { dimOthersOpacity: 0.3 });
@@ -989,5 +989,162 @@ describe('evaluate25DFrame', () => {
       activeBeatIndex: 1,
       activeBeatProgress: 0.5,
     });
+  });
+
+  it('exempts active man_mark source and target players from non-focus dimming without adding focus rings', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              players: [
+                makePlayer({
+                  id: 'h-focus',
+                  team: 'home',
+                  x: 35,
+                  y: 40,
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+                makePlayer({ id: 'h-src', team: 'home', x: 50, y: 40 }),
+                makePlayer({ id: 'a-target', team: 'away', x: 50, y: 60 }),
+                makePlayer({ id: 'a-other', team: 'away', x: 70, y: 65 }),
+              ],
+              arrows: [
+                {
+                  id: 'mm-1',
+                  annotationType: 'arrow',
+                  arrowType: 'man_mark',
+                  curveType: 'straight',
+                  points: [
+                    { x: clampToScreenNorm(50), y: clampToScreenNorm(40) },
+                    { x: clampToScreenNorm(50), y: clampToScreenNorm(60) },
+                  ],
+                  color: '#f59e0b',
+                  strokeWidth: 2,
+                  dashArray: [],
+                  startMarker: 'none',
+                  endMarker: 'none',
+                  sourcePlayerId: 'h-src',
+                  targetPlayerId: 'a-target',
+                },
+              ],
+            }
+          : slide,
+      ),
+    };
+
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.5,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const src = frame.players.find((p) => p.id === 'h-src');
+    const target = frame.players.find((p) => p.id === 'a-target');
+    const other = frame.players.find((p) => p.id === 'a-other');
+
+    expect(src?.opacity).toBe(1);
+    expect(src?.highlightRing).toBe(false);
+    expect(src?.focusBadgeLabel).toBeUndefined();
+
+    expect(target?.opacity).toBe(1);
+    expect(target?.highlightRing).toBe(false);
+    expect(target?.focusBadgeLabel).toBeUndefined();
+
+    expect(other?.opacity).toBeCloseTo(0.28 / 0.45, 4);
+  });
+
+  it('shortens raw-coordinate arrow start when starting near a player pin', () => {
+    const base = makeBasePhase();
+    const rawArrow = {
+      id: 'arr-raw',
+      annotationType: 'arrow' as const,
+      arrowType: 'pass' as const,
+      curveType: 'straight' as const,
+      points: [
+        { x: clampToScreenNorm(40), y: clampToScreenNorm(40) },
+        { x: clampToScreenNorm(60), y: clampToScreenNorm(40) },
+      ],
+      color: '#ffffff',
+      strokeWidth: 3,
+      dashArray: [] as number[],
+      startMarker: 'none' as const,
+      endMarker: 'arrow' as const,
+    };
+
+    const nearPlayerPhase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              players: [makePlayer({ id: 'h1', team: 'home', x: 40, y: 40 })],
+              arrows: [rawArrow],
+            }
+          : slide,
+      ),
+    };
+    const awayPlayerPhase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              players: [makePlayer({ id: 'h1', team: 'home', x: 10, y: 90 })],
+              arrows: [rawArrow],
+            }
+          : slide,
+      ),
+    };
+
+    const nearFrame = evaluate25DFrame({
+      phase: nearPlayerPhase,
+      timeSec: 0.8,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+    const awayFrame = evaluate25DFrame({
+      phase: awayPlayerPhase,
+      timeSec: 0.8,
+      totalSec: 3.0,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const nearMatch = nearFrame.arrows
+      .find((a) => a.id === 'arr-raw')
+      ?.d.match(/^M\s+([-\d.]+)\s+([-\d.]+)/);
+    const awayMatch = awayFrame.arrows
+      .find((a) => a.id === 'arr-raw')
+      ?.d.match(/^M\s+([-\d.]+)\s+([-\d.]+)/);
+    expect(nearMatch).not.toBeNull();
+    expect(awayMatch).not.toBeNull();
+
+    const startDelta = Math.hypot(
+      Number(nearMatch![1]) - Number(awayMatch![1]),
+      Number(nearMatch![2]) - Number(awayMatch![2]),
+    );
+    expect(startDelta).toBeGreaterThanOrEqual(2.7);
   });
 });
