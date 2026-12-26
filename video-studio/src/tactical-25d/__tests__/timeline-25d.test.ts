@@ -570,7 +570,94 @@ describe('evaluate25DFrame', () => {
     expect(p2?.focusBadgeLabel).toBe('Palmer');
     expect(p3?.focusBadgeLabel).toBeUndefined();
     expect(p1?.opacity).toBe(1);
-    expect(p3?.opacity).toBeCloseTo(0.8, 4);
+    expect(p3?.opacity).toBeCloseTo(0.22 / 0.45, 4);
+  });
+
+  it('applies nonFocusDimOpacity, slideOverrides/overlayOverrides dimOthersOpacity, and protects away effective floor', () => {
+    const base = makeBasePhase();
+    const focusedPhase: DomainTacticalPhase = {
+      ...base,
+      slides: base.slides.map((slide, idx) =>
+        idx === 0
+          ? {
+              ...slide,
+              players: [
+                makePlayer({
+                  id: 'h-focus',
+                  team: 'home',
+                  x: 35,
+                  y: 40,
+                  focus: {
+                    enabled: true,
+                    color: '#f59e0b',
+                    style: 'ring',
+                  },
+                }),
+                makePlayer({ id: 'h-dim', team: 'home', x: 55, y: 40 }),
+                makePlayer({ id: 'a-dim', team: 'away', x: 50, y: 65 }),
+              ],
+            }
+          : slide,
+      ),
+    };
+
+    const evalPhase = (
+      phase: DomainTacticalPhase,
+      overlayOverrides: Parameters<
+        typeof evaluate25DFrame
+      >[0]['overlayOverrides'],
+    ) =>
+      evaluate25DFrame({
+        phase,
+        timeSec: 0.2,
+        totalSec: 3.0,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides,
+      });
+
+    // Default 1-player focus: home 0.38, away floor 0.22 / 0.45 (effective 0.22)
+    const defaultDim = evalPhase(focusedPhase, null);
+    expect(defaultDim.players.find((p) => p.id === 'h-focus')?.opacity).toBe(1);
+    expect(
+      defaultDim.players.find((p) => p.id === 'h-dim')?.opacity,
+    ).toBeCloseTo(0.38, 4);
+    const awayDefault = defaultDim.players.find(
+      (p) => p.id === 'a-dim',
+    )?.opacity;
+    expect(awayDefault).toBeCloseTo(0.22 / 0.45, 4);
+    expect((awayDefault ?? 0) * 0.45).toBeCloseTo(0.22, 4);
+
+    // slideOverrides.dimOthersOpacity = 0.6 -> home 0.6, away 0.6 (0.6 * 0.45 = 0.27 >= 0.22)
+    const slideDim = evalPhase(focusedPhase, {
+      slideOverrides: { s1: { dimOthersOpacity: 0.6 } },
+    });
+    expect(slideDim.players.find((p) => p.id === 'h-dim')?.opacity).toBeCloseTo(
+      0.6,
+      4,
+    );
+    expect(slideDim.players.find((p) => p.id === 'a-dim')?.opacity).toBeCloseTo(
+      0.6,
+      4,
+    );
+
+    // overlayOverrides.dimOthersOpacity = 0.2 -> home 0.2, away protected at 0.22 / 0.45
+    const strongDim = evalPhase(focusedPhase, { dimOthersOpacity: 0.2 });
+    expect(
+      strongDim.players.find((p) => p.id === 'h-dim')?.opacity,
+    ).toBeCloseTo(0.2, 4);
+    expect(
+      strongDim.players.find((p) => p.id === 'a-dim')?.opacity,
+    ).toBeCloseTo(0.22 / 0.45, 4);
+
+    // 0 focused players + dimOthersOpacity = 0.3 -> everyone stays 1
+    const zeroFocus = evalPhase(base, { dimOthersOpacity: 0.3 });
+    for (const p of zeroFocus.players) {
+      expect(p.opacity).toBe(1);
+    }
   });
 
   it('keeps all players at opacity 1 when zero players are focused', () => {

@@ -80,7 +80,7 @@ export function TacticalBoard25DComposition(
           pointerEvents: 'none',
         }}
       />
-      {meta.brand.visible ? (
+      {meta.brand.showCornerLogo ? (
         <div
           style={{
             position: 'absolute',

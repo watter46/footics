@@ -27,6 +27,7 @@ import {
   type ManMarkGeometry25D,
   resolveManMarkGeometry,
 } from './geometry';
+import { BLUE_CHARCOAL_V2_PALETTE } from './palette';
 import {
   buildCssPitchTransform,
   type Camera25DState,
@@ -739,7 +740,14 @@ export function evaluate25DFrame(
     }
   }
   const focusCount = highlightedIds.size;
-  const shouldDimNonFocus = focusCount >= 1 && focusCount <= 3;
+  const explicitDim =
+    slideOverride?.dimOthersOpacity ?? overlayOverrides?.dimOthersOpacity;
+  const shouldDimNonFocus =
+    focusCount >= 1 && (explicitDim !== undefined || focusCount <= 3);
+  const dimFactor = explicitDim ?? BLUE_CHARCOAL_V2_PALETTE.nonFocusDimOpacity;
+  const awayMinPinOpacity =
+    BLUE_CHARCOAL_V2_PALETTE.awayDimMinOpacity /
+    BLUE_CHARCOAL_V2_PALETTE.awayOpacity;
 
   const players: ResolvedPlayerPin25D[] = pitchPlayers
     .map((p) => {
@@ -748,7 +756,17 @@ export function evaluate25DFrame(
       const baseOpacity = timelineFrame.playerOpacityMap[p.id]?.opacity ?? 1;
       const highlightRing = highlightedIds.has(p.id);
       const opacity =
-        shouldDimNonFocus && !highlightRing ? baseOpacity * 0.8 : baseOpacity;
+        shouldDimNonFocus && !highlightRing
+          ? p.team === 'away'
+            ? Math.min(
+                baseOpacity,
+                Math.max(
+                  baseOpacity * dimFactor,
+                  baseOpacity * awayMinPinOpacity,
+                ),
+              )
+            : baseOpacity * dimFactor
+          : baseOpacity;
       const focusBadgeLabel =
         highlightRing && showFocusBadge
           ? resolveFocusBadgeLabel(p, focusBadgeMode)

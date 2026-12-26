@@ -288,6 +288,9 @@ function buildBeatCameraKeyframes(params: {
     keyframes.push(resolveBeatCameraKeyframe({ timeSec, camera, layout }));
   };
 
+  const clamp = (v: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, v));
+
   for (let i = 0; i < beats.length; i++) {
     const beat = beats[i];
     const seg = segBySlideIndex.get(i);
@@ -297,14 +300,45 @@ function buildBeatCameraKeyframes(params: {
     const moveEndSec = (seg.startTimeMs + seg.playerMoveMs) / 1000;
     const endSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
 
-    if (keyframes.length === 0) {
-      pushKf(startSec, beat.camera);
+    let holdStartSec: number;
+    if (beat.camera?.introFrom) {
+      const introPose = {
+        ...beat.camera,
+        ...beat.camera.introFrom,
+      };
+      pushKf(startSec, introPose);
+      const introDurationSec = (beat.camera.introDurationMs ?? 700) / 1000;
+      const introEndSec = Math.min(endSec, startSec + introDurationSec);
+      pushKf(introEndSec, beat.camera);
+      holdStartSec = introEndSec;
+    } else {
+      if (keyframes.length === 0) {
+        pushKf(startSec, beat.camera);
+      }
+      if (moveEndSec > startSec + 1e-6) {
+        pushKf(moveEndSec, beat.camera);
+      }
+      holdStartSec = moveEndSec;
     }
-    if (moveEndSec > startSec + 1e-6) {
-      pushKf(moveEndSec, beat.camera);
-    }
-    if (endSec > moveEndSec + 1e-6) {
-      pushKf(endSec, beat.camera);
+
+    if (endSec > holdStartSec + 1e-6) {
+      const drift = beat.camera?.drift;
+      if (drift === 'subtle_orbit') {
+        const baseYaw = beat.camera?.yaw ?? 0;
+        const deltaYaw = i % 2 === 0 ? 2.5 : -2.5;
+        pushKf(endSec, {
+          ...beat.camera,
+          yaw: clamp(baseYaw + deltaYaw, -35, 35),
+        });
+      } else if (drift === 'slow_push') {
+        const baseZoom = beat.camera?.zoom ?? 1.0;
+        pushKf(endSec, {
+          ...beat.camera,
+          zoom: Math.min(2.0, baseZoom + 0.03),
+        });
+      } else {
+        pushKf(endSec, beat.camera);
+      }
     }
   }
 
@@ -590,6 +624,7 @@ export function applyAndValidateAi25DPatch(
     }[];
     readonly showFocusBadge?: boolean;
     readonly focusBadgeMode?: FocusBadgeMode;
+    readonly dimOthersOpacity?: number;
   }
 
   const isBeatsMode = patch.beats !== undefined;
@@ -623,6 +658,7 @@ export function applyAndValidateAi25DPatch(
         connectLines: beat.connectLines ?? [],
         showFocusBadge: beat.showFocusBadge,
         focusBadgeMode: beat.focusBadgeMode,
+        dimOthersOpacity: beat.dimOthersOpacity,
       });
     }
   } else {
@@ -637,6 +673,7 @@ export function applyAndValidateAi25DPatch(
         connectLines: slidePatch.connectLines ?? [],
         showFocusBadge: slidePatch.showFocusBadge,
         focusBadgeMode: slidePatch.focusBadgeMode,
+        dimOthersOpacity: slidePatch.dimOthersOpacity,
       });
     }
   }
@@ -858,7 +895,8 @@ export function applyAndValidateAi25DPatch(
     const entry = entries[entryIdx];
     if (
       entry.showFocusBadge === undefined &&
-      entry.focusBadgeMode === undefined
+      entry.focusBadgeMode === undefined &&
+      entry.dimOthersOpacity === undefined
     ) {
       continue;
     }
@@ -880,6 +918,9 @@ export function applyAndValidateAi25DPatch(
       ...(entry.focusBadgeMode !== undefined
         ? { focusBadgeMode: entry.focusBadgeMode }
         : {}),
+      ...(entry.dimOthersOpacity !== undefined
+        ? { dimOthersOpacity: entry.dimOthersOpacity }
+        : {}),
     };
     if (!collectedSlideOverrides) {
       collectedSlideOverrides = {
@@ -889,11 +930,18 @@ export function applyAndValidateAi25DPatch(
     collectedSlideOverrides[sceneId] = mergedEntry;
   }
 
-  if (patch.focusBadgeMode !== undefined || collectedSlideOverrides !== null) {
+  if (
+    patch.focusBadgeMode !== undefined ||
+    patch.dimOthersOpacity !== undefined ||
+    collectedSlideOverrides !== null
+  ) {
     nextOverlayOverrides = {
       ...nextOverlayOverrides,
       ...(patch.focusBadgeMode !== undefined
         ? { focusBadgeMode: patch.focusBadgeMode }
+        : {}),
+      ...(patch.dimOthersOpacity !== undefined
+        ? { dimOthersOpacity: patch.dimOthersOpacity }
         : {}),
       ...(collectedSlideOverrides !== null
         ? { slideOverrides: collectedSlideOverrides }

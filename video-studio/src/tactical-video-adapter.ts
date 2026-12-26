@@ -72,13 +72,36 @@ export interface ResolvedVideoBrandMark {
   readonly prefix: string;
   readonly rest: string;
   readonly visible: boolean;
+  readonly showCornerLogo: boolean;
+  readonly showPitchWatermark: boolean;
 }
 
 const DEFAULT_VIDEO_BRAND: ResolvedVideoBrandMark = {
   prefix: 'wa',
   rest: 'ta',
   visible: true,
+  showCornerLogo: true,
+  showPitchWatermark: false,
 };
+
+function resolveVideoBrand(
+  brand?: VideoRenderPresetConfig['brand'],
+): ResolvedVideoBrandMark {
+  if (!brand) {
+    return DEFAULT_VIDEO_BRAND;
+  }
+  const showCornerLogo =
+    brand.visible === false ? false : (brand.showCornerLogo ?? true);
+  const showPitchWatermark =
+    brand.visible === false ? false : (brand.showPitchWatermark ?? false);
+  return {
+    prefix: brand.prefix,
+    rest: brand.rest,
+    visible: brand.visible,
+    showCornerLogo,
+    showPitchWatermark,
+  };
+}
 
 function resolveVideoPreset(candidate?: VideoRenderPresetConfig): {
   readonly renderMode: VideoRenderMode;
@@ -91,13 +114,7 @@ function resolveVideoPreset(candidate?: VideoRenderPresetConfig): {
     renderMode: candidate?.renderMode ?? 'classic_2d',
     visualTheme: candidate?.theme ?? 'blue_charcoal_v2',
     cameraPreset: candidate?.cameraPreset ?? 'auto_cinematic',
-    brand: candidate?.brand
-      ? {
-          prefix: candidate.brand.prefix,
-          rest: candidate.brand.rest,
-          visible: candidate.brand.visible,
-        }
-      : DEFAULT_VIDEO_BRAND,
+    brand: resolveVideoBrand(candidate?.brand),
     autoSlideLabelCard: candidate?.autoSlideLabelCard ?? false,
   };
 }

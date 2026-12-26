@@ -582,6 +582,8 @@ describe('resolveTacticalVideoMetadata', () => {
       prefix: 'ne',
       rest: 'w',
       visible: true,
+      showCornerLogo: true,
+      showPitchWatermark: false,
     });
     expect(projectMeta.autoSlideLabelCard).toBe(true);
     expect([projectMeta.width, projectMeta.height]).toEqual([1080, 1350]);
@@ -608,6 +610,69 @@ describe('resolveTacticalVideoMetadata', () => {
       prefix: 'wa',
       rest: 'ta',
       visible: true,
+      showCornerLogo: true,
+      showPitchWatermark: false,
+    });
+  });
+
+  it('resolves brand showCornerLogo and showPitchWatermark with visible=false backward compatibility', () => {
+    const defaultMeta = resolveTacticalVideoMetadata(createBaseSharePayload());
+    expect(defaultMeta.brand).toEqual({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+      showCornerLogo: true,
+      showPitchWatermark: false,
+    });
+
+    const hiddenMeta = resolveTacticalVideoMetadata(
+      createBaseSharePayload({
+        videoPreset: {
+          renderMode: 'tactical_25d',
+          theme: 'blue_charcoal_v2',
+          cameraPreset: 'static_tilt',
+          brand: {
+            prefix: 'wa',
+            rest: 'ta',
+            visible: false,
+            showCornerLogo: true,
+            showPitchWatermark: true,
+          },
+          autoSlideLabelCard: false,
+        },
+      }),
+    );
+    expect(hiddenMeta.brand).toEqual({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: false,
+      showCornerLogo: false,
+      showPitchWatermark: false,
+    });
+
+    const splitMeta = resolveTacticalVideoMetadata(
+      createBaseSharePayload({
+        videoPreset: {
+          renderMode: 'tactical_25d',
+          theme: 'blue_charcoal_v2',
+          cameraPreset: 'static_tilt',
+          brand: {
+            prefix: 'wa',
+            rest: 'ta',
+            visible: true,
+            showCornerLogo: false,
+            showPitchWatermark: true,
+          },
+          autoSlideLabelCard: false,
+        },
+      }),
+    );
+    expect(splitMeta.brand).toEqual({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+      showCornerLogo: false,
+      showPitchWatermark: true,
     });
   });
 });

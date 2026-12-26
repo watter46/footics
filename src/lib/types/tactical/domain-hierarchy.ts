@@ -43,6 +43,8 @@ export const VideoBrandMarkSchema = z
     prefix: z.string().max(24).default('wa'),
     rest: z.string().max(24).default('ta'),
     visible: z.boolean().default(true),
+    showCornerLogo: z.boolean().optional(),
+    showPitchWatermark: z.boolean().optional(),
   })
   .strict();
 export type VideoBrandMark = Readonly<z.infer<typeof VideoBrandMarkSchema>>;
@@ -108,6 +110,7 @@ export const Tactical25DBeatDisplayOverrideSchema = z
   .object({
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
   })
   .strict();
 export type Tactical25DBeatDisplayOverride = Readonly<
@@ -128,6 +131,7 @@ export const Tactical25DOverlayOverridesSchema = z
       .record(z.string(), Tactical25DTimingOverrideSchema)
       .optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     slideOverrides: z
       .record(z.string(), Tactical25DBeatDisplayOverrideSchema)
       .optional(),

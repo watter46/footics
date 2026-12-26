@@ -7,6 +7,7 @@ import {
 import { DomainCalloutSchema } from '@/lib/types/tactical/domain-entities';
 import {
   Tactical25DOverlayOverridesSchema,
+  VideoBrandMarkSchema,
   VideoRenderPresetConfigSchema,
 } from '@/lib/types/tactical/domain-hierarchy';
 
@@ -227,6 +228,61 @@ describe('video preset ACL passthrough', () => {
     };
     const parsed = Tactical25DOverlayOverridesSchema.parse(input);
     expect(parsed).toEqual(input);
+  });
+
+  it('supports optional brand watermark flags without injecting keys when omitted', () => {
+    const minimal = VideoBrandMarkSchema.parse({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+    });
+    expect(minimal).toEqual({ prefix: 'wa', rest: 'ta', visible: true });
+    expect('showCornerLogo' in minimal).toBe(false);
+    expect('showPitchWatermark' in minimal).toBe(false);
+
+    const explicit = VideoBrandMarkSchema.parse({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+      showCornerLogo: true,
+      showPitchWatermark: false,
+    });
+    expect(explicit).toEqual({
+      prefix: 'wa',
+      rest: 'ta',
+      visible: true,
+      showCornerLogo: true,
+      showPitchWatermark: false,
+    });
+  });
+
+  it('validates dimOthersOpacity bounds on overlay and slide overrides', () => {
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({ dimOthersOpacity: 0.15 })
+        .success,
+    ).toBe(true);
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({ dimOthersOpacity: 1.0 })
+        .success,
+    ).toBe(true);
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({ dimOthersOpacity: 0.14 })
+        .success,
+    ).toBe(false);
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({ dimOthersOpacity: 1.1 })
+        .success,
+    ).toBe(false);
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({
+        slideOverrides: { s1: { dimOthersOpacity: 0.14 } },
+      }).success,
+    ).toBe(false);
+    expect(
+      Tactical25DOverlayOverridesSchema.safeParse({
+        slideOverrides: { s1: { dimOthersOpacity: 1.0 } },
+      }).success,
+    ).toBe(true);
   });
 
   it('keeps legacy JSON and share payloads without new fields valid with undefined values', () => {

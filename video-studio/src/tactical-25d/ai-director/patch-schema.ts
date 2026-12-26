@@ -48,12 +48,34 @@ export type Ai25DCalloutPatch = Readonly<
   z.infer<typeof Ai25DCalloutPatchSchema>
 >;
 
+export const Ai25DBeatCameraDriftSchema = z.enum([
+  'none',
+  'subtle_orbit',
+  'slow_push',
+]);
+export type Ai25DBeatCameraDrift = z.infer<typeof Ai25DBeatCameraDriftSchema>;
+
+export const Ai25DBeatCameraIntroFromSchema = z
+  .object({
+    zoom: z.number().finite().min(0.6).max(2.0).optional(),
+    focusPitch: PitchLocalPointSchema.optional(),
+    tilt: z.number().finite().min(0).max(65).optional(),
+    yaw: z.number().finite().min(-35).max(35).optional(),
+  })
+  .strict();
+export type Ai25DBeatCameraIntroFrom = Readonly<
+  z.infer<typeof Ai25DBeatCameraIntroFromSchema>
+>;
+
 export const Ai25DBeatCameraSchema = z
   .object({
     zoom: z.number().finite().min(0.6).max(2.0).optional(),
     focusPitch: PitchLocalPointSchema.optional(),
-    tilt: z.number().finite().min(15).max(65).optional(),
+    tilt: z.number().finite().min(0).max(65).optional(),
     yaw: z.number().finite().min(-35).max(35).optional(),
+    drift: Ai25DBeatCameraDriftSchema.optional(),
+    introFrom: Ai25DBeatCameraIntroFromSchema.optional(),
+    introDurationMs: z.number().finite().min(100).max(5000).optional(),
   })
   .strict();
 export type Ai25DBeatCamera = Readonly<z.infer<typeof Ai25DBeatCameraSchema>>;
@@ -107,6 +129,7 @@ export const Ai25DSlidePatchSchema = z
     connectLines: z.array(Ai25DConnectLinePatchSchema).optional(),
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
   })
   .strict();
 export type Ai25DSlidePatch = Readonly<z.infer<typeof Ai25DSlidePatchSchema>>;
@@ -126,6 +149,7 @@ export const Ai25DBeatPatchSchema = z
     camera: Ai25DBeatCameraSchema.optional(),
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
   })
   .strict();
 export type Ai25DBeatPatch = Readonly<z.infer<typeof Ai25DBeatPatchSchema>>;
@@ -136,6 +160,7 @@ export const Ai25DPatchSchema = z
     autoSlideLabelCard: z.boolean().optional(),
     brand: VideoBrandMarkSchema.optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
+    dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     beats: z.array(Ai25DBeatPatchSchema).min(1).optional(),
     slides: z.array(Ai25DSlidePatchSchema).optional(),
     overlayOverrides: Tactical25DOverlayOverridesSchema.optional(),

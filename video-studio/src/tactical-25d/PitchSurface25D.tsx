@@ -293,8 +293,9 @@ export function PitchSurface25D({
         })}
 
         {/* 2. Pitch watermark brand logo */}
-        {brand.visible ? (
+        {brand.showPitchWatermark ? (
           <text
+            data-pitch-watermark="true"
             x={50}
             y={50}
             textAnchor="middle"

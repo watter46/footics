@@ -870,4 +870,189 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(result.ok).toBe(true);
     expect(result.payload?.overlayOverrides?.slideOverrides).toBeUndefined();
   });
+
+  it('expands introFrom, introDurationMs, and subtle_orbit drift on beat 0', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1800,
+          camera: {
+            zoom: 1.0,
+            tilt: 43,
+            yaw: 0,
+            introFrom: { zoom: 1.15, tilt: 54, yaw: -12 },
+            introDurationMs: 700,
+            drift: 'subtle_orbit',
+          },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    const cam = result.payload?.overlayOverrides?.camera;
+    expect(cam).toBeDefined();
+    expect(cam?.length).toBe(3);
+    if (!cam) return;
+
+    expect(cam[0].timeSec).toBeCloseTo(0, 4);
+    expect(cam[0].rotateX).toBeCloseTo(54, 4);
+    expect(cam[0].rotateZ).toBeCloseTo(-12, 4);
+
+    expect(cam[1].timeSec).toBeCloseTo(0.7, 4);
+    expect(cam[1].rotateX).toBeCloseTo(43, 4);
+    expect(cam[1].rotateZ).toBeCloseTo(0, 4);
+
+    expect(cam[2].timeSec).toBeCloseTo(1.8, 4);
+    expect(cam[2].rotateX).toBeCloseTo(43, 4);
+    expect(cam[2].rotateZ).toBeCloseTo(2.5, 4);
+  });
+
+  it('clamps introEndSec to beat endSec when pauseMs < introDurationMs', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 500,
+          camera: {
+            zoom: 1.0,
+            tilt: 43,
+            yaw: 0,
+            introFrom: { zoom: 1.15, tilt: 54, yaw: -12 },
+            introDurationMs: 700,
+          },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const cam = result.payload?.overlayOverrides?.camera;
+    expect(cam).toBeDefined();
+    expect(cam?.length).toBe(2);
+    if (!cam) return;
+
+    expect(cam[0].timeSec).toBeCloseTo(0, 4);
+    expect(cam[1].timeSec).toBeCloseTo(0.5, 4);
+    expect(cam[1].timeSec).toBeGreaterThan(cam[0].timeSec);
+  });
+
+  it('supports tilt: 0 and slow_push drift on beat 1', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-a',
+          index: 0,
+          label: 'Phase 1',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 50, y: 50, visible: true },
+          players: [{ id: 'p1', team: 'home', area: 'pitch', x: 35, y: 60 }],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 'slide-b',
+          index: 1,
+          label: 'Phase 2',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 55, y: 45, visible: true },
+          players: [{ id: 'p1', team: 'home', area: 'pitch', x: 40, y: 52 }],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 500,
+          camera: { zoom: 1.0, tilt: 43, yaw: 0 },
+        },
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 1,
+          mode: 'move',
+          transitionDurationMs: 1000,
+          pauseMs: 1000,
+          camera: { tilt: 0, drift: 'slow_push', zoom: 1.0 },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const cam = result.payload?.overlayOverrides?.camera;
+    expect(cam).toBeDefined();
+    if (!cam) return;
+
+    const beat1End = cam[cam.length - 1];
+    expect(beat1End.rotateX).toBe(0);
+    expect(beat1End.scale).toBeCloseTo(0.98 * 1.03, 4);
+  });
+
+  it('preserves explicit overlayOverrides.camera over beat camera introFrom', () => {
+    const base = createBasePayload('4:5');
+    const explicitCamera = [
+      { timeSec: 0, scale: 1.2, tx: 10, ty: -5, rotateX: 30, rotateZ: 4 },
+      { timeSec: 1.5, scale: 1.0, tx: 0, ty: 0, rotateX: 43, rotateZ: 0 },
+    ];
+    const result = applyAndValidateAi25DPatch(base, {
+      overlayOverrides: { camera: explicitCamera },
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1500,
+          camera: {
+            zoom: 1.0,
+            tilt: 43,
+            yaw: 0,
+            introFrom: { zoom: 1.15, tilt: 54, yaw: -12 },
+            introDurationMs: 700,
+          },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.payload?.overlayOverrides?.camera).toEqual(explicitCamera);
+  });
+
+  it('wires top-level and per-beat dimOthersOpacity into overlayOverrides', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      dimOthersOpacity: 0.35,
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 500,
+          dimOthersOpacity: 0.5,
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const beat0SceneId = String(result.payload?.scenes[0].id);
+    expect(result.payload?.overlayOverrides?.dimOthersOpacity).toBe(0.35);
+    expect(
+      result.payload?.overlayOverrides?.slideOverrides?.[beat0SceneId]
+        ?.dimOthersOpacity,
+    ).toBe(0.5);
+  });
 });

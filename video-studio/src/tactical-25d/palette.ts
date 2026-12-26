@@ -19,6 +19,8 @@ export interface Tactical25DPalette {
   readonly shadowOpacityAway: number;
   readonly neutralPlayer: string;
   readonly neutralOpacity: number;
+  readonly nonFocusDimOpacity: number;
+  readonly awayDimMinOpacity: number;
   readonly structurePrimary: string;
   readonly structureGlow: string;
   readonly structureFill: string;
@@ -59,6 +61,8 @@ export const BLUE_CHARCOAL_V2_PALETTE: Tactical25DPalette = {
   shadowOpacityAway: 0.12,
   neutralPlayer: '#CBD5E1',
   neutralOpacity: 0.55,
+  nonFocusDimOpacity: 0.38,
+  awayDimMinOpacity: 0.22,
   structurePrimary: '#CBD5E1',
   structureGlow: 'rgba(226,232,240,0.18)',
   structureFill: 'rgba(226,232,240,0.05)',
