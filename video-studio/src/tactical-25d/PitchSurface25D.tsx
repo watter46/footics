@@ -135,6 +135,7 @@ function renderArrow(
     <g
       key={arrow.id}
       data-arrow-kind={arrow.styleKind}
+      data-flow-dash={arrow.flowDash ? 'true' : undefined}
       opacity={arrow.opacity}
       filter={arrow.useGlow ? 'url(#arrow-glow-25d)' : undefined}
     >
@@ -146,6 +147,7 @@ function renderArrow(
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeDasharray={arrow.dashArray}
+        strokeDashoffset={arrow.dashOffset}
       />
       {showHead ? (
         <polygon
@@ -284,6 +286,21 @@ export function PitchSurface25D({
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          {frameData.motionTrails.map((trail) => (
+            <linearGradient
+              key={`motion-trail-grad-${trail.id}`}
+              id={`motion-trail-grad-${trail.id}`}
+              gradientUnits="userSpaceOnUse"
+              x1={trail.startX}
+              y1={trail.startY}
+              x2={trail.endX}
+              y2={trail.endY}
+            >
+              <stop offset="0%" stopColor={trail.color} stopOpacity={0} />
+              <stop offset="55%" stopColor={trail.color} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={trail.color} stopOpacity={0.85} />
+            </linearGradient>
+          ))}
         </defs>
 
         {/* 1. 12-stripe pitch base */}
@@ -412,6 +429,21 @@ export function PitchSurface25D({
 
         {/* 7. Man-marks */}
         {frameData.manMarks.map((mark) => renderManMark(mark, palette))}
+
+        {/* 7.5. Motion trails */}
+        {frameData.motionTrails.map((trail) => (
+          <path
+            key={trail.id}
+            data-motion-trail={trail.playerId}
+            d={trail.d}
+            fill="none"
+            stroke={`url(#motion-trail-grad-${trail.id})`}
+            strokeWidth={1.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={trail.opacity}
+          />
+        ))}
 
         {/* 8. Arrows */}
         {frameData.arrows.map((arrow) => renderArrow(arrow, palette))}

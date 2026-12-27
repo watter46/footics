@@ -7,7 +7,13 @@ import {
 import type { PitchPlayer } from '@/lib/types/tactical/domain-entities';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
 import { projectPitchToScreen, screenNormToPitchLocal } from '../projection';
-import { computeFocusBadgeOpacity, evaluate25DFrame } from '../timeline-25d';
+import {
+  computeFlowDashOffset,
+  computeFocusBadgeOpacity,
+  evaluate25DFrame,
+  FLOW_DASH_GAP_PITCH,
+  FLOW_DASH_LEN_PITCH,
+} from '../timeline-25d';
 
 function makePlayer(
   overrides: Omit<Partial<PitchPlayer>, 'x' | 'y'> & {
@@ -1651,5 +1657,264 @@ describe('evaluate25DFrame', () => {
     const slot = frame.preferredBadgeSlots.get('h1');
     expect(slot).toBeDefined();
     expect(slot).not.toBe('top');
+  });
+
+  it('computeFlowDashOffset shifts negatively and wraps by cycle length', () => {
+    const cycle = FLOW_DASH_LEN_PITCH + FLOW_DASH_GAP_PITCH;
+    expect(cycle).toBeCloseTo(2.7, 6);
+    expect(computeFlowDashOffset(0, 48, 1000, 1)).toBe(0);
+
+    const o1 = computeFlowDashOffset(0.2, 48, 1000, 1);
+    const o2 = computeFlowDashOffset(0.4, 48, 1000, 1);
+    expect(o1).toBeLessThan(0);
+    expect(o2).toBeLessThan(o1);
+
+    // Full cycle wrap: speedPitchUnitsPerSec = 48 / 10 = 4.8 -> period = 2.7 / 4.8
+    const period = cycle / 4.8;
+    expect(computeFlowDashOffset(period, 48, 1000, 1)).toBeCloseTo(0, 6);
+  });
+
+  it('handles flowDash + hideOnMoveStart with preMoveMs = 600', () => {
+    const phase = makeBasePhase();
+    const s1 = phase.slides[0];
+    const s2 = {
+      ...s1,
+      id: 's2',
+      index: 1,
+      transitionDurationMs: toMilliseconds(1000),
+      pauseMs: toMilliseconds(1000),
+      preMoveMs: toMilliseconds(600),
+      players: s1.players.map((p) =>
+        p.id === 'h1' ? { ...p, x: clampToScreenNorm(55) } : p,
+      ),
+    };
+    const p2: DomainTacticalPhase = {
+      ...phase,
+      slides: [{ ...s1, pauseMs: toMilliseconds(500) }, s2],
+    };
+    // s1: 0..0.5, s2: startSec = 0.5, preMoveSec = 0.6, moveStartSec = 1.1
+    const moveStartSec = 1.1;
+    const overlayOverrides = {
+      arrowTimings: {
+        'arr-1': {
+          startSec: 0.5,
+          endSec: moveStartSec + 0.15,
+          fadeInSec: 0.1,
+          fadeOutSec: 0.15,
+          flowDash: true,
+        },
+      },
+    };
+
+    const evalAt = (timeSec: number) =>
+      evaluate25DFrame({
+        phase: p2,
+        timeSec,
+        totalSec: 3.1,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides,
+      });
+
+    const fPre1 = evalAt(0.8);
+    const fPre2 = evalAt(0.9);
+    const arr1 = fPre1.arrows.find((a) => a.id === 'arr-1');
+    const arr2 = fPre2.arrows.find((a) => a.id === 'arr-1');
+    expect(arr1?.opacity).toBe(1);
+    expect(arr1?.flowDash).toBe(true);
+    expect(arr1?.dashArray).toBe(
+      `${FLOW_DASH_LEN_PITCH} ${FLOW_DASH_GAP_PITCH}`,
+    );
+    expect(arr1?.dashOffset).toBeDefined();
+    expect(arr2?.dashOffset).toBeDefined();
+    expect(arr2!.dashOffset!).not.toBe(arr1!.dashOffset!);
+
+    const fFade = evalAt(moveStartSec + 0.075);
+    const arrFade = fFade.arrows.find((a) => a.id === 'arr-1');
+    expect(arrFade?.opacity).toBeCloseTo(0.5, 2);
+
+    const fGone = evalAt(moveStartSec + 0.16);
+    expect(fGone.arrows.find((a) => a.id === 'arr-1')).toBeUndefined();
+  });
+
+  it('animates flowDash continuously during a hold beat (transitionDurationMs = 0)', () => {
+    const phase = makeBasePhase();
+    const s1 = {
+      ...phase.slides[0],
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(2000),
+    };
+    const pHold: DomainTacticalPhase = {
+      ...phase,
+      slides: [s1],
+    };
+    const overlayOverrides = {
+      arrowTimings: {
+        'arr-1': {
+          startSec: 0,
+          endSec: 2,
+          flowDash: true,
+        },
+      },
+    };
+    const f1 = evaluate25DFrame({
+      phase: pHold,
+      timeSec: 0.5,
+      totalSec: 2,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides,
+    });
+    const f2 = evaluate25DFrame({
+      phase: pHold,
+      timeSec: 0.6,
+      totalSec: 2,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides,
+    });
+    const a1 = f1.arrows.find((a) => a.id === 'arr-1');
+    const a2 = f2.arrows.find((a) => a.id === 'arr-1');
+    expect(a1?.flowDash).toBe(true);
+    expect(a1?.dashOffset).toBeDefined();
+    expect(a2?.dashOffset).toBeDefined();
+    expect(a2!.dashOffset!).not.toBe(a1!.dashOffset!);
+  });
+
+  it('evaluates motionTrails for none, focus, moving, preMoveMs, and fadeAfterMove', () => {
+    const phase = makeBasePhase();
+    const s1 = {
+      ...phase.slides[0],
+      pauseMs: toMilliseconds(500),
+      players: [
+        makePlayer({
+          id: 'h1',
+          team: 'home',
+          x: 40,
+          y: 40,
+          focus: { enabled: true },
+        }),
+        makePlayer({
+          id: 'h2',
+          team: 'home',
+          x: 60,
+          y: 40,
+        }),
+        makePlayer({
+          id: 'a1',
+          team: 'away',
+          x: 50,
+          y: 65,
+        }),
+      ],
+    };
+    const s2 = {
+      ...s1,
+      id: 's2',
+      index: 1,
+      preMoveMs: toMilliseconds(600),
+      transitionDurationMs: toMilliseconds(1000),
+      pauseMs: toMilliseconds(1000),
+      players: [
+        // Focus player moves 10 pitch units
+        makePlayer({
+          id: 'h1',
+          team: 'home',
+          x: 50,
+          y: 40,
+          focus: { enabled: true },
+        }),
+        // Non-focus home player moves 10 pitch units
+        makePlayer({
+          id: 'h2',
+          team: 'home',
+          x: 70,
+          y: 40,
+        }),
+        // Away player moves only 2 pitch units (below threshold)
+        makePlayer({
+          id: 'a1',
+          team: 'away',
+          x: 52,
+          y: 65,
+        }),
+      ],
+    };
+    const pTrail: DomainTacticalPhase = {
+      ...phase,
+      slides: [s1, s2],
+    };
+
+    const evalWith = (
+      timeSec: number,
+      motionTrail: 'none' | 'focus' | 'moving',
+      motionTrailFadeAfterMove = false,
+      focusBadgeBehavior:
+        | 'always'
+        | 'dim_during_move'
+        | 'hide_during_move' = 'hide_during_move',
+    ) =>
+      evaluate25DFrame({
+        phase: pTrail,
+        timeSec,
+        totalSec: 3.1,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides: {
+          motionTrail,
+          motionTrailFadeAfterMove,
+          focusBadgeBehavior,
+        },
+      });
+
+    // 'none' -> empty
+    expect(evalWith(1.6, 'none').motionTrails).toEqual([]);
+
+    // preMoveMs (0.5..1.1) -> empty trails & focusBadgeOpacity === 1
+    const fPre = evalWith(0.8, 'moving');
+    expect(fPre.motionTrails).toEqual([]);
+    expect(fPre.focusBadgeOpacity).toBe(1);
+
+    // 'focus' during mid-move -> only highlighted h1
+    const fFocusMid = evalWith(1.6, 'focus');
+    expect(fFocusMid.motionTrails).toHaveLength(1);
+    expect(fFocusMid.motionTrails[0].playerId).toBe('h1');
+    expect(fFocusMid.motionTrails[0].color).toBe('#FDE047');
+    expect(fFocusMid.motionTrails[0].opacity).toBe(1);
+    expect(fFocusMid.motionTrails[0].endX).toBeGreaterThan(
+      fFocusMid.motionTrails[0].startX,
+    );
+    expect(fFocusMid.motionTrails[0].endX).toBeLessThan(50);
+
+    // 'moving' during mid-move -> h1 (gold) and h2 (home blue), a1 excluded
+    const fMovingMid = evalWith(1.6, 'moving');
+    expect(fMovingMid.motionTrails.map((t) => t.playerId)).toEqual([
+      'h1',
+      'h2',
+    ]);
+    expect(fMovingMid.motionTrails[0].color).toBe('#FDE047');
+    expect(fMovingMid.motionTrails[1].color).toBe('#60A5FA');
+
+    // pauseMs starts at 0.5 + 0.6 + 1.0 = 2.1
+    // 0.3s after arrival with fadeAfterMove: false -> opacity 0.60
+    const fRest = evalWith(2.4, 'focus', false);
+    expect(fRest.motionTrails).toHaveLength(1);
+    expect(fRest.motionTrails[0].opacity).toBeCloseTo(0.6, 2);
+
+    // 0.65s after arrival with fadeAfterMove: true -> faded out (empty)
+    const fGone = evalWith(2.75, 'focus', true);
+    expect(fGone.motionTrails).toEqual([]);
   });
 });

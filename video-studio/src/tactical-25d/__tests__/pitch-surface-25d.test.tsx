@@ -215,4 +215,160 @@ describe('PitchSurface25D', () => {
     expect(html).not.toContain('stroke-dasharray="1.8 1.4"');
     expect(html).not.toContain('<polygon');
   });
+
+  it('renders flowDash marching-ants offset deterministically across frames with fixed polygon head', () => {
+    const phase = makePhase(
+      [
+        {
+          id: 'arr-flow',
+          annotationType: 'arrow',
+          arrowType: 'move',
+          curveType: 'straight',
+          points: [
+            { x: clampToScreenNorm(20), y: clampToScreenNorm(50) },
+            { x: clampToScreenNorm(60), y: clampToScreenNorm(50) },
+          ],
+          color: '#FDE047',
+          strokeWidth: 3,
+          dashArray: [],
+          startMarker: 'none',
+          endMarker: 'arrow',
+        },
+      ],
+      [],
+    );
+
+    const frameA = evaluate25DFrame({
+      phase,
+      tSec: 0.4,
+      width: 1080,
+      height: 1920,
+      aspect: '9:16',
+      timingOverrides: {
+        'arr-flow': {
+          flowDash: true,
+        },
+      },
+    });
+    const frameB = evaluate25DFrame({
+      phase,
+      tSec: 0.5,
+      width: 1080,
+      height: 1920,
+      aspect: '9:16',
+      timingOverrides: {
+        'arr-flow': {
+          flowDash: true,
+        },
+      },
+    });
+
+    const htmlA = renderToStaticMarkup(
+      <PitchSurface25D
+        frameData={frameA}
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        brand={TEST_BRAND}
+        fontFamily="sans-serif"
+      />,
+    );
+    const htmlB = renderToStaticMarkup(
+      <PitchSurface25D
+        frameData={frameB}
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        brand={TEST_BRAND}
+        fontFamily="sans-serif"
+      />,
+    );
+
+    const offsetA = frameA.arrows[0]?.dashOffset;
+    const offsetB = frameB.arrows[0]?.dashOffset;
+    expect(offsetA).toBeDefined();
+    expect(offsetB).toBeDefined();
+    expect(offsetA).toBeLessThan(0);
+    expect(offsetB).toBeLessThan(offsetA ?? 0);
+
+    const flowMatchA = htmlA.match(/data-flow-dash="true"[\s\S]*?<\/g>/);
+    const flowMatchB = htmlB.match(/data-flow-dash="true"[\s\S]*?<\/g>/);
+    expect(flowMatchA?.[0]).toContain(`stroke-dashoffset="${offsetA}"`);
+    expect(flowMatchB?.[0]).toContain(`stroke-dashoffset="${offsetB}"`);
+    expect(flowMatchA?.[0]).toContain('<polygon');
+    expect(flowMatchA?.[0]).not.toMatch(/<polygon[^>]*stroke-dashoffset/);
+  });
+
+  it('renders motionTrails with userSpaceOnUse linearGradient and without arrow polygon', () => {
+    const phase: DomainTacticalPhase = {
+      id: 'phase-trail',
+      name: 'Motion Trail Test',
+      aspectRatio: '9:16',
+      boundaryBox: { x: 0, y: 0, width: 100, height: 100, enabled: true },
+      backgroundType: 'pitch',
+      slides: [
+        {
+          id: 's0',
+          index: 0,
+          label: 'Start',
+          players: [makePlayer('h1', 'home', 20, 50)],
+          arrows: [],
+          zones: [],
+          manMarks: [],
+          lines: [],
+          texts: [],
+          ball: {
+            x: clampToScreenNorm(20),
+            y: clampToScreenNorm(50),
+            visible: true,
+          },
+          durationMs: 1000,
+          transitionDurationMs: 0,
+        },
+        {
+          id: 's1',
+          index: 1,
+          label: 'Move',
+          players: [makePlayer('h1', 'home', 50, 50)],
+          arrows: [],
+          zones: [],
+          manMarks: [],
+          lines: [],
+          texts: [],
+          ball: {
+            x: clampToScreenNorm(50),
+            y: clampToScreenNorm(50),
+            visible: true,
+          },
+          durationMs: 1000,
+          transitionDurationMs: 1000,
+        },
+      ],
+    };
+
+    const frameData = evaluate25DFrame({
+      phase,
+      tSec: 1.5,
+      width: 1080,
+      height: 1920,
+      aspect: '9:16',
+      overlayOverrides: {
+        motionTrail: 'moving',
+      },
+    });
+
+    expect(frameData.motionTrails.length).toBe(1);
+
+    const html = renderToStaticMarkup(
+      <PitchSurface25D
+        frameData={frameData}
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        brand={TEST_BRAND}
+        fontFamily="sans-serif"
+      />,
+    );
+
+    expect(html).toContain('gradientUnits="userSpaceOnUse"');
+    expect(html).toContain('stop-opacity="0"');
+    expect(html).toContain('stop-opacity="0.35"');
+    expect(html).toContain('stop-opacity="0.85"');
+    expect(html).toContain('data-motion-trail="h1"');
+    expect(html).not.toContain('<polygon');
+  });
 });

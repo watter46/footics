@@ -99,6 +99,36 @@ export interface ResolvedManMark25D {
   readonly opacity: number;
 }
 
+export const FLOW_DASH_LEN_PITCH = 1.6;
+export const FLOW_DASH_GAP_PITCH = 1.1;
+export const DEFAULT_FLOW_DASH_SPEED_PX = 48;
+
+export function computeFlowDashOffset(
+  elapsedSec: number,
+  speedPxPerSec: number,
+  pitchW: number,
+  uiScale: number,
+): number {
+  const cycle = FLOW_DASH_LEN_PITCH + FLOW_DASH_GAP_PITCH;
+  const speedPitchUnitsPerSec =
+    (speedPxPerSec * uiScale) / Math.max(1, pitchW / 100);
+  const shift = (Math.max(0, elapsedSec) * speedPitchUnitsPerSec) % cycle;
+  return shift === 0 ? 0 : -shift;
+}
+
+export interface ResolvedMotionTrail25D {
+  readonly id: string;
+  readonly playerId: string;
+  readonly team: 'home' | 'away' | 'neutral';
+  readonly d: string;
+  readonly startX: number;
+  readonly startY: number;
+  readonly endX: number;
+  readonly endY: number;
+  readonly color: string;
+  readonly opacity: number;
+}
+
 export interface ResolvedArrow25D {
   readonly id: string;
   readonly arrowType: DomainArrowAnnotation['arrowType'];
@@ -108,6 +138,8 @@ export interface ResolvedArrow25D {
   readonly headY: number;
   readonly headAngleDeg: number;
   readonly dashArray: string | undefined;
+  readonly dashOffset?: number;
+  readonly flowDash?: boolean;
   readonly useGlow: boolean;
   readonly color?: string;
   readonly isLofted: boolean;
@@ -280,6 +312,7 @@ export interface Evaluated25DFrame {
   readonly manMarks: readonly ResolvedManMark25D[];
   readonly arrows: readonly ResolvedArrow25D[];
   readonly loftedArrows: readonly ResolvedLoftedArrow25D[];
+  readonly motionTrails: readonly ResolvedMotionTrail25D[];
   readonly players: readonly ResolvedPlayerPin25D[];
   readonly ball: ResolvedBall25D | null;
   readonly callouts: readonly ResolvedCallout25D[];
@@ -338,6 +371,7 @@ interface SlideSpan {
   readonly slide: DomainSlide;
   readonly startSec: number;
   readonly endSec: number;
+  readonly preMoveSec: number;
   readonly transitionSec: number;
 }
 
@@ -430,12 +464,15 @@ function computeFadeAlpha(
   timeSec: number,
   startSec: number,
   endSec: number,
-  fadeSec: number,
+  fadeInSec: number,
+  fadeOutSec: number = fadeInSec,
 ): number {
   if (timeSec < startSec || timeSec > endSec) return 0;
-  const safeFade = Math.max(0.001, Math.min(fadeSec, (endSec - startSec) / 2));
-  const fadeIn = Math.min(1, (timeSec - startSec) / safeFade);
-  const fadeOut = Math.min(1, (endSec - timeSec) / safeFade);
+  const half = (endSec - startSec) / 2;
+  const safeFadeIn = Math.max(0.001, Math.min(fadeInSec, half));
+  const safeFadeOut = Math.max(0.001, Math.min(fadeOutSec, half));
+  const fadeIn = Math.min(1, (timeSec - startSec) / safeFadeIn);
+  const fadeOut = Math.min(1, (endSec - timeSec) / safeFadeOut);
   return Math.max(0, Math.min(fadeIn, fadeOut));
 }
 
@@ -461,6 +498,7 @@ function buildSlideSpans(
       totalSec,
       (seg.startTimeMs + seg.effectiveDurationMs) / 1000,
     ),
+    preMoveSec: seg.playerPreMoveMs / 1000,
     transitionSec: seg.playerMoveMs / 1000,
   }));
 
@@ -480,6 +518,7 @@ interface MergedItem<T> {
   readonly item: T;
   readonly startSec: number;
   readonly endSec: number;
+  readonly preMoveSec: number;
   readonly transitionSec: number;
   readonly ballLofted?: boolean;
   readonly firstSlideIndex: number;
@@ -522,6 +561,7 @@ function mergeAcrossConsecutiveSlides<T extends { readonly id: string }>(
           item,
           startSec: span.startSec,
           endSec: span.endSec,
+          preMoveSec: span.preMoveSec,
           transitionSec: span.transitionSec,
           ballLofted:
             span.slide.ball.trajectory?.lofted === true ? true : undefined,
@@ -941,13 +981,22 @@ export function evaluate25DFrame(
     const isBallSyncTransition =
       isBallSyncMode &&
       !timelineFrame.isPaused &&
+      !timelineFrame.isPreMove &&
       timelineFrame.nextSlideIndex === entry.firstSlideIndex;
 
     const startSec = isBallSyncTransition
       ? (timingOverride?.startSec ?? entry.startSec)
       : (timingOverride?.startSec ?? entry.startSec + delaySec);
     const endSec = timingOverride?.endSec ?? entry.endSec;
-    const opacity = computeFadeAlpha(timeSec, startSec, endSec, FADE_ARROW_SEC);
+    const fadeInSec = timingOverride?.fadeInSec ?? FADE_ARROW_SEC;
+    const fadeOutSec = timingOverride?.fadeOutSec ?? FADE_ARROW_SEC;
+    const opacity = computeFadeAlpha(
+      timeSec,
+      startSec,
+      endSec,
+      fadeInSec,
+      fadeOutSec,
+    );
     if (opacity <= 0) continue;
 
     const drawDurationSec =
@@ -987,6 +1036,19 @@ export function evaluate25DFrame(
       shortenStartDist,
     });
 
+    const isFlowDash = timingOverride?.flowDash === true;
+    const dashArray = isFlowDash
+      ? `${FLOW_DASH_LEN_PITCH} ${FLOW_DASH_GAP_PITCH}`
+      : built.dashArray;
+    const dashOffset = isFlowDash
+      ? computeFlowDashOffset(
+          timeSec - startSec,
+          timingOverride?.flowDashSpeedPxPerSec ?? DEFAULT_FLOW_DASH_SPEED_PX,
+          layout.pitchW,
+          layout.uiScale,
+        )
+      : undefined;
+
     arrows.push({
       id: a.id,
       arrowType: a.arrowType,
@@ -995,7 +1057,9 @@ export function evaluate25DFrame(
       headX: built.headX,
       headY: built.headY,
       headAngleDeg: built.headAngleDeg,
-      dashArray: built.dashArray,
+      dashArray,
+      ...(dashOffset !== undefined ? { dashOffset } : {}),
+      ...(isFlowDash ? { flowDash: true } : {}),
       useGlow: built.useGlow,
       color: a.color,
       isLofted,
@@ -1010,7 +1074,7 @@ export function evaluate25DFrame(
       if (isBallSyncMode && ballSyncSrc && ballSyncDst) {
         const isAfterArrival =
           timelineFrame.isPaused ||
-          timeSec >= entry.startSec + entry.transitionSec;
+          timeSec >= entry.startSec + entry.preMoveSec + entry.transitionSec;
         let endT: number;
         if (isBallSyncTransition) {
           clampedProgress = Math.max(
@@ -1166,18 +1230,27 @@ export function evaluate25DFrame(
     'always';
   const isMoveBeat =
     (activeSpan?.slideIndex ?? 0) > 0 && (activeSpan?.transitionSec ?? 0) > 0;
-  const elapsedMoveSec = Math.max(0, timeSec - (activeSpan?.startSec ?? 0));
+  const elapsedMoveSec = Math.max(
+    0,
+    timeSec - ((activeSpan?.startSec ?? 0) + (activeSpan?.preMoveSec ?? 0)),
+  );
   const elapsedPauseSec = Math.max(
     0,
-    timeSec - ((activeSpan?.startSec ?? 0) + (activeSpan?.transitionSec ?? 0)),
+    timeSec -
+      ((activeSpan?.startSec ?? 0) +
+        (activeSpan?.preMoveSec ?? 0) +
+        (activeSpan?.transitionSec ?? 0)),
   );
-  const focusBadgeOpacity = computeFocusBadgeOpacity({
-    behavior: focusBadgeBehavior,
-    isMoveBeat,
-    isPaused: timelineFrame.isPaused,
-    elapsedMoveSec,
-    elapsedPauseSec,
-  });
+  const focusBadgeOpacity =
+    timelineFrame.isPreMove === true
+      ? 1
+      : computeFocusBadgeOpacity({
+          behavior: focusBadgeBehavior,
+          isMoveBeat,
+          isPaused: timelineFrame.isPaused,
+          elapsedMoveSec,
+          elapsedPauseSec,
+        });
 
   const highlightedIds = new Set<string>();
   for (const p of pitchPlayers) {
@@ -1194,6 +1267,128 @@ export function evaluate25DFrame(
   const awayMinPinOpacity =
     BLUE_CHARCOAL_V2_PALETTE.awayDimMinOpacity /
     BLUE_CHARCOAL_V2_PALETTE.awayOpacity;
+
+  const motionTrailMode =
+    slideOverride?.motionTrail ?? overlayOverrides?.motionTrail ?? 'none';
+  const fadeAfterMove =
+    slideOverride?.motionTrailFadeAfterMove ??
+    overlayOverrides?.motionTrailFadeAfterMove ??
+    false;
+  const motionTrails: ResolvedMotionTrail25D[] = [];
+  if (
+    motionTrailMode !== 'none' &&
+    activeSpan &&
+    activeSpan.slideIndex > 0 &&
+    activeSpan.transitionSec > 0 &&
+    timelineFrame.isPreMove !== true
+  ) {
+    const prevSlide = phase.slides[activeSpan.slideIndex - 1];
+    const currSlide = activeSpan.slide;
+    const trailProgress = timelineFrame.isPaused
+      ? 1
+      : timelineFrame.easedProgress;
+    const trailOpacity = timelineFrame.isPaused
+      ? fadeAfterMove
+        ? Math.max(0, 1 - elapsedPauseSec / 0.6)
+        : 1 - 0.4 * Math.min(1, elapsedPauseSec / 0.25)
+      : 1;
+
+    if (prevSlide && trailProgress > 0.01 && trailOpacity > 0) {
+      const prevById = new Map<string, PitchPlayer>();
+      for (const p of prevSlide.players) {
+        if (p.area === 'pitch') {
+          prevById.set(p.id, p);
+        }
+      }
+      const currById = new Map<string, PitchPlayer>();
+      for (const p of currSlide.players) {
+        if (p.area === 'pitch') {
+          currById.set(p.id, p);
+        }
+      }
+      const minDist = motionTrailMode === 'focus' ? 4.0 : 6.0;
+      const steps = 20;
+
+      for (const framePlayer of pitchPlayers) {
+        const prevPlayer = prevById.get(framePlayer.id);
+        const currPlayer = currById.get(framePlayer.id);
+        if (!prevPlayer || !currPlayer) continue;
+        if (motionTrailMode === 'focus' && !highlightedIds.has(currPlayer.id)) {
+          continue;
+        }
+        const p0 = screenNormToPitchLocal(
+          { x: prevPlayer.x, y: prevPlayer.y },
+          aspectRatio,
+        );
+        const p1 = screenNormToPitchLocal(
+          { x: currPlayer.x, y: currPlayer.y },
+          aspectRatio,
+        );
+        const distPitch = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        if (distPitch < minDist) continue;
+
+        const hasCurve =
+          currPlayer.trajectory !== undefined &&
+          currPlayer.trajectory.type !== 'straight';
+        let startPt: PitchLocalPoint | undefined;
+        let endPt: PitchLocalPoint | undefined;
+        let d = '';
+        for (let i = 0; i <= steps; i++) {
+          const t = (trailProgress * i) / steps;
+          let sxNorm: number;
+          let syNorm: number;
+          if (hasCurve && currPlayer.trajectory) {
+            const pt = calculateBezierPoint(
+              { x: prevPlayer.x, y: prevPlayer.y },
+              { x: currPlayer.x, y: currPlayer.y },
+              t,
+              currPlayer.trajectory,
+            );
+            sxNorm = clampToScreenNorm(pt.x);
+            syNorm = clampToScreenNorm(pt.y);
+          } else {
+            sxNorm = clampToScreenNorm(
+              prevPlayer.x + (currPlayer.x - prevPlayer.x) * t,
+            );
+            syNorm = clampToScreenNorm(
+              prevPlayer.y + (currPlayer.y - prevPlayer.y) * t,
+            );
+          }
+          const pitchPt = screenNormToPitchLocal(
+            { x: sxNorm, y: syNorm },
+            aspectRatio,
+          );
+          if (i === 0) {
+            startPt = pitchPt;
+            d = `M ${pitchPt.x} ${pitchPt.y}`;
+          } else {
+            d += ` L ${pitchPt.x} ${pitchPt.y}`;
+          }
+          endPt = pitchPt;
+        }
+        if (!startPt || !endPt) continue;
+        const color = highlightedIds.has(currPlayer.id)
+          ? BLUE_CHARCOAL_V2_PALETTE.arrowMove
+          : currPlayer.team === 'home'
+            ? BLUE_CHARCOAL_V2_PALETTE.homePlayerStroke
+            : currPlayer.team === 'away'
+              ? '#CBD5E1'
+              : '#E2E8F0';
+        motionTrails.push({
+          id: `${currSlide.id}-${currPlayer.id}`,
+          playerId: currPlayer.id,
+          team: currPlayer.team,
+          d,
+          startX: startPt.x,
+          startY: startPt.y,
+          endX: endPt.x,
+          endY: endPt.y,
+          color,
+          opacity: trailOpacity,
+        });
+      }
+    }
+  }
 
   const players: ResolvedPlayerPin25D[] = pitchPlayers
     .map((p) => {
@@ -1331,11 +1526,17 @@ export function evaluate25DFrame(
   if (hasFocusBadges && activeSpan) {
     const pauseSec = Math.max(
       0,
-      activeSpan.endSec - activeSpan.startSec - activeSpan.transitionSec,
+      activeSpan.endSec -
+        activeSpan.startSec -
+        activeSpan.preMoveSec -
+        activeSpan.transitionSec,
     );
     const repTimeSec =
       pauseSec > 0
-        ? activeSpan.startSec + activeSpan.transitionSec + pauseSec * 0.5
+        ? activeSpan.startSec +
+          activeSpan.preMoveSec +
+          activeSpan.transitionSec +
+          pauseSec * 0.5
         : activeSpan.startSec + (activeSpan.endSec - activeSpan.startSec) * 0.5;
     const repCamera = sampleCamera25D({
       timeSec: repTimeSec,
@@ -1509,6 +1710,7 @@ export function evaluate25DFrame(
     manMarks,
     arrows,
     loftedArrows,
+    motionTrails,
     players,
     ball,
     callouts,
