@@ -20,7 +20,7 @@ const CONNECTOR_MAX_LEN_BASE = 14;
 const WEIGHT_CRITICAL = 1000;
 const WEIGHT_HIGH = 500;
 const WEIGHT_MEDIUM = 120;
-const HYSTERESIS_DISCOUNT = 80;
+const WEIGHT_LEADER_CROSS = 240;
 const SCREEN_OVERFLOW_PER_PX = 20;
 const BALL_BASE_RADIUS = 8.0;
 
@@ -80,6 +80,8 @@ export interface FocusBadgeLayoutOptions25D {
   readonly canvasHeight: number;
   readonly ball?: BadgeLayoutBallInput | null;
   readonly loftedArrows?: readonly {
+    readonly startX?: number;
+    readonly startY?: number;
     readonly headX: number;
     readonly headY: number;
   }[];
@@ -94,6 +96,12 @@ export interface FocusBadgeLayoutOptions25D {
     readonly screenX: number;
     readonly screenY: number;
     readonly slideUpOffsetPx: number;
+  }[];
+  readonly calloutLeaders?: readonly {
+    readonly x1: number;
+    readonly y1: number;
+    readonly x2: number;
+    readonly y2: number;
   }[];
   readonly preferredSlots?: ReadonlyMap<string, FocusBadgeSlot25D>;
 }
@@ -353,6 +361,11 @@ function buildStaticObstacles(
   if (options.loftedArrows) {
     const arrowR = LOFTED_ARROW_OBSTACLE_RADIUS_BASE * uiScale;
     for (const arrow of options.loftedArrows) {
+      if (arrow.startX !== undefined && arrow.startY !== undefined) {
+        obstacles.push(
+          makeCircleObstacle(arrow.startX, arrow.startY, arrowR, WEIGHT_HIGH),
+        );
+      }
       obstacles.push(
         makeCircleObstacle(arrow.headX, arrow.headY, arrowR, WEIGHT_CRITICAL),
       );
@@ -366,7 +379,7 @@ function buildStaticObstacles(
         uiScale,
         options.canvasWidth,
       );
-      const cy = callout.screenY - callout.slideUpOffsetPx - card.halfHeightPx;
+      const cy = callout.screenY + callout.slideUpOffsetPx;
       obstacles.push({
         left: callout.screenX - card.halfWidthPx,
         right: callout.screenX + card.halfWidthPx,
@@ -392,6 +405,78 @@ function buildStaticObstacles(
   }
 
   return obstacles;
+}
+
+function segmentIntersectsRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  left: number,
+  right: number,
+  top: number,
+  bottom: number,
+): boolean {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let t0 = 0;
+  let t1 = 1;
+
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+
+  return (
+    clip(-dx, x1 - left) &&
+    clip(dx, right - x1) &&
+    clip(-dy, y1 - top) &&
+    clip(dy, bottom - y1)
+  );
+}
+
+export function resolveCalloutLeaderEndpoint(params: {
+  readonly startX: number;
+  readonly startY: number;
+  readonly targetScreenX: number;
+  readonly targetScreenY: number;
+  readonly targetPlayer?: Pick<
+    BadgeLayoutPlayerInput,
+    'screenX' | 'screenY' | 'depthScale'
+  >;
+  readonly uiScale: number;
+}): { readonly x: number; readonly y: number } {
+  const {
+    startX,
+    startY,
+    targetScreenX,
+    targetScreenY,
+    targetPlayer,
+    uiScale,
+  } = params;
+  if (!targetPlayer) {
+    return { x: targetScreenX, y: targetScreenY };
+  }
+  const { w, h } = getPinMetrics(targetPlayer, uiScale);
+  const cx = targetPlayer.screenX;
+  const cy = targetPlayer.screenY - h * 0.52;
+  const rx = w * 0.5 * 1.35;
+  const ry = h * 0.62;
+  const vx = startX - cx;
+  const vy = startY - cy;
+  const norm = Math.hypot(vx / rx, vy / ry);
+  if (norm <= 1) {
+    return { x: cx, y: cy - ry };
+  }
+  return { x: cx + vx / norm, y: cy + vy / norm };
 }
 
 export function resolveFocusBadgeLayouts(
@@ -430,57 +515,101 @@ export function resolveFocusBadgeLayouts(
     let bestCx = player.screenX;
     let bestCy = player.screenY;
     let bestCost = Number.POSITIVE_INFINITY;
+    let locked = false;
 
-    for (const spec of SLOT_SPECS) {
+    if (preferredSlot) {
       const { cx, cy } = computeCandidateCenter(
-        spec.slot,
+        preferredSlot,
         player,
         pin,
         badgeW,
         badgeH,
         uiScale,
       );
-      const left = cx - badgeW * 0.5;
-      const right = cx + badgeW * 0.5;
-      const top = cy - badgeH * 0.5;
-      const bottom = cy + badgeH * 0.5;
-
-      let cost = spec.bias;
-      if (preferredSlot === spec.slot) {
-        cost -= HYSTERESIS_DISCOUNT;
-      }
-
       const overflowPx = computeScreenOverflow(
-        left,
-        right,
-        top,
-        bottom,
+        cx - badgeW * 0.5,
+        cx + badgeW * 0.5,
+        cy - badgeH * 0.5,
+        cy + badgeH * 0.5,
         options,
         uiScale,
       );
-      if (overflowPx > 0) {
-        cost += WEIGHT_HIGH + overflowPx * SCREEN_OVERFLOW_PER_PX;
-      }
-
-      for (const obs of staticObstacles) {
-        const area = computeOverlapArea(left, right, top, bottom, obs);
-        if (area > 0) {
-          cost += obs.weight * (1 + 0.5 * (area / badgeArea));
-        }
-      }
-
-      for (const obs of placedObstacles) {
-        const area = computeOverlapArea(left, right, top, bottom, obs);
-        if (area > 0) {
-          cost += obs.weight * (1 + 0.5 * (area / badgeArea));
-        }
-      }
-
-      if (cost < bestCost) {
-        bestCost = cost;
-        bestSlot = spec.slot;
+      if (overflowPx === 0) {
+        bestSlot = preferredSlot;
         bestCx = cx;
         bestCy = cy;
+        locked = true;
+      }
+    }
+
+    if (!locked) {
+      for (const spec of SLOT_SPECS) {
+        const { cx, cy } = computeCandidateCenter(
+          spec.slot,
+          player,
+          pin,
+          badgeW,
+          badgeH,
+          uiScale,
+        );
+        const left = cx - badgeW * 0.5;
+        const right = cx + badgeW * 0.5;
+        const top = cy - badgeH * 0.5;
+        const bottom = cy + badgeH * 0.5;
+
+        let cost = spec.bias;
+
+        const overflowPx = computeScreenOverflow(
+          left,
+          right,
+          top,
+          bottom,
+          options,
+          uiScale,
+        );
+        if (overflowPx > 0) {
+          cost += WEIGHT_HIGH + overflowPx * SCREEN_OVERFLOW_PER_PX;
+        }
+
+        for (const obs of staticObstacles) {
+          const area = computeOverlapArea(left, right, top, bottom, obs);
+          if (area > 0) {
+            cost += obs.weight * (1 + 0.5 * (area / badgeArea));
+          }
+        }
+
+        for (const obs of placedObstacles) {
+          const area = computeOverlapArea(left, right, top, bottom, obs);
+          if (area > 0) {
+            cost += obs.weight * (1 + 0.5 * (area / badgeArea));
+          }
+        }
+
+        if (options.calloutLeaders) {
+          for (const leader of options.calloutLeaders) {
+            if (
+              segmentIntersectsRect(
+                leader.x1,
+                leader.y1,
+                leader.x2,
+                leader.y2,
+                left,
+                right,
+                top,
+                bottom,
+              )
+            ) {
+              cost += WEIGHT_LEADER_CROSS;
+            }
+          }
+        }
+
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestSlot = spec.slot;
+          bestCx = cx;
+          bestCy = cy;
+        }
       }
     }
 

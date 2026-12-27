@@ -25,8 +25,10 @@ import type {
   FocusBadgeMode,
   Tactical25DOverlayOverrides,
 } from '@/lib/types/tactical/domain-hierarchy';
+import { computeCalloutCardHalfHeight } from './callout-metrics';
 import {
   type FocusBadgeSlot25D,
+  resolveCalloutLeaderEndpoint,
   resolveFocusBadgeLayouts,
 } from './focus-badge-layout';
 import {
@@ -116,6 +118,8 @@ export interface ResolvedArrow25D {
 export interface ResolvedLoftedArrow25D {
   readonly id: string;
   readonly d: string;
+  readonly startX: number;
+  readonly startY: number;
   readonly headX: number;
   readonly headY: number;
   readonly headAngleDeg: number;
@@ -1132,6 +1136,8 @@ export function evaluate25DFrame(
         loftedArrows.push({
           id: a.id,
           d,
+          startX: screenPts[0].x,
+          startY: screenPts[0].y,
           headX: head.x,
           headY: head.y,
           headAngleDeg,
@@ -1377,33 +1383,111 @@ export function evaluate25DFrame(
           };
         })()
       : null;
+    const repPlayerById = new Map(repPlayers.map((p) => [p.id, p]));
     const repZoneCenters = activeSpan.slide.zones
       .filter(
         (z): z is EllipseZone =>
           z.shapeType === 'ellipse' &&
-          (z.zoneType === 'danger' || z.zoneType === 'exploited'),
+          (z.zoneType === 'danger' ||
+            z.zoneType === 'pressing' ||
+            z.zoneType === 'space' ||
+            z.zoneType === 'highlight'),
       )
       .map((z) => {
-        const zPitch = screenNormToPitchLocal({ x: z.x, y: z.y }, aspectRatio);
+        const targetPlayer = z.targetPlayerId
+          ? activeSpan.slide.players.find(
+              (p) => p.id === z.targetPlayerId && p.area === 'pitch',
+            )
+          : undefined;
+        const zPitch = targetPlayer
+          ? screenNormToPitchLocal(
+              { x: targetPlayer.x, y: targetPlayer.y },
+              aspectRatio,
+            )
+          : screenNormToPitchLocal({ x: z.x, y: z.y }, aspectRatio);
         const zProj = projectPitchToScreen(zPitch, repCamera, layout);
         const dims = scaleZoneDimsToPitchLocal(
-          z.width,
-          z.height,
-          layout.pitchWidth,
-          layout.pitchHeight,
+          { width: z.width, height: z.height },
+          aspectRatio,
+        );
+        const edgeX = projectPitchToScreen(
+          { x: zPitch.x + dims.width * 0.5, y: zPitch.y },
+          repCamera,
+          layout,
+        );
+        const edgeY = projectPitchToScreen(
+          { x: zPitch.x, y: zPitch.y + dims.height * 0.5 },
+          repCamera,
+          layout,
         );
         return {
           cx: zProj.sx,
           cy: zProj.sy,
-          rx: (dims.rx * zProj.depthScale * layout.uiScale) / 2,
-          ry: (dims.ry * zProj.depthScale * layout.uiScale) / 2,
+          rx: Math.abs(edgeX.sx - zProj.sx),
+          ry: Math.abs(edgeY.sy - zProj.sy),
         };
       });
+    const repCallouts: {
+      readonly lines: readonly string[];
+      readonly screenX: number;
+      readonly screenY: number;
+      readonly slideUpOffsetPx: number;
+    }[] = [];
+    const repCalloutLeaders: {
+      readonly x1: number;
+      readonly y1: number;
+      readonly x2: number;
+      readonly y2: number;
+    }[] = [];
+    for (const c of callouts) {
+      if (c.lines.length === 0) continue;
+      repCallouts.push({
+        lines: c.lines,
+        screenX: c.screenX,
+        screenY: c.screenY,
+        slideUpOffsetPx: 0,
+      });
+      if (c.targetScreenX !== undefined && c.targetScreenY !== undefined) {
+        const halfH = computeCalloutCardHalfHeight(
+          c.lines.length,
+          layout.uiScale,
+        );
+        const startX = c.screenX;
+        const startY =
+          c.targetScreenY >= c.screenY ? c.screenY + halfH : c.screenY - halfH;
+        const targetPlayer = c.targetPlayerId
+          ? repPlayerById.get(c.targetPlayerId)
+          : undefined;
+        const endpoint = resolveCalloutLeaderEndpoint({
+          startX,
+          startY,
+          targetScreenX: c.targetScreenX,
+          targetScreenY: c.targetScreenY,
+          targetPlayer,
+          uiScale: layout.uiScale,
+        });
+        repCalloutLeaders.push({
+          x1: startX,
+          y1: startY,
+          x2: endpoint.x,
+          y2: endpoint.y,
+        });
+      }
+    }
+    const repLoftedArrows = loftedArrows.map((a) => ({
+      startX: a.startX,
+      startY: a.startY,
+      headX: a.headX,
+      headY: a.headY,
+    }));
     const repLayouts = resolveFocusBadgeLayouts(repPlayers, layout.uiScale, {
       canvasWidth: width,
       canvasHeight: height,
       ball: repBall,
+      loftedArrows: repLoftedArrows,
       areaZoneCenters: repZoneCenters,
+      callouts: repCallouts,
+      calloutLeaders: repCalloutLeaders,
     });
     for (const [playerId, box] of repLayouts) {
       preferredBadgeSlots.set(playerId, box.slot);

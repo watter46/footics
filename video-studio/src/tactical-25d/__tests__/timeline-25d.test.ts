@@ -1509,4 +1509,147 @@ describe('evaluate25DFrame', () => {
     expect(t1.preferredBadgeSlots.get('h1')).toBeDefined();
     expect(t1.preferredBadgeSlots).toEqual(t2.preferredBadgeSlots);
   });
+
+  it('resolves preferredBadgeSlots avoiding space/highlight/pressing/danger EllipseZones without NaN', () => {
+    const zoneTypes = ['space', 'highlight', 'pressing', 'danger'] as const;
+    for (const zoneType of zoneTypes) {
+      const base = makeBasePhase();
+      const phase: DomainTacticalPhase = {
+        ...base,
+        slides: [
+          {
+            ...base.slides[0],
+            players: [
+              makePlayer({
+                id: 'h1',
+                team: 'home',
+                x: 50,
+                y: 50,
+                name: 'Focus Player',
+                focus: { enabled: true, color: '#f59e0b', style: 'ring' },
+              }),
+            ],
+            arrows: [],
+            zones: [
+              {
+                id: `z-${zoneType}`,
+                annotationType: 'zone',
+                shapeType: 'ellipse',
+                zoneType,
+                color: '#ef4444',
+                opacity: 0.3,
+                strokeWidth: 0,
+                x: clampToScreenNorm(50),
+                y: clampToScreenNorm(44),
+                width: 22,
+                height: 18,
+              },
+            ],
+            ball: {
+              x: clampToScreenNorm(20),
+              y: clampToScreenNorm(80),
+              visible: false,
+            },
+          },
+        ],
+      };
+
+      const frame = evaluate25DFrame({
+        phase,
+        timeSec: 0.2,
+        totalSec: 1.5,
+        width: 720,
+        height: 1280,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
+        overlayOverrides: null,
+      });
+
+      const slot = frame.preferredBadgeSlots.get('h1');
+      expect(slot).toBeDefined();
+      expect(slot).not.toBe('top');
+    }
+  });
+
+  it('outputs finite loftedArrows startX/startY and avoids callout and lofted arrow in preferredBadgeSlots', () => {
+    const base = makeBasePhase();
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: [
+        {
+          ...base.slides[0],
+          players: [
+            makePlayer({
+              id: 'h1',
+              team: 'home',
+              x: 50,
+              y: 55,
+              name: 'Runner',
+              focus: { enabled: true, color: '#f59e0b', style: 'ring' },
+            }),
+            makePlayer({ id: 'h2', team: 'home', x: 50, y: 30 }),
+          ],
+          arrows: [
+            {
+              id: 'loft-1',
+              annotationType: 'arrow',
+              arrowType: 'pass',
+              curveType: 'straight',
+              points: [
+                { x: clampToScreenNorm(50), y: clampToScreenNorm(55) },
+                { x: clampToScreenNorm(50), y: clampToScreenNorm(30) },
+              ],
+              color: '#ffffff',
+              strokeWidth: 3,
+              dashArray: [],
+              startMarker: 'none',
+              endMarker: 'arrow',
+              sourcePlayerId: 'h1',
+              targetPlayerId: 'h2',
+              lofted: true,
+            },
+          ],
+          zones: [],
+          texts: [
+            {
+              id: 'txt-1',
+              annotationType: 'text',
+              text: 'Over the top ball',
+              x: clampToScreenNorm(50),
+              y: clampToScreenNorm(42),
+              fontSize: 20,
+              color: '#ffffff',
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              targetPlayerId: 'h1',
+            },
+          ],
+          ball: {
+            x: clampToScreenNorm(50),
+            y: clampToScreenNorm(55),
+            visible: true,
+          },
+        },
+      ],
+    };
+
+    const frame = evaluate25DFrame({
+      phase,
+      timeSec: 0.5,
+      totalSec: 1.5,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    expect(frame.loftedArrows.length).toBeGreaterThan(0);
+    expect(Number.isFinite(frame.loftedArrows[0].startX)).toBe(true);
+    expect(Number.isFinite(frame.loftedArrows[0].startY)).toBe(true);
+    const slot = frame.preferredBadgeSlots.get('h1');
+    expect(slot).toBeDefined();
+    expect(slot).not.toBe('top');
+  });
 });

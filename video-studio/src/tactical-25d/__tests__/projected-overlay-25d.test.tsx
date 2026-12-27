@@ -102,8 +102,10 @@ describe('ProjectedOverlay25D', () => {
     );
     expect(groundedShadow).not.toBeNull();
     expect(loftedShadow).not.toBeNull();
-    expect(groundedShadow?.[0]).toContain('fill-opacity="0.62"');
-    expect(loftedShadow?.[0]).toContain('fill-opacity="0.32"');
+    expect(groundedShadow?.[0]).toContain('fill-opacity="0.78"');
+    expect(loftedShadow?.[0]).toContain('fill-opacity="0.5"');
+    expect(loftedShadow?.[0]).toContain('stroke="rgba(226,232,240,0.28)"');
+    expect(groundedShadow?.[0]).not.toContain('stroke=');
 
     const groundedRx = Number(groundedShadow?.[0].match(/rx="([^"]+)"/)?.[1]);
     const loftedRx = Number(loftedShadow?.[0].match(/rx="([^"]+)"/)?.[1]);
@@ -264,7 +266,7 @@ describe('ProjectedOverlay25D', () => {
     expect(disjoint).toBe(true);
   });
 
-  it('stops upper callout leader outside focus badge box with clearance', () => {
+  it('stops callout leader on continuous player pin ellipse boundary independent of badge slot', () => {
     const uiScale = 1;
     const player = {
       id: 'p1',
@@ -279,40 +281,28 @@ describe('ProjectedOverlay25D', () => {
       focusBadgeLabel: 'Lavia',
       opacity: 1,
     };
-    const layouts = resolveFocusBadgeLayouts(
-      [
-        {
-          id: player.id,
-          screenX: player.screenX,
-          screenY: player.screenY,
-          depthScale: player.depthScale,
-          isFocused: player.highlightRing,
-          focusLabel: player.focusBadgeLabel,
-        },
-      ],
-      uiScale,
-      { canvasWidth: 1920, canvasHeight: 1080 },
-    );
-    const badgeBox = layouts.get('p1');
-    expect(badgeBox).toBeDefined();
+    const w = 26 * player.depthScale * 0.95 * uiScale;
+    const h = 42 * player.depthScale * 0.95 * uiScale;
+    const cx = player.screenX;
+    const cy = player.screenY - h * 0.52;
+    const rx = w * 0.5 * 1.35;
+    const ry = h * 0.62;
 
     const endpoint = resolveCalloutLeaderEndpoint({
-      startX: 500,
-      startY: 200,
+      startX: 620,
+      startY: 380,
       targetScreenX: 500,
       targetScreenY: 600,
       targetPlayer: player,
-      badgeBox,
       uiScale,
     });
 
-    expect(endpoint.y).toBeLessThanOrEqual(
-      (badgeBox?.top ?? 0) - 8 * uiScale + 0.1,
-    );
+    const ellipseEq =
+      ((endpoint.x - cx) / rx) ** 2 + ((endpoint.y - cy) / ry) ** 2;
+    expect(ellipseEq).toBeCloseTo(1, 5);
   });
 
-  it('stops leader outside pin top when target player has no focus badge', () => {
-    const uiScale = 1;
+  it('keeps callout leader endpoint invariant across focusBadgeOpacity and all 8 preferredBadgeSlots', () => {
     const player = {
       id: 'p3',
       team: 'home' as const,
@@ -323,22 +313,65 @@ describe('ProjectedOverlay25D', () => {
       screenY: 600,
       depthScale: 1,
       highlightRing: true,
-      focusBadgeLabel: undefined,
+      focusBadgeLabel: 'Palmer',
       opacity: 1,
     };
-    const pinTop = player.screenY - 42 * player.depthScale * 0.95 * uiScale;
-
-    const endpoint = resolveCalloutLeaderEndpoint({
-      startX: 500,
-      startY: 200,
+    const callout = {
+      id: 'c1',
+      lines: ['Test'],
+      screenX: 640,
+      screenY: 320,
+      slideUpOffsetPx: 0,
       targetScreenX: 500,
       targetScreenY: 600,
-      targetPlayer: player,
-      badgeBox: undefined,
-      uiScale,
-    });
+      targetPlayerId: 'p3',
+      phase: 'trigger' as const,
+      opacity: 1,
+    };
+    const extractLeaderEnd = (
+      focusBadgeOpacity: number,
+      slot?:
+        | 'top'
+        | 'top-right'
+        | 'right'
+        | 'bottom-right'
+        | 'bottom'
+        | 'bottom-left'
+        | 'left'
+        | 'top-left',
+    ) => {
+      const html = renderToStaticMarkup(
+        <ProjectedOverlay25D
+          palette={BLUE_CHARCOAL_V2_PALETTE}
+          frameData={createBaseFrame({
+            players: [player],
+            callouts: [callout],
+            focusBadgeOpacity,
+            preferredBadgeSlots: slot ? new Map([['p3', slot]]) : new Map(),
+          })}
+        />,
+      );
+      const match = html.match(/<line[^>]*x2="([^"]+)"[^>]*y2="([^"]+)"/);
+      expect(match).not.toBeNull();
+      return { x2: match?.[1], y2: match?.[2] };
+    };
 
-    expect(endpoint.y).toBeLessThanOrEqual(pinTop - 8 * uiScale + 0.1);
+    const baseline = extractLeaderEnd(0);
+    expect(extractLeaderEnd(1)).toEqual(baseline);
+
+    const slots = [
+      'top',
+      'top-right',
+      'right',
+      'bottom-right',
+      'bottom',
+      'bottom-left',
+      'left',
+      'top-left',
+    ] as const;
+    for (const slot of slots) {
+      expect(extractLeaderEnd(1, slot)).toEqual(baseline);
+    }
   });
 
   it('renders lofted 3D arc arrow with stroke and arrowhead polygon when progress > 0.04', () => {

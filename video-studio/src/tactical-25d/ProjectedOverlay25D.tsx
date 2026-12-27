@@ -12,6 +12,7 @@ import {
   type FocusBadgeLayoutOptions25D,
   type FocusBadgeSlot25D,
   getPinMetrics,
+  resolveCalloutLeaderEndpoint,
   resolveFocusBadgeLayouts,
 } from './focus-badge-layout';
 import type { Tactical25DPalette } from './palette';
@@ -23,6 +24,7 @@ export {
   type FocusBadgeConnector25D,
   type FocusBadgeLayoutOptions25D,
   type FocusBadgeSlot25D,
+  resolveCalloutLeaderEndpoint,
   resolveFocusBadgeLayouts,
 };
 
@@ -30,8 +32,6 @@ export interface ProjectedOverlay25DProps {
   readonly frameData: Evaluated25DFrame;
   readonly palette: Tactical25DPalette;
 }
-
-const LEADER_CLEARANCE_BASE = 8;
 
 function makePentagonPoints(
   cx: number,
@@ -47,97 +47,6 @@ function makePentagonPoints(
     );
   }
   return pts.join(' ');
-}
-
-export function resolveCalloutLeaderEndpoint(params: {
-  readonly startX: number;
-  readonly startY: number;
-  readonly targetScreenX: number;
-  readonly targetScreenY: number;
-  readonly targetPlayer?: ResolvedPlayerPin25D;
-  readonly badgeBox?: FocusBadgeBox25D;
-  readonly uiScale: number;
-}): { readonly x: number; readonly y: number } {
-  const {
-    startX,
-    startY,
-    targetScreenX,
-    targetScreenY,
-    targetPlayer,
-    badgeBox,
-    uiScale,
-  } = params;
-
-  if (!targetPlayer) {
-    return { x: targetScreenX, y: targetScreenY };
-  }
-
-  const { w, h, headR, headCy } = getPinMetrics(targetPlayer, uiScale);
-  const pad = LEADER_CLEARANCE_BASE * uiScale;
-
-  let minX: number;
-  let maxX: number;
-  let minY: number;
-  let maxY: number;
-
-  if (badgeBox) {
-    const headTop = targetPlayer.screenY + headCy - headR;
-    const headBottom = targetPlayer.screenY + headCy + headR;
-    const headLeft = targetPlayer.screenX - headR;
-    const headRight = targetPlayer.screenX + headR;
-    minX = Math.min(badgeBox.left, headLeft) - pad;
-    maxX = Math.max(badgeBox.right, headRight) + pad;
-    minY = Math.min(badgeBox.top, headTop) - pad;
-    maxY = Math.max(badgeBox.bottom, headBottom) + pad;
-  } else {
-    minX = targetPlayer.screenX - w * 0.5 - pad;
-    maxX = targetPlayer.screenX + w * 0.5 + pad;
-    minY = targetPlayer.screenY - h - pad;
-    maxY = targetPlayer.screenY + pad;
-  }
-
-  if (startX >= minX && startX <= maxX && startY >= minY && startY <= maxY) {
-    return { x: startX, y: minY };
-  }
-
-  const cx = (minX + maxX) * 0.5;
-  const cy = (minY + maxY) * 0.5;
-  const dx = cx - startX;
-  const dy = cy - startY;
-
-  let tEnter = 0;
-  let tExit = 1;
-
-  if (dx === 0) {
-    if (startX < minX || startX > maxX) {
-      return { x: cx, y: startY < cy ? minY : maxY };
-    }
-  } else {
-    const tx1 = (minX - startX) / dx;
-    const tx2 = (maxX - startX) / dx;
-    tEnter = Math.max(tEnter, Math.min(tx1, tx2));
-    tExit = Math.min(tExit, Math.max(tx1, tx2));
-  }
-
-  if (dy === 0) {
-    if (startY < minY || startY > maxY) {
-      return { x: startX < cx ? minX : maxX, y: cy };
-    }
-  } else {
-    const ty1 = (minY - startY) / dy;
-    const ty2 = (maxY - startY) / dy;
-    tEnter = Math.max(tEnter, Math.min(ty1, ty2));
-    tExit = Math.min(tExit, Math.max(ty1, ty2));
-  }
-
-  if (tEnter <= tExit && tEnter >= 0 && tEnter <= 1) {
-    return {
-      x: startX + dx * tEnter,
-      y: startY + dy * tEnter,
-    };
-  }
-
-  return { x: cx, y: minY };
 }
 
 function renderPlayerPin(
@@ -298,6 +207,27 @@ export function ProjectedOverlay25D({
       ry: Math.abs(edgeY.sy - center.sy),
     };
   });
+  const playersById = new Map(players.map((p) => [p.id, p]));
+  const resolvedLeaders = callouts.flatMap((c) => {
+    if (c.targetScreenX === undefined || c.targetScreenY === undefined) {
+      return [];
+    }
+    const halfH = computeCalloutCardHalfHeight(c.lines.length, uiScale);
+    const startX = c.screenX;
+    const startY = c.screenY + c.slideUpOffsetPx + halfH;
+    const targetPlayer = c.targetPlayerId
+      ? playersById.get(c.targetPlayerId)
+      : undefined;
+    const endpoint = resolveCalloutLeaderEndpoint({
+      startX,
+      startY,
+      targetScreenX: c.targetScreenX,
+      targetScreenY: c.targetScreenY,
+      targetPlayer,
+      uiScale,
+    });
+    return [{ callout: c, startX, startY, endpoint }];
+  });
   const badgeLayouts = resolveFocusBadgeLayouts(badgePlayers, uiScale, {
     canvasWidth: width,
     canvasHeight: height,
@@ -305,9 +235,14 @@ export function ProjectedOverlay25D({
     loftedArrows,
     areaZoneCenters,
     callouts,
+    calloutLeaders: resolvedLeaders.map((l) => ({
+      x1: l.startX,
+      y1: l.startY,
+      x2: l.endpoint.x,
+      y2: l.endpoint.y,
+    })),
     preferredSlots: preferredBadgeSlots,
   });
-  const playersById = new Map(players.map((p) => [p.id, p]));
 
   return (
     <svg
@@ -424,7 +359,7 @@ export function ProjectedOverlay25D({
           {(() => {
             const r = 8.0 * ball.depthScale * ball.sizeScale * uiScale;
             const shadowScale = 1 - 0.35 * ball.loftNormalized;
-            const shadowOpacity = 0.62 - 0.3 * ball.loftNormalized;
+            const shadowOpacity = 0.78 - 0.28 * ball.loftNormalized;
             const ballCy = -r * 0.6 - ball.loftHeightPx;
             const centerPentagon = makePentagonPoints(0, 0, r * 0.38);
             const outerAngles = Array.from(
@@ -441,6 +376,19 @@ export function ProjectedOverlay25D({
                   ry={r * 0.44 * shadowScale}
                   fill="#000000"
                   fillOpacity={shadowOpacity}
+                  stroke={
+                    ball.loftNormalized > 0.05
+                      ? 'rgba(226,232,240,0.28)'
+                      : undefined
+                  }
+                  strokeWidth={
+                    ball.loftNormalized > 0.05 ? 1.1 * uiScale : undefined
+                  }
+                  strokeOpacity={
+                    ball.loftNormalized > 0.05
+                      ? 0.55 * ball.loftNormalized
+                      : undefined
+                  }
                 />
                 <g
                   data-ball-25d="true"
@@ -550,28 +498,7 @@ export function ProjectedOverlay25D({
       ) : null}
 
       {/* 3. Callout dashed leaders & double-circle anchors */}
-      {callouts.map((c) => {
-        if (c.targetScreenX === undefined || c.targetScreenY === undefined) {
-          return null;
-        }
-        const halfH = computeCalloutCardHalfHeight(c.lines.length, uiScale);
-        const startX = c.screenX;
-        const startY = c.screenY + c.slideUpOffsetPx + halfH;
-        const targetPlayer = c.targetPlayerId
-          ? playersById.get(c.targetPlayerId)
-          : undefined;
-        const badgeBox = c.targetPlayerId
-          ? badgeLayouts.get(c.targetPlayerId)
-          : undefined;
-        const endpoint = resolveCalloutLeaderEndpoint({
-          startX,
-          startY,
-          targetScreenX: c.targetScreenX,
-          targetScreenY: c.targetScreenY,
-          targetPlayer,
-          badgeBox,
-          uiScale,
-        });
+      {resolvedLeaders.map(({ callout: c, startX, startY, endpoint }) => {
         const stroke =
           c.phase === 'trigger'
             ? palette.triggerPrimary
