@@ -276,6 +276,9 @@ export function expandBeatsToScenes(
       if (beat.pauseMs !== undefined) {
         cloned.pauseMs = beat.pauseMs;
       }
+      if (beat.preMoveMs !== undefined && beat.preMoveMs > 0) {
+        cloned.preMoveMs = beat.preMoveMs;
+      }
     }
 
     const slideIndex = scenes.length;
@@ -305,12 +308,14 @@ export function computeBeatPreviewFrames(
       segs.length === 0
         ? {
             startTimeMs: 0,
+            playerPreMoveMs: 0,
             playerMoveMs: 0,
             playerPauseMs: totalMs,
             effectiveDurationMs: totalMs,
           }
         : (segBySlideIndex.get(entry.slideIndex) ?? {
             startTimeMs: 0,
+            playerPreMoveMs: 0,
             playerMoveMs: 0,
             playerPauseMs: 0,
             effectiveDurationMs: 0,
@@ -318,7 +323,10 @@ export function computeBeatPreviewFrames(
 
     const baseSampleMs =
       seg.playerPauseMs > 0
-        ? seg.startTimeMs + seg.playerMoveMs + seg.playerPauseMs * 0.5
+        ? seg.startTimeMs +
+          seg.playerPreMoveMs +
+          seg.playerMoveMs +
+          seg.playerPauseMs * 0.5
         : seg.startTimeMs + seg.effectiveDurationMs * 0.5;
 
     const minAfterFadeIn =

@@ -230,6 +230,63 @@ describe('timeline-evaluator', () => {
     expect(frame.playerOpacityMap.p1.visible).toBe(true);
     expect(frame.playerOpacityMap.p1.opacity).toBe(1);
   });
+
+  it('expands preMoveMs into 3 phases (preMove, move, pause) and updates cameraSpanDurationMs', () => {
+    const phaseWithPreMove: DomainTacticalPhase = {
+      ...phase,
+      slides: [
+        baseSlide,
+        {
+          ...slide1,
+          preMoveMs: 600,
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+        },
+      ],
+    };
+
+    const segs = resolveEffectiveSlideSegments(phaseWithPreMove.slides);
+    expect(segs).toHaveLength(2);
+    expect(segs[1].playerPreMoveMs).toBe(600);
+    expect(segs[1].effectiveDurationMs).toBe(2100);
+    expect(segs[1].cameraSpanDurationMs).toBe(1600);
+
+    const preStart = evaluateTimelineFrame(
+      phaseWithPreMove,
+      toMilliseconds(500),
+    );
+    expect(preStart.isPreMove).toBe(true);
+    expect(preStart.isPaused).toBe(false);
+    expect(preStart.progress).toBe(0);
+    expect(preStart.slide.players[0].x).toBeCloseTo(20, 4);
+
+    const preEnd = evaluateTimelineFrame(
+      phaseWithPreMove,
+      toMilliseconds(1099),
+    );
+    expect(preEnd.isPreMove).toBe(true);
+    expect(preEnd.isPaused).toBe(false);
+    expect(preEnd.progress).toBe(0);
+    expect(preEnd.slide.players[0].x).toBeCloseTo(20, 4);
+
+    const midMove = evaluateTimelineFrame(
+      phaseWithPreMove,
+      toMilliseconds(1600),
+    );
+    expect(midMove.isPreMove).toBe(false);
+    expect(midMove.isPaused).toBe(false);
+    expect(midMove.progress).toBeCloseTo(0.5, 4);
+    expect(midMove.slide.players[0].x).toBeCloseTo(50, 4);
+
+    const pauseStart = evaluateTimelineFrame(
+      phaseWithPreMove,
+      toMilliseconds(2100),
+    );
+    expect(pauseStart.isPreMove).toBe(false);
+    expect(pauseStart.isPaused).toBe(true);
+    expect(pauseStart.progress).toBe(1);
+    expect(pauseStart.slide.players[0].x).toBeCloseTo(80, 4);
+  });
 });
 
 describe('projection-3d 3D yaw/tilt & pan scaling', () => {

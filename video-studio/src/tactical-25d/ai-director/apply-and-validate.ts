@@ -20,6 +20,8 @@ import type {
 import type {
   FocusBadgeBehavior,
   FocusBadgeMode,
+  MotionTrailMode,
+  Tactical25DArrowTimingOverride,
   Tactical25DBeatDisplayOverride,
   Tactical25DCameraKeyframeOverride,
 } from '@/lib/types/tactical/domain-hierarchy';
@@ -308,7 +310,8 @@ function buildBeatCameraKeyframes(params: {
     if (!seg) continue;
 
     const startSec = seg.startTimeMs / 1000;
-    const moveEndSec = (seg.startTimeMs + seg.playerMoveMs) / 1000;
+    const moveEndSec =
+      (seg.startTimeMs + seg.playerPreMoveMs + seg.playerMoveMs) / 1000;
     const endSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
 
     let holdStartSec: number;
@@ -637,6 +640,8 @@ export function applyAndValidateAi25DPatch(
     readonly focusBadgeMode?: FocusBadgeMode;
     readonly focusBadgeBehavior?: FocusBadgeBehavior;
     readonly dimOthersOpacity?: number;
+    readonly motionTrail?: MotionTrailMode;
+    readonly motionTrailFadeAfterMove?: boolean;
   }
 
   const isBeatsMode = patch.beats !== undefined;
@@ -672,6 +677,8 @@ export function applyAndValidateAi25DPatch(
         focusBadgeMode: beat.focusBadgeMode,
         focusBadgeBehavior: beat.focusBadgeBehavior,
         dimOthersOpacity: beat.dimOthersOpacity,
+        motionTrail: beat.motionTrail,
+        motionTrailFadeAfterMove: beat.motionTrailFadeAfterMove,
       });
     }
   } else {
@@ -688,6 +695,8 @@ export function applyAndValidateAi25DPatch(
         focusBadgeMode: slidePatch.focusBadgeMode,
         focusBadgeBehavior: slidePatch.focusBadgeBehavior,
         dimOthersOpacity: slidePatch.dimOthersOpacity,
+        motionTrail: slidePatch.motionTrail,
+        motionTrailFadeAfterMove: slidePatch.motionTrailFadeAfterMove,
       });
     }
   }
@@ -911,7 +920,9 @@ export function applyAndValidateAi25DPatch(
       entry.showFocusBadge === undefined &&
       entry.focusBadgeMode === undefined &&
       entry.focusBadgeBehavior === undefined &&
-      entry.dimOthersOpacity === undefined
+      entry.dimOthersOpacity === undefined &&
+      entry.motionTrail === undefined &&
+      entry.motionTrailFadeAfterMove === undefined
     ) {
       continue;
     }
@@ -939,6 +950,12 @@ export function applyAndValidateAi25DPatch(
       ...(entry.dimOthersOpacity !== undefined
         ? { dimOthersOpacity: entry.dimOthersOpacity }
         : {}),
+      ...(entry.motionTrail !== undefined
+        ? { motionTrail: entry.motionTrail }
+        : {}),
+      ...(entry.motionTrailFadeAfterMove !== undefined
+        ? { motionTrailFadeAfterMove: entry.motionTrailFadeAfterMove }
+        : {}),
     };
     if (!collectedSlideOverrides) {
       collectedSlideOverrides = {
@@ -953,6 +970,8 @@ export function applyAndValidateAi25DPatch(
     patch.focusBadgeBehavior !== undefined ||
     patch.dimOthersOpacity !== undefined ||
     patch.showProgressBar !== undefined ||
+    patch.motionTrail !== undefined ||
+    patch.motionTrailFadeAfterMove !== undefined ||
     collectedSlideOverrides !== null
   ) {
     nextOverlayOverrides = {
@@ -969,6 +988,12 @@ export function applyAndValidateAi25DPatch(
       ...(patch.showProgressBar !== undefined
         ? { showProgressBar: patch.showProgressBar }
         : {}),
+      ...(patch.motionTrail !== undefined
+        ? { motionTrail: patch.motionTrail }
+        : {}),
+      ...(patch.motionTrailFadeAfterMove !== undefined
+        ? { motionTrailFadeAfterMove: patch.motionTrailFadeAfterMove }
+        : {}),
       ...(collectedSlideOverrides !== null
         ? { slideOverrides: collectedSlideOverrides }
         : {}),
@@ -984,7 +1009,13 @@ export function applyAndValidateAi25DPatch(
   // Build provisional normalized phase when expanding beat cameras, arrow timings, or resolving callout positions
   const hasAnyCallouts = entries.some((e) => e.callouts.length > 0);
   const hasAnyArrowTimingFlags = entries.some((e) =>
-    e.arrows.some((a) => a.drawWithMotion === true || a.hideAfterMove === true),
+    e.arrows.some(
+      (a) =>
+        a.drawWithMotion === true ||
+        a.hideAfterMove === true ||
+        a.flowDash === true ||
+        a.hideOnMoveStart === true,
+    ),
   );
   if (hasAnyCallouts || shouldExpandBeatCamera || hasAnyArrowTimingFlags) {
     const provisionalCandidate: Record<string, unknown> = {
@@ -1027,7 +1058,7 @@ export function applyAndValidateAi25DPatch(
       const explicitArrowTimings = patch.overlayOverrides?.arrowTimings;
       let nextArrowTimings: Record<
         string,
-        { startSec?: number; endSec?: number; drawDurationSec?: number }
+        Tactical25DArrowTimingOverride
       > | null = null;
 
       for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
@@ -1037,26 +1068,75 @@ export function applyAndValidateAi25DPatch(
         if (!seg) continue;
 
         const segStartSec = seg.startTimeMs / 1000;
+        const preMoveSec = seg.playerPreMoveMs / 1000;
         const moveSec = seg.playerMoveMs / 1000;
+        const moveStartSec = segStartSec + preMoveSec;
+        const moveEndSec = moveStartSec + moveSec;
         const segEndSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
 
         for (const arrow of entry.arrows) {
-          if (arrow.drawWithMotion !== true && arrow.hideAfterMove !== true) {
+          if (
+            arrow.drawWithMotion !== true &&
+            arrow.hideAfterMove !== true &&
+            arrow.flowDash !== true &&
+            arrow.hideOnMoveStart !== true
+          ) {
             continue;
           }
           if (explicitArrowTimings?.[arrow.id] !== undefined) {
             continue;
           }
           if (!nextArrowTimings) {
-            nextArrowTimings = { ...nextOverlayOverrides?.arrowTimings };
+            nextArrowTimings = {
+              ...(nextOverlayOverrides?.arrowTimings as
+                | Record<string, Tactical25DArrowTimingOverride>
+                | undefined),
+            };
           }
+
+          const useHideOnMoveStart =
+            arrow.hideOnMoveStart === true && preMoveSec > 0;
+          let startSec: number;
+          let endSec: number;
+          let drawDurationSec: number | undefined;
+          let fadeInSec: number | undefined;
+          let fadeOutSec: number | undefined;
+          let hideOnMoveStart: boolean | undefined;
+
+          if (useHideOnMoveStart) {
+            startSec = segStartSec;
+            endSec = Math.min(segEndSec, moveStartSec + 0.15);
+            drawDurationSec = Math.min(0.15, Math.max(0.05, preMoveSec * 0.3));
+            fadeInSec = 0.15;
+            fadeOutSec = 0.15;
+            hideOnMoveStart = true;
+          } else {
+            startSec =
+              arrow.drawWithMotion === true ? moveStartSec : segStartSec;
+            endSec =
+              arrow.hideAfterMove === true
+                ? Math.min(segEndSec, moveEndSec + 0.3)
+                : segEndSec;
+            if (arrow.drawWithMotion === true) {
+              drawDurationSec = moveSec > 0 ? moveSec : 0.4;
+            }
+          }
+
+          if (arrow.flowDash === true && drawDurationSec === undefined) {
+            drawDurationSec = 0.15;
+          }
+
           nextArrowTimings[arrow.id] = {
-            startSec: segStartSec,
-            endSec: arrow.hideAfterMove
-              ? Math.min(segEndSec, segStartSec + moveSec + 0.3)
-              : segEndSec,
-            ...(arrow.drawWithMotion
-              ? { drawDurationSec: moveSec > 0 ? moveSec : 0.4 }
+            startSec,
+            endSec,
+            ...(drawDurationSec !== undefined ? { drawDurationSec } : {}),
+            ...(fadeInSec !== undefined ? { fadeInSec } : {}),
+            ...(fadeOutSec !== undefined ? { fadeOutSec } : {}),
+            ...(hideOnMoveStart === true ? { hideOnMoveStart: true } : {}),
+            ...(arrow.flowDash === true ? { flowDash: true } : {}),
+            ...(arrow.flowDash === true &&
+            arrow.flowDashSpeedPxPerSec !== undefined
+              ? { flowDashSpeedPxPerSec: arrow.flowDashSpeedPxPerSec }
               : {}),
           };
         }

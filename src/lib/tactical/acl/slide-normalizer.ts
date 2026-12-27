@@ -51,7 +51,6 @@ function normalizeCallouts(rawCallouts: unknown): DomainCallout[] | undefined {
           .slice(0, 3)
       : [];
     if (lines.length === 0) continue;
-
     const id = typeof c.id === 'string' && c.id ? c.id : crypto.randomUUID();
     const phase =
       c.phase === 'structure' || c.phase === 'trigger' ? c.phase : 'structure';
@@ -129,32 +128,32 @@ export function normalizeSlide(raw: unknown, index: number): DomainSlide {
     typeof s.transitionDurationMs === 'number'
       ? Math.max(100, Math.min(30000, s.transitionDurationMs))
       : 1000;
-
   const pauseMs =
     typeof s.pauseMs === 'number'
       ? Math.max(0, Math.min(10000, s.pauseMs))
       : 500;
-
+  const preMoveMs =
+    typeof s.preMoveMs === 'number' &&
+    Number.isFinite(s.preMoveMs) &&
+    s.preMoveMs > 0
+      ? Math.min(10000, s.preMoveMs)
+      : undefined;
   const easing =
     typeof s.easing === 'string' &&
     ['linear', 'ease-in', 'ease-out', 'ease-in-out'].includes(s.easing)
       ? (s.easing as DomainSlide['easing'])
       : 'ease-in-out';
-
   const cameraTransitionMode =
     typeof s.cameraTransitionMode === 'string' &&
     ['sync', 'slow', 'continuous', 'cut'].includes(s.cameraTransitionMode)
       ? (s.cameraTransitionMode as DomainSlide['cameraTransitionMode'])
       : undefined;
-
   const cameraDurationMs =
     typeof s.cameraDurationMs === 'number' ? s.cameraDurationMs : undefined;
-
   const pitchTransform =
     s.pitchTransform && typeof s.pitchTransform === 'object'
       ? (s.pitchTransform as DomainSlide['pitchTransform'])
       : undefined;
-
   const isSidesSwapped =
     typeof s.isSidesSwapped === 'boolean' ? s.isSidesSwapped : undefined;
 
@@ -170,6 +169,7 @@ export function normalizeSlide(raw: unknown, index: number): DomainSlide {
     ball,
     transitionDurationMs,
     pauseMs,
+    preMoveMs,
     easing,
     cameraTransitionMode,
     cameraDurationMs,

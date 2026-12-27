@@ -20,6 +20,7 @@ export interface EvaluatedTimelineFrame {
   readonly progress: number;
   readonly easedProgress: number;
   readonly isPaused: boolean;
+  readonly isPreMove?: boolean;
   readonly timeInSlideMs: number;
   readonly slide: DomainSlide;
   readonly transitionSourceSlide?: DomainSlide | null;
@@ -223,7 +224,10 @@ export function evaluateTimelineFrame(
   const elapsedInSeg = Math.max(0, currentTimeMs - activeSeg.startTimeMs);
   const timeInSlideMs = elapsedInSeg;
 
-  if (activeSeg.slideIndex === 0 || elapsedInSeg >= activeSeg.playerMoveMs) {
+  if (
+    activeSeg.slideIndex === 0 ||
+    elapsedInSeg >= activeSeg.playerPreMoveMs + activeSeg.playerMoveMs
+  ) {
     const activeSlide = slides[activeSeg.slideIndex];
     const staticFrame = evaluateStaticSlideFrame(
       activeSlide,
@@ -243,6 +247,7 @@ export function evaluateTimelineFrame(
       progress: 1,
       easedProgress: 1,
       isPaused: true,
+      isPreMove: false,
       timeInSlideMs,
       slide: activeSlide,
       transitionSourceSlide: null,
@@ -253,8 +258,14 @@ export function evaluateTimelineFrame(
 
   const slideA = slides[activeSeg.slideIndex - 1];
   const slideB = slides[activeSeg.slideIndex];
-  const rawT = Math.min(1, Math.max(0, elapsedInSeg / activeSeg.playerMoveMs));
-  const ease = applyEasing(rawT, slideB.easing ?? 'linear');
+  const isPreMove = elapsedInSeg < activeSeg.playerPreMoveMs;
+  const moveElapsed = elapsedInSeg - activeSeg.playerPreMoveMs;
+  const rawT = isPreMove
+    ? 0
+    : activeSeg.playerMoveMs > 0
+      ? Math.min(1, Math.max(0, moveElapsed / activeSeg.playerMoveMs))
+      : 1;
+  const ease = isPreMove ? 0 : applyEasing(rawT, slideB.easing ?? 'linear');
   const interpolated = interpolateSlide(slideA, slideB, ease);
   const effects = applyEffectsToMaps(
     interpolated.slide,
@@ -270,6 +281,7 @@ export function evaluateTimelineFrame(
     progress: rawT,
     easedProgress: ease,
     isPaused: false,
+    isPreMove,
     timeInSlideMs,
     slide: interpolated.slide,
     transitionSourceSlide: slideA,

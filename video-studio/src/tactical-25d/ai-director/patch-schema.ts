@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   FocusBadgeBehaviorSchema,
   FocusBadgeModeSchema,
+  MotionTrailModeSchema,
   Tactical25DOverlayOverridesSchema,
   VideoBrandMarkSchema,
   VideoCameraPresetSchema,
@@ -94,6 +95,9 @@ export const Ai25DArrowPatchSchema = z
     lofted: z.boolean().optional(),
     drawWithMotion: z.boolean().optional(),
     hideAfterMove: z.boolean().optional(),
+    flowDash: z.boolean().optional(),
+    flowDashSpeedPxPerSec: z.number().finite().positive().max(400).optional(),
+    hideOnMoveStart: z.boolean().optional(),
   })
   .strict();
 export type Ai25DArrowPatch = Readonly<z.infer<typeof Ai25DArrowPatchSchema>>;
@@ -135,6 +139,8 @@ export const Ai25DSlidePatchSchema = z
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
+    motionTrail: MotionTrailModeSchema.optional(),
+    motionTrailFadeAfterMove: z.boolean().optional(),
   })
   .strict();
 export type Ai25DSlidePatch = Readonly<z.infer<typeof Ai25DSlidePatchSchema>>;
@@ -146,6 +152,7 @@ export const Ai25DBeatPatchSchema = z
     mode: Ai25DBeatModeSchema,
     pauseMs: z.number().finite().min(0).max(10000).optional(),
     transitionDurationMs: z.number().finite().min(0).max(30000).optional(),
+    preMoveMs: z.number().finite().min(0).max(10000).optional(),
     callouts: z.array(Ai25DCalloutPatchSchema).max(1).optional(),
     arrows: z.array(Ai25DArrowPatchSchema).max(3).optional(),
     zones: z.array(Ai25DZonePatchSchema).max(2).optional(),
@@ -156,6 +163,8 @@ export const Ai25DBeatPatchSchema = z
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
+    motionTrail: MotionTrailModeSchema.optional(),
+    motionTrailFadeAfterMove: z.boolean().optional(),
   })
   .strict();
 export type Ai25DBeatPatch = Readonly<z.infer<typeof Ai25DBeatPatchSchema>>;
@@ -168,6 +177,8 @@ export const Ai25DPatchSchema = z
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
+    motionTrail: MotionTrailModeSchema.optional(),
+    motionTrailFadeAfterMove: z.boolean().optional(),
     showProgressBar: z.boolean().optional(),
     beats: z.array(Ai25DBeatPatchSchema).min(1).optional(),
     slides: z.array(Ai25DSlidePatchSchema).optional(),

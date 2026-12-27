@@ -87,6 +87,25 @@ export type Tactical25DTimingOverride = Readonly<
   z.infer<typeof Tactical25DTimingOverrideSchema>
 >;
 
+export const Tactical25DArrowTimingOverrideSchema = z
+  .object({
+    startSec: z.number().min(0),
+    endSec: z.number().min(0),
+    drawDurationSec: z.number().positive().optional(),
+    flowDash: z.boolean().optional(),
+    flowDashSpeedPxPerSec: z.number().finite().positive().max(400).optional(),
+    hideOnMoveStart: z.boolean().optional(),
+    fadeInSec: z.number().finite().min(0).optional(),
+    fadeOutSec: z.number().finite().min(0).optional(),
+  })
+  .strict();
+export type Tactical25DArrowTimingOverride = Readonly<
+  z.infer<typeof Tactical25DArrowTimingOverrideSchema>
+>;
+
+export const MotionTrailModeSchema = z.enum(['none', 'focus', 'moving']);
+export type MotionTrailMode = z.infer<typeof MotionTrailModeSchema>;
+
 export const Tactical25DLineGroupOverrideSchema = z
   .object({
     id: z.string(),
@@ -119,6 +138,8 @@ export const Tactical25DBeatDisplayOverrideSchema = z
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
+    motionTrail: MotionTrailModeSchema.optional(),
+    motionTrailFadeAfterMove: z.boolean().optional(),
   })
   .strict();
 export type Tactical25DBeatDisplayOverride = Readonly<
@@ -133,7 +154,7 @@ export const Tactical25DOverlayOverridesSchema = z
       .record(z.string(), Tactical25DTimingOverrideSchema)
       .optional(),
     arrowTimings: z
-      .record(z.string(), Tactical25DTimingOverrideSchema)
+      .record(z.string(), Tactical25DArrowTimingOverrideSchema)
       .optional(),
     zoneTimings: z
       .record(z.string(), Tactical25DTimingOverrideSchema)
@@ -142,6 +163,8 @@ export const Tactical25DOverlayOverridesSchema = z
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     showProgressBar: z.boolean().optional(),
+    motionTrail: MotionTrailModeSchema.optional(),
+    motionTrailFadeAfterMove: z.boolean().optional(),
     slideOverrides: z
       .record(z.string(), Tactical25DBeatDisplayOverrideSchema)
       .optional(),
@@ -168,6 +191,7 @@ export const DomainSlideSchema = z
     }),
     transitionDurationMs: z.number().min(0).max(30000).default(1000),
     pauseMs: z.number().min(0).max(10000).default(500),
+    preMoveMs: z.number().min(0).max(10000).optional(),
     easing: EasingSchema.default('ease-in-out'),
     cameraTransitionMode: CameraTransitionModeSchema.default('sync').optional(),
     cameraDurationMs: z.number().min(500).max(60000).default(10000).optional(),

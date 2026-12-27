@@ -99,7 +99,10 @@ export function isPauseFrame(
       timeMs >= s.startTimeMs && timeMs < s.startTimeMs + s.effectiveDurationMs,
   );
   if (!seg) return false;
-  return seg.playerPauseMs > 0 && timeMs - seg.startTimeMs >= seg.playerMoveMs;
+  return (
+    seg.playerPauseMs > 0 &&
+    timeMs - seg.startTimeMs >= seg.playerPreMoveMs + seg.playerMoveMs
+  );
 }
 
 export function computeFrameEffects(

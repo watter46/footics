@@ -4,6 +4,7 @@ import type { CameraTransitionMode } from '@/lib/types/tactical-unified';
 export type SlideTimingLike = {
   transitionDurationMs?: number;
   pauseMs?: number;
+  preMoveMs?: number;
   cameraTransitionMode?: CameraTransitionMode;
   cameraDurationMs?: number;
   duration?: number;
@@ -14,6 +15,7 @@ export interface EffectiveSlideSegment {
   slideIndex: number;
   startTimeMs: number;
   effectiveDurationMs: number;
+  playerPreMoveMs: number;
   playerMoveMs: number;
   playerPauseMs: number;
   cameraSpanStartSlideIdx: number;
@@ -25,6 +27,7 @@ export interface EffectiveSlideSegment {
 
 interface RawSegment {
   slideIndex: number;
+  playerPreMoveMs: number;
   playerMoveMs: number;
   playerPauseMs: number;
   baseDurationMs: number;
@@ -43,6 +46,7 @@ export function resolveEffectiveSlideSegments(
     slideIndex: 0,
     startTimeMs: 0,
     effectiveDurationMs: firstPauseMs,
+    playerPreMoveMs: 0,
     playerMoveMs: 0,
     playerPauseMs: firstPauseMs,
     cameraSpanStartSlideIdx: 0,
@@ -57,13 +61,15 @@ export function resolveEffectiveSlideSegments(
   const rawSegments: RawSegment[] = [];
   for (let i = 1; i < slides.length; i++) {
     const slide = slides[i];
+    const playerPreMoveMs = Math.max(0, slide.preMoveMs ?? 0);
     const playerMoveMs = Math.max(0, slide.transitionDurationMs ?? 1000);
     const playerPauseMs = Math.max(0, slide.pauseMs ?? 500);
     rawSegments.push({
       slideIndex: i,
+      playerPreMoveMs,
       playerMoveMs,
       playerPauseMs,
-      baseDurationMs: playerMoveMs + playerPauseMs,
+      baseDurationMs: playerPreMoveMs + playerMoveMs + playerPauseMs,
       cameraMode: slide.cameraTransitionMode ?? 'sync',
       cameraDurationMs: slide.cameraDurationMs,
     });
@@ -116,7 +122,8 @@ export function resolveEffectiveSlideSegments(
       const intermediateSum = spanRawSegs
         .slice(0, -1)
         .reduce((sum, s) => sum + s.baseDurationMs, 0);
-      cameraSpanDurationMs = intermediateSum + segEndRaw.playerMoveMs;
+      cameraSpanDurationMs =
+        intermediateSum + segEndRaw.playerPreMoveMs + segEndRaw.playerMoveMs;
     }
 
     const cameraSpanStartTimeMs = accumulatedStartTime;
@@ -136,6 +143,7 @@ export function resolveEffectiveSlideSegments(
         slideIndex: raw.slideIndex,
         startTimeMs: accumulatedStartTime,
         effectiveDurationMs,
+        playerPreMoveMs: raw.playerPreMoveMs,
         playerMoveMs: raw.playerMoveMs,
         playerPauseMs: raw.playerPauseMs,
         cameraSpanStartSlideIdx: span.segStart,

@@ -325,4 +325,41 @@ describe('expandBeatsToScenes & computeBeatPreviewFrames', () => {
       }
     }
   });
+
+  it('propagates preMoveMs only for move beats and samples preview frames at post-move pause center', () => {
+    const baseScenes = [
+      makeSlide('s0', 0, 0, 500),
+      makeSlide('s1', 10, 1000, 800),
+    ];
+    const beats: readonly Ai25DBeatPatch[] = [
+      {
+        beatId: 'b0',
+        sourceSlideIndex: 0,
+        mode: 'hold',
+        preMoveMs: 550,
+        pauseMs: 500,
+      },
+      {
+        beatId: 'b1',
+        sourceSlideIndex: 1,
+        mode: 'move',
+        preMoveMs: 600,
+        transitionDurationMs: 1000,
+        pauseMs: 800,
+      },
+      { beatId: 'b2', sourceSlideIndex: 1, mode: 'move', preMoveMs: 0 },
+      { beatId: 'b3', sourceSlideIndex: 1, mode: 'move' },
+    ];
+
+    const { scenes, beatMeta } = expandBeatsToScenes(baseScenes, beats);
+
+    expect(scenes[0].preMoveMs).toBeUndefined();
+    expect(scenes[1].preMoveMs).toBe(600);
+    expect(scenes[2].preMoveMs).toBeUndefined();
+    expect(scenes[3].preMoveMs).toBeUndefined();
+
+    const manifest = computeBeatPreviewFrames(makePayload(scenes), beatMeta);
+    // b0: start=0, pause=500 -> b1: start=500, preMove=600, move=1000, pause=800 -> center = 500 + 600 + 1000 + 400 = 2500ms
+    expect(manifest.beats[1].timeSec).toBeCloseTo(2.5, 1);
+  });
 });

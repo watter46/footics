@@ -1337,4 +1337,136 @@ describe('applyAndValidateAi25DPatch', () => {
     });
     expect(invalid.ok).toBe(false);
   });
+
+  it('expands preMoveMs arrow timings with flowDash/hideOnMoveStart and leads camera transition', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        {
+          id: 'slide-0',
+          index: 0,
+          label: 'Start',
+          transitionDurationMs: 0,
+          pauseMs: 500,
+          ball: { x: 50, y: 50, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 30, y: 60 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 60, y: 55 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+        {
+          id: 'slide-1',
+          index: 1,
+          label: 'Move',
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          ball: { x: 55, y: 45, visible: true },
+          players: [
+            { id: 'p1', team: 'home', area: 'pitch', x: 35, y: 50 },
+            { id: 'p2', team: 'home', area: 'pitch', x: 65, y: 45 },
+          ],
+          arrows: [],
+          zones: [],
+          texts: [],
+        },
+      ],
+    });
+
+    const result = applyAndValidateAi25DPatch(base, {
+      motionTrail: 'moving',
+      motionTrailFadeAfterMove: true,
+      beats: [
+        {
+          beatId: 'b0',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          transitionDurationMs: 0,
+          pauseMs: 500,
+          camera: { zoom: 1.0, yaw: 0, pitchDeg: 10 },
+          arrows: [
+            {
+              id: 'arr-hold',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              points: [
+                { x: 30, y: 60 },
+                { x: 60, y: 55 },
+              ],
+              flowDash: true,
+              hideOnMoveStart: true,
+            },
+          ],
+        },
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 1,
+          mode: 'move',
+          preMoveMs: 600,
+          transitionDurationMs: 1000,
+          pauseMs: 500,
+          motionTrail: 'focus',
+          motionTrailFadeAfterMove: false,
+          camera: { zoom: 1.3, yaw: 5, pitchDeg: 15 },
+          arrows: [
+            {
+              id: 'arr-premove',
+              kind: 'pass',
+              sourcePlayerId: 'p1',
+              targetPlayerId: 'p2',
+              points: [
+                { x: 35, y: 50 },
+                { x: 65, y: 45 },
+              ],
+              flowDash: true,
+              flowDashSpeedPxPerSec: 60,
+              hideOnMoveStart: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    const payload = result.payload;
+    expect(payload).toBeDefined();
+    if (!payload) return;
+
+    // beat 0: 0..0.5s, beat 1: start=0.5s, preMove=0.6s (moveStart=1.1s), move=1.0s (moveEnd=2.1s), end=2.6s
+    const arrPreMove = payload.overlayOverrides?.arrowTimings?.['arr-premove'];
+    expect(arrPreMove).toMatchObject({
+      startSec: 0.5,
+      endSec: 1.25,
+      fadeOutSec: 0.15,
+      flowDash: true,
+      flowDashSpeedPxPerSec: 60,
+      hideOnMoveStart: true,
+    });
+
+    // hold beat with hideOnMoveStart falls back safely to segEndSec (0.5s)
+    const arrHold = payload.overlayOverrides?.arrowTimings?.['arr-hold'];
+    expect(arrHold?.startSec).toBe(0);
+    expect(arrHold?.endSec).toBe(0.5);
+    expect(arrHold?.flowDash).toBe(true);
+    expect(arrHold?.hideOnMoveStart).toBeUndefined();
+
+    // camera leads from beat 1 start (0.5s) to moveEndSec (2.1s)
+    const camera = payload.overlayOverrides?.camera ?? [];
+    expect(camera.some((kf) => Math.abs(kf.timeSec - 2.1) < 1e-6)).toBe(true);
+
+    // motionTrail overrides reflected at top-level and slideOverrides
+    expect(payload.overlayOverrides?.motionTrail).toBe('moving');
+    expect(payload.overlayOverrides?.motionTrailFadeAfterMove).toBe(true);
+    const beat1SceneId = String(payload.scenes[1].id);
+    expect(
+      payload.overlayOverrides?.slideOverrides?.[beat1SceneId]?.motionTrail,
+    ).toBe('focus');
+    expect(
+      payload.overlayOverrides?.slideOverrides?.[beat1SceneId]
+        ?.motionTrailFadeAfterMove,
+    ).toBe(false);
+  });
 });

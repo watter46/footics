@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { normalizeSlide } from '@/lib/tactical/acl/slide-normalizer';
 import {
   BenchPlayerSchema,
   DomainArrowAnnotationSchema,
@@ -12,6 +13,7 @@ import {
   DomainSlideSchema,
   DomainTacticalPhaseSchema,
   DomainTacticalProjectSchema,
+  Tactical25DOverlayOverridesSchema,
 } from '@/lib/types/tactical/domain-hierarchy';
 
 describe('Domain Entities Schemas', () => {
@@ -213,6 +215,81 @@ describe('Domain Hierarchy Schemas', () => {
         aspectRatio: '16:9',
       });
       expect(result.success).toBe(false);
+    });
+
+    it('accepts preMoveMs: 600 and still parses when omitted', () => {
+      const withPreMove = DomainSlideSchema.safeParse({
+        ...sampleSlide,
+        preMoveMs: 600,
+      });
+      expect(withPreMove.success).toBe(true);
+      if (withPreMove.success) {
+        expect(withPreMove.data.preMoveMs).toBe(600);
+      }
+
+      const withoutPreMove = DomainSlideSchema.safeParse(sampleSlide);
+      expect(withoutPreMove.success).toBe(true);
+      if (withoutPreMove.success) {
+        expect(withoutPreMove.data.preMoveMs).toBeUndefined();
+      }
+    });
+  });
+
+  describe('Tactical25DOverlayOverridesSchema', () => {
+    it('accepts v2.2 format and v2.3 motionTrail / arrowTiming fields', () => {
+      const v22 = Tactical25DOverlayOverridesSchema.safeParse({
+        arrowTimings: {
+          'a-1': { startSec: 0, endSec: 1.5, drawDurationSec: 0.4 },
+        },
+      });
+      expect(v22.success).toBe(true);
+
+      const v23 = Tactical25DOverlayOverridesSchema.safeParse({
+        motionTrail: 'focus',
+        motionTrailFadeAfterMove: true,
+        arrowTimings: {
+          'a-1': {
+            startSec: 0,
+            endSec: 0.75,
+            drawDurationSec: 0.15,
+            flowDash: true,
+            flowDashSpeedPxPerSec: 60,
+            hideOnMoveStart: true,
+            fadeInSec: 0.15,
+            fadeOutSec: 0.15,
+          },
+        },
+        slideOverrides: {
+          's-1': {
+            motionTrail: 'moving',
+            motionTrailFadeAfterMove: false,
+          },
+        },
+      });
+      expect(v23.success).toBe(true);
+    });
+
+    it('rejects unknown keys in strict mode', () => {
+      const result = Tactical25DOverlayOverridesSchema.safeParse({
+        motionTrail: 'focus',
+        unknownKey: true,
+      });
+      expect(result.success).toBe(false);
+
+      const badArrow = Tactical25DOverlayOverridesSchema.safeParse({
+        arrowTimings: {
+          'a-1': { startSec: 0, endSec: 1, unknownArrowKey: true },
+        },
+      });
+      expect(badArrow.success).toBe(false);
+    });
+  });
+
+  describe('normalizeSlide preMoveMs', () => {
+    it('passes through positive finite preMoveMs and leaves omitted as undefined', () => {
+      expect(normalizeSlide({ preMoveMs: 550 }, 1).preMoveMs).toBe(550);
+      expect(normalizeSlide({}, 1).preMoveMs).toBeUndefined();
+      expect(normalizeSlide({ preMoveMs: 0 }, 1).preMoveMs).toBeUndefined();
     });
   });
 
