@@ -149,22 +149,14 @@ describe('TopBarCenter aspect ratio selector', () => {
     expect(resetBtn.className).toContain('shrink-0');
   });
 
-  it('allows toggling workspace mode using Toggle Layout Mode button', () => {
-    const { stores } = renderTopBarCenter();
+  it('does not render legacy mode toggle buttons', () => {
+    renderTopBarCenter();
 
     expect(screen.queryByRole('radio', { name: '作図' })).toBeNull();
     expect(screen.queryByRole('radio', { name: '演出' })).toBeNull();
-
-    const toggleBtn = screen.getByRole('button', {
-      name: 'Toggle Layout Mode',
-    });
-    expect(toggleBtn).toBeDefined();
-    expect(stores.sessionStore.getState().workspaceMode).toBe('board');
-
-    fireEvent.click(toggleBtn);
-    expect(stores.sessionStore.getState().workspaceMode).toBe('director');
-
-    fireEvent.click(toggleBtn);
-    expect(stores.sessionStore.getState().workspaceMode).toBe('board');
+    expect(screen.queryByTestId('board-input-mode-toggle')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Toggle Layout Mode' }),
+    ).toBeNull();
   });
 });

@@ -42,13 +42,6 @@ const ProjectManagerModal = dynamic(
     ),
   { ssr: false },
 );
-const LayoutPreviewPanel = dynamic(
-  () =>
-    import('./panels/layout-preview/layout-preview-panel').then(
-      (m) => m.LayoutPreviewPanel,
-    ),
-  { ssr: false },
-);
 
 export interface TacticalUnifiedPageProps {
   initialMatchId?: string;
@@ -116,8 +109,6 @@ function TacticalUnifiedPageContent({
     (s) => s.closeProjectManagerModal,
   );
   const sidebarOpen = useSessionStore((s) => s.panels.sidebarOpen);
-  const workspaceMode = useSessionStore((s) => s.workspaceMode);
-  const isDirectorMode = workspaceMode === 'director';
 
   const [isFocusMode, setIsFocusMode] = useState(false);
 
@@ -243,7 +234,7 @@ function TacticalUnifiedPageContent({
           onToggleFocusMode={handleToggleFocusMode}
         />
 
-        {/* Main Area (3-Pane Workspace or Director View) */}
+        {/* Main Area (3-Pane Workspace) */}
         <div className="flex flex-1 min-h-0 relative">
           {/* Left Panel (Tactical Sequences / Toggleable) */}
           {!isFocusMode && sidebarOpen && (
@@ -260,17 +251,11 @@ function TacticalUnifiedPageContent({
             />
           )}
 
-          {/* Central Workspace: Canvas (board) or Director View (director) */}
+          {/* Central Workspace: Canvas */}
           <div className="flex-1 min-w-0 relative overflow-hidden flex flex-row bg-[#0D0D0E]">
-            {isDirectorMode ? (
-              <div className="flex-1 min-w-0 h-full">
-                <LayoutPreviewPanel />
-              </div>
-            ) : (
-              <main className="flex-1 min-w-0 relative overflow-hidden flex flex-col bg-[#0D0D0E]">
-                <FullTacticalCanvas ref={canvasRef} />
-              </main>
-            )}
+            <main className="flex-1 min-w-0 relative overflow-hidden flex flex-col bg-[#0D0D0E]">
+              <FullTacticalCanvas ref={canvasRef} />
+            </main>
           </div>
 
           {/* Right Panel (Formation & Squad / Focus Mode対応) */}

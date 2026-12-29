@@ -8,19 +8,17 @@ import {
   createDefaultTacticalProject,
   TacticalStoreProvider,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
-import { CameraControlPanel } from '../camera-control-panel';
 import { FormationPanel } from '../formation-panel';
 import { RightPanel } from '../right-panel';
 import { SquadSubPanel } from '../squad-sub-panel';
 
-function setupRightPanelStores(workspaceMode: 'board' | 'director' = 'board') {
+function setupRightPanelStores() {
   const project = createDefaultTacticalProject();
   const p0 = project.phases[0]!;
   const s0 = p0.slides[0]!;
   const stores = {
     documentStore: createDocumentStore(project),
     sessionStore: createSessionStore({
-      workspaceMode,
       activePhaseId: p0.id,
       activeSlideId: s0.id,
     }),
@@ -49,15 +47,15 @@ describe('RightPanel Tab & Sub-components Architecture', () => {
       mockCtx) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   });
 
-  it('renders RightPanel collapsed by default and opens tabs correctly in board mode', () => {
-    const { stores } = setupRightPanelStores('board');
+  it('renders RightPanel collapsed by default and opens only Formation, Squad, Pitch tabs', () => {
+    const { stores } = setupRightPanelStores();
     render(
       <TacticalStoreProvider stores={stores}>
         <RightPanel />
       </TacticalStoreProvider>,
     );
 
-    // Initially collapsed: board tabs exist, director tabs do not
+    // Initially collapsed: board tabs exist, camera/screen tabs do not
     expect(screen.getByRole('button', { name: /formation/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /squad/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /pitch/i })).toBeDefined();
@@ -68,133 +66,24 @@ describe('RightPanel Tab & Sub-components Architecture', () => {
     // Clicking formation rail button expands panel and shows content
     fireEvent.click(screen.getByRole('button', { name: /formation/i }));
     expect(screen.getByText('Formation Presets')).toBeDefined();
+    expect(screen.queryByRole('radio', { name: /camera/i })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /screen/i })).toBeNull();
 
     // Switch to Squad tab
     fireEvent.click(screen.getByRole('radio', { name: /squad/i }));
     expect(screen.getByText('Squad & Bench')).toBeDefined();
 
+    // Switch to Pitch tab
+    fireEvent.click(screen.getByRole('radio', { name: /pitch/i }));
+    expect(screen.queryByText('Squad & Bench')).toBeNull();
+
     // Collapse panel with collapse button
     fireEvent.click(screen.getByRole('button', { name: /collapse panel/i }));
-    expect(screen.queryByText('Squad & Bench')).toBeNull();
-  });
-
-  it('switches tabs to Camera and Screen in director mode', () => {
-    const { stores } = setupRightPanelStores('director');
-    stores.sessionStore.getState().setRightPanelOpen(false);
-    render(
-      <TacticalStoreProvider stores={stores}>
-        <RightPanel />
-      </TacticalStoreProvider>,
-    );
-
-    // Collapsed state: director tabs exist, board tabs do not
-    expect(screen.queryByRole('button', { name: /formation/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /squad/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /pitch/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /camera/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /screen/i })).toBeDefined();
-
-    // Open Camera tab
-    fireEvent.click(screen.getByRole('button', { name: /camera/i }));
-    expect(screen.getByText('Camera Controls')).toBeDefined();
-
-    // Segmented control should only have Camera and Screen
-    expect(screen.getByRole('radio', { name: /camera/i })).toBeDefined();
-    expect(screen.getByRole('radio', { name: /screen/i })).toBeDefined();
-    expect(screen.queryByRole('radio', { name: /formation/i })).toBeNull();
-    expect(screen.queryByRole('radio', { name: /pitch/i })).toBeNull();
-  });
-
-  it('CameraControlPanel updates pitch transform via presets, sliders, number inputs, and reset', () => {
-    const { stores, phaseId, slideId } = setupRightPanelStores('director');
-    render(
-      <TacticalStoreProvider stores={stores}>
-        <CameraControlPanel />
-      </TacticalStoreProvider>,
-    );
-
-    expect(screen.getByText('Camera Controls')).toBeDefined();
-
-    // Check zoom and pan display
-    expect(screen.getByText(/1\.0x/)).toBeDefined();
-
-    // Presets: click shallow front preset (15° / 90°)
-    const shallowFrontBtn = screen.getByRole('button', {
-      name: /浅い俯瞰（正面）|shallow-front/i,
-    });
-    fireEvent.click(shallowFrontBtn);
-
-    let activeSlide = selectDomainActiveSlide(
-      stores.documentStore.getState().project,
-      phaseId,
-      slideId,
-    );
-    expect(activeSlide?.pitchTransform?.tilt).toBe(15);
-    expect(activeSlide?.pitchTransform?.yaw).toBe(90);
-
-    // Tilt slider and input change
-    const tiltInput = screen.getByLabelText(/tilt/i, {
-      selector: 'input[type="number"]',
-    });
-    fireEvent.change(tiltInput, { target: { value: '45' } });
-    activeSlide = selectDomainActiveSlide(
-      stores.documentStore.getState().project,
-      phaseId,
-      slideId,
-    );
-    expect(activeSlide?.pitchTransform?.tilt).toBe(45);
-
-    const tiltSlider = screen.getByLabelText(/tilt/i, {
-      selector: 'input[type="range"]',
-    });
-    fireEvent.change(tiltSlider, { target: { value: '30' } });
-    activeSlide = selectDomainActiveSlide(
-      stores.documentStore.getState().project,
-      phaseId,
-      slideId,
-    );
-    expect(activeSlide?.pitchTransform?.tilt).toBe(30);
-
-    // Yaw slider and input change
-    const yawInput = screen.getByLabelText(/yaw/i, {
-      selector: 'input[type="number"]',
-    });
-    fireEvent.change(yawInput, { target: { value: '120' } });
-    activeSlide = selectDomainActiveSlide(
-      stores.documentStore.getState().project,
-      phaseId,
-      slideId,
-    );
-    expect(activeSlide?.pitchTransform?.yaw).toBe(120);
-
-    const yawSlider = screen.getByLabelText(/yaw/i, {
-      selector: 'input[type="range"]',
-    });
-    fireEvent.change(yawSlider, { target: { value: '75' } });
-    activeSlide = selectDomainActiveSlide(
-      stores.documentStore.getState().project,
-      phaseId,
-      slideId,
-    );
-    expect(activeSlide?.pitchTransform?.yaw).toBe(75);
-
-    // Reset button
-    const resetBtn = screen.getByRole('button', { name: /reset camera/i });
-    fireEvent.click(resetBtn);
-    activeSlide = selectDomainActiveSlide(
-      stores.documentStore.getState().project,
-      phaseId,
-      slideId,
-    );
-    expect(activeSlide?.pitchTransform?.tilt).toBe(0);
-    expect(activeSlide?.pitchTransform?.yaw).toBe(90);
-    expect(activeSlide?.pitchTransform?.zoom).toBe(1);
-    expect(activeSlide?.pitchTransform?.panX).toBe(0);
-    expect(activeSlide?.pitchTransform?.panY).toBe(0);
+    expect(screen.queryByText('Formation Presets')).toBeNull();
   });
 
   it('FormationPanel allows applying formation and changing team', () => {
-    const { stores, phaseId, slideId } = setupRightPanelStores('board');
+    const { stores, phaseId, slideId } = setupRightPanelStores();
     render(
       <TacticalStoreProvider stores={stores}>
         <FormationPanel />
@@ -228,7 +117,7 @@ describe('RightPanel Tab & Sub-components Architecture', () => {
   });
 
   it('SquadSubPanel renders bench player in tactical-bench-canvas sub-canvas', () => {
-    const { stores, phaseId, slideId } = setupRightPanelStores('board');
+    const { stores, phaseId, slideId } = setupRightPanelStores();
     const playerId = 'bench-deploy-sub';
     const baseSlide = selectDomainActiveSlide(
       stores.documentStore.getState().project,

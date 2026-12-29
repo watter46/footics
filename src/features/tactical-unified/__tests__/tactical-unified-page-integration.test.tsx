@@ -148,16 +148,15 @@ describe('TacticalUnifiedPage Integration', () => {
     expect(screen.getByText('Champions League Final Tactics')).toBeDefined();
   });
 
-  it('TopBar の Toggle 3D Split Preview ボタン押下で 3D プレビューパネルが展開され、右パネルが自動折りたたみされること', async () => {
-    render(
+  it('初期表示でキャンバス・作図ツールバー・右パネル 3 タブが揃い、Toggle Layout Mode ボタンが存在しないこと', async () => {
+    const { container } = render(
       <TacticalUnifiedPage
         initialSession={{
           panels: {
             sidebarOpen: true,
             inspectorOpen: false,
             rightPanelTab: 'formation',
-            isRightPanelOpen: true,
-            layoutPreviewOpen: false,
+            isRightPanelOpen: false,
             exportModalOpen: false,
             projectManagerModalOpen: false,
           },
@@ -165,21 +164,21 @@ describe('TacticalUnifiedPage Integration', () => {
       />,
     );
 
-    // 初期状態: 3Dプレビューパネルは存在しない
-    expect(screen.queryByTestId('preview-container')).toBeNull();
-
-    // TopBar の Toggle Director Mode ボタンを取得してクリック
-    const splitToggleBtn = screen.getByRole('button', {
-      name: 'Toggle Layout Mode',
+    await vi.waitFor(() => {
+      expect(container.querySelector('.konvajs-content')).not.toBeNull();
     });
-    expect(splitToggleBtn).toBeDefined();
-    fireEvent.click(splitToggleBtn);
 
-    // 3Dプレビューパネルが表示されること
-    expect(await screen.findByTestId('preview-container')).toBeDefined();
+    // 作図ツールバーが表示されていること
+    expect(screen.getByRole('button', { name: /select/i })).toBeDefined();
 
-    // 再度クリックで閉じること
-    fireEvent.click(splitToggleBtn);
-    expect(screen.queryByTestId('preview-container')).toBeNull();
+    // 右パネル 3 タブが表示されていること
+    expect(screen.getByRole('button', { name: 'Formation' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Squad' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Pitch' })).toBeDefined();
+
+    // 旧 Toggle Layout Mode ボタンは存在しないこと
+    expect(
+      screen.queryByRole('button', { name: 'Toggle Layout Mode' }),
+    ).toBeNull();
   });
 });

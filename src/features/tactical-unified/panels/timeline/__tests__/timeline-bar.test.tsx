@@ -368,11 +368,11 @@ describe('TimelineBar Component', () => {
       const scene2Card = screen.getByRole('button', { name: 'Scene 2' });
       fireEvent.click(scene2Card);
 
-      // activeSlideId が Scene 2 になり、playbackSlideIndex が 1、シーク時間が Scene 2 の開始時刻 (1000ms) に同期される
+      // activeSlideId が Scene 2 になり、playbackSlideIndex が 1、シーク時間が Scene 2 の静止開始時刻 (500 + 1000 = 1500ms) に同期される
       expect(sessStore.getState().activeSlideId).toBe(slides[1].id);
       expect(playStore.getState().playbackSlideIndex).toBe(1);
       expect(playStore.getState().playbackTransitionIndex).toBeNull();
-      expect(playStore.getState().timeMs).toBe(1000);
+      expect(playStore.getState().timeMs).toBe(1500);
 
       // Scene 1 の SlideCard をクリック
       const scene1Card = screen.getByRole('button', { name: 'Scene 1' });
@@ -403,11 +403,11 @@ describe('TimelineBar Component', () => {
       const scene2Card = screen.getByRole('button', { name: 'Scene 2' });
       fireEvent.click(scene2Card);
 
-      // 再生中が維持され、Scene 2 の開始時刻 (1000ms) へシークされる
+      // 再生中が維持され、Scene 2 の静止開始時刻 (500 + 1000 = 1500ms) へシークされる
       expect(playStore.getState().isPlaying).toBe(true);
       expect(sessStore.getState().activeSlideId).toBe(slides[1].id);
       expect(playStore.getState().playbackSlideIndex).toBe(1);
-      expect(playStore.getState().timeMs).toBe(1000);
+      expect(playStore.getState().timeMs).toBe(1500);
 
       // さらに Scene 3 の SlideCard をクリック
       const scene3Card = screen.getByRole('button', { name: 'Scene 3' });
@@ -416,26 +416,8 @@ describe('TimelineBar Component', () => {
       expect(playStore.getState().isPlaying).toBe(true);
       expect(sessStore.getState().activeSlideId).toBe(slides[2].id);
       expect(playStore.getState().playbackSlideIndex).toBe(2);
-      // Scene 3 の開始時間: Scene 2(1000ms move + 500ms pause) + Scene 3(1000ms move) = 2500ms
-      expect(playStore.getState().timeMs).toBe(2500);
-    });
-  });
-
-  describe('ディレクターモード切り替え (Director Workspace Mode)', () => {
-    it('workspaceMode === "board" のときはスライドカード一覧が表示され、workspaceMode === "director" に切り替えたときは director-camera-timeline が表示される', () => {
-      const { sessStore } = renderTimelineBar();
-
-      // board モードではスライドカード (Scene 1) が表示され、director-camera-timeline は存在しない
-      expect(screen.getByRole('button', { name: 'Scene 1' })).toBeDefined();
-      expect(screen.queryByTestId('director-camera-timeline')).toBeNull();
-
-      // director モードに切り替え
-      act(() => {
-        sessStore.getState().setWorkspaceMode('director');
-      });
-
-      expect(screen.getByTestId('director-camera-timeline')).toBeDefined();
-      expect(screen.queryByRole('button', { name: 'Scene 1' })).toBeNull();
+      // Scene 3 の静止開始時間: Scene 1(500ms pause) + Scene 2(1000ms move + 500ms pause) + Scene 3(1000ms move) = 3000ms
+      expect(playStore.getState().timeMs).toBe(3000);
     });
   });
 });

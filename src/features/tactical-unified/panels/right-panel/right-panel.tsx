@@ -11,10 +11,8 @@
  */
 
 import {
-  Camera,
   ChevronLeft,
   ChevronRight,
-  Monitor,
   Shield,
   SlidersHorizontal,
   Users,
@@ -31,31 +29,17 @@ import {
   DEFAULT_PITCH_APPEARANCE,
   type PitchAppearanceConfig,
 } from '@/lib/types/tactical/pitch-config';
-import { CameraControlPanel } from './camera-control-panel';
-import { EffectInspectorPanel } from './effect-inspector-panel';
 import { FormationPanel } from './formation-panel';
 import { PitchAppearancePanel } from './pitch-appearance-panel';
-import { ScreenBackgroundPanel } from './screen-background-panel';
 import { SquadSubPanel } from './squad-sub-panel';
 
-const VIDEO_BOARD_TABS = [
+const BOARD_TABS = [
   { id: 'formation' as const, label: 'Formation', icon: Shield },
   { id: 'squad' as const, label: 'Squad', icon: Users },
-];
-
-const BOARD_TABS = [
-  ...VIDEO_BOARD_TABS,
   { id: 'pitch' as const, label: 'Pitch', icon: SlidersHorizontal },
 ];
 
-const DIRECTOR_TABS = [
-  { id: 'camera' as const, label: 'Camera', icon: Camera },
-  { id: 'screen' as const, label: 'Screen', icon: Monitor },
-];
-
 export const RightPanel = memo(function RightPanel() {
-  const workspaceMode = useSessionStore((s) => s.workspaceMode);
-  const boardInputMode = useSessionStore((s) => s.boardInputMode);
   const rightPanelTab = useSessionStore((s) => s.panels.rightPanelTab);
   const setRightPanelTab = useSessionStore((s) => s.setRightPanelTab);
   const isRightPanelOpen = useSessionStore((s) => s.panels.isRightPanelOpen);
@@ -74,13 +58,6 @@ export const RightPanel = memo(function RightPanel() {
     },
     [dispatch, pitchAppearance],
   );
-
-  const tabs =
-    workspaceMode === 'director'
-      ? DIRECTOR_TABS
-      : boardInputMode === 'video'
-        ? VIDEO_BOARD_TABS
-        : BOARD_TABS;
 
   const handleTabClick = (tab: RightPanelTab) => {
     setRightPanelTab(tab);
@@ -110,7 +87,7 @@ export const RightPanel = memo(function RightPanel() {
 
           <div className="w-6 h-px bg-white/10 my-1" />
 
-          {tabs.map((tab) => {
+          {BOARD_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = rightPanelTab === tab.id;
             return (
@@ -140,7 +117,7 @@ export const RightPanel = memo(function RightPanel() {
               className="flex-1 [&>button]:flex-1"
               value={rightPanelTab}
               onChange={(tab) => setRightPanelTab(tab as RightPanelTab)}
-              options={tabs}
+              options={BOARD_TABS}
             />
 
             {/* Collapse Button */}
@@ -157,9 +134,6 @@ export const RightPanel = memo(function RightPanel() {
             </IconButton>
           </div>
 
-          {/* Effect Inspector Accordion (矢印 or マーカー選択時) */}
-          <EffectInspectorPanel />
-
           {/* Tab Body */}
           <div className="flex-1 overflow-hidden">
             {rightPanelTab === 'formation' && <FormationPanel />}
@@ -170,8 +144,6 @@ export const RightPanel = memo(function RightPanel() {
                 onUpdatePitchAppearance={updatePitchAppearance}
               />
             )}
-            {rightPanelTab === 'camera' && <CameraControlPanel />}
-            {rightPanelTab === 'screen' && <ScreenBackgroundPanel />}
           </div>
         </>
       )}

@@ -18,16 +18,10 @@ import {
   CanvasToast,
   useCanvasToast,
 } from '@/features/tactical-unified/core';
-import { selectDomainRenderSnapshot } from '@/features/tactical-unified/stores/domain-selectors';
 import {
   useDocumentStore,
   useSessionStore,
-  useTacticalStoresContext,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
-import type { TacticalSceneLike } from '@/lib/tactical/export/share-payload';
-import { preloadSlidePlayerPhotos } from '@/lib/tactical/export/share-photos';
-import { renderTacticalPhaseFrameToCanvas } from '@/lib/tactical/export/tactical-phase-frame-renderer';
-import { calculateBoundaryCrop } from '@/lib/tactical/export/video-crop-calc';
 import { TopBarCenter } from './top-bar-center';
 import { TopBarHistory } from './top-bar-history';
 import { TopBarMoreMenu } from './top-bar-more-menu';
@@ -58,86 +52,13 @@ export function TopBar({
     }
   };
 
-  const workspaceMode = useSessionStore((s) => s.workspaceMode);
   const openExportModal = useSessionStore((s) => s.openExportModal);
   const sidebarOpen = useSessionStore((s) => s.panels.sidebarOpen);
   const toggleSidebar = useSessionStore((s) => s.toggleSidebar);
-  const { documentStore, sessionStore } = useTacticalStoresContext();
   const { toastMessage, showToast } = useCanvasToast();
 
   async function handleCopySlideImage() {
-    if (workspaceMode === 'director') {
-      const docState = documentStore.getState();
-      const sessState = sessionStore.getState();
-      const snapshot = selectDomainRenderSnapshot(
-        docState.project,
-        sessState.activePhaseId,
-        sessState.activeSlideId,
-        sessState.teamVisibility,
-      );
-      const activeSlide = snapshot.activeSlide ?? snapshot.slides[0];
-      if (activeSlide && snapshot.activePhase) {
-        const baseW = 1920;
-        const baseH = 1080;
-        const boundaryBox = snapshot.boundaryBox;
-        const crop = calculateBoundaryCrop(boundaryBox, baseW, baseH, 1);
-        const canvas = document.createElement('canvas');
-        canvas.width = crop.exportWidth;
-        canvas.height = crop.exportHeight;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          const playerPhotos = await preloadSlidePlayerPhotos([
-            activeSlide as TacticalSceneLike,
-          ]);
-          try {
-            renderTacticalPhaseFrameToCanvas({
-              ctx,
-              phase: snapshot.activePhase,
-              timeMs: 0,
-              width: crop.exportWidth,
-              height: crop.exportHeight,
-              baseWidth: baseW,
-              baseHeight: baseH,
-              aspectRatio: snapshot.aspectRatio,
-              boundaryBox,
-              pitchTransform: snapshot.pitchTransform,
-              directorCamera: snapshot.directorCamera,
-              pitchAppearance: snapshot.pitchAppearance,
-              screenBackground: snapshot.screenBackground,
-              teamVisibility: snapshot.teamVisibility,
-              playerPhotos,
-              applyEffects: false,
-            });
-
-            await new Promise<void>((resolve, reject) => {
-              canvas.toBlob(async (blob) => {
-                if (!blob) {
-                  resolve();
-                  return;
-                }
-                try {
-                  if (
-                    typeof navigator !== 'undefined' &&
-                    navigator.clipboard?.write
-                  ) {
-                    await navigator.clipboard.write([
-                      new ClipboardItem({ 'image/png': blob }),
-                    ]);
-                  }
-                  resolve();
-                } catch (err) {
-                  reject(err);
-                }
-              });
-            });
-          } finally {
-            for (const bitmap of Object.values(playerPhotos)) {
-              bitmap?.close?.();
-            }
-          }
-        }
-      }
-    } else if (canvasRef?.current?.copyToClipboard) {
+    if (canvasRef?.current?.copyToClipboard) {
       await canvasRef.current.copyToClipboard();
     }
     showToast('📋 画像をクリップボードにコピーしました！');

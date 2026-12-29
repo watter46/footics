@@ -19,7 +19,6 @@ export function PlaybackControls() {
   useTacticalAnimation();
   const activePhaseId = useSessionStore((s) => s.activePhaseId);
   const activeSlideId = useSessionStore((s) => s.activeSlideId);
-  const workspaceMode = useSessionStore((s) => s.workspaceMode);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const togglePlayback = usePlaybackStore((s) => s.togglePlayback);
   const slides = useDocumentStore((s) =>
@@ -73,19 +72,17 @@ export function PlaybackControls() {
       </button>
 
       {/* Playback Stats */}
-      {workspaceMode !== 'director' && (
-        <div className="flex flex-col justify-center px-2 py-0.5 border-l border-white/[0.07] min-w-[72px]">
-          <div className="text-[11px] font-mono font-medium text-white/90 leading-tight">
-            {currentIndex + 1} / {slides.length}{' '}
-            <span className="text-[9px] text-[#71717A] uppercase font-sans">
-              Scene
-            </span>
-          </div>
-          <div className="text-[10px] font-mono text-[#A1A1AA] leading-tight">
-            Total {totalDurationSec.toFixed(1)}s
-          </div>
+      <div className="flex flex-col justify-center px-2 py-0.5 border-l border-white/[0.07] min-w-[72px]">
+        <div className="text-[11px] font-mono font-medium text-white/90 leading-tight">
+          {currentIndex + 1} / {slides.length}{' '}
+          <span className="text-[9px] text-[#71717A] uppercase font-sans">
+            Scene
+          </span>
         </div>
-      )}
+        <div className="text-[10px] font-mono text-[#A1A1AA] leading-tight">
+          Total {totalDurationSec.toFixed(1)}s
+        </div>
+      </div>
     </div>
   );
 }
