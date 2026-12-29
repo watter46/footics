@@ -1,6 +1,7 @@
 # Footics — エージェント行動指針
 
 > Footics は **プレミアリーグ中心のフットボール戦術分析コンテンツ制作プラットフォーム**（個人用、Local-first）です。
+> `syntax` × `footics` の役割境界: `footics` は戦術ボード最小入力（単一モード）・PNG/ZIP/Copy 書き出し・Share API 送信・2.5D Remotion/Colab パイプライン・暫定拡張に特化し、ブラウザ手動 3D レイアウト/カメラ編集は廃止済み。
 
 ## コア原則
 
