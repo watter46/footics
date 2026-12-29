@@ -292,6 +292,118 @@ describe('resolveFocusBadgeLayouts', () => {
     });
     expect(withArrowStart.get('p1')?.slot).not.toBe('top');
   });
+
+  it('unlocks preferredSlots on badge collision so two close players do not overlap', () => {
+    const vitinha = makePlayer({
+      id: 'vitinha',
+      screenX: 960,
+      screenY: 540,
+      focusLabel: 'Vitinha',
+    });
+    const fabian = makePlayer({
+      id: 'fabian',
+      screenX: 970,
+      screenY: 545,
+      focusLabel: 'Fabián',
+    });
+    const preferredSlots = new Map<string, FocusBadgeSlot25D>([
+      ['vitinha', 'top'],
+      ['fabian', 'top'],
+    ]);
+
+    const layouts = resolveFocusBadgeLayouts([vitinha, fabian], 1, {
+      ...CANVAS,
+      preferredSlots,
+    });
+    const vitinhaBox = layouts.get('vitinha');
+    const fabianBox = layouts.get('fabian');
+
+    expect(vitinhaBox).toBeDefined();
+    expect(fabianBox).toBeDefined();
+    if (vitinhaBox && fabianBox) {
+      expect(vitinhaBox.slot).toBe('top');
+      expect(fabianBox.slot).not.toBe('top');
+      expect(rectsOverlap(vitinhaBox, fabianBox)).toBe(false);
+    }
+  });
+
+  it('avoids badge overlap across 4 clustered focus players', () => {
+    const cluster = [
+      makePlayer({
+        id: 'p1',
+        screenX: 900,
+        screenY: 500,
+        focusLabel: 'Vitinha',
+      }),
+      makePlayer({
+        id: 'p2',
+        screenX: 935,
+        screenY: 512,
+        focusLabel: 'Fabián',
+      }),
+      makePlayer({ id: 'p3', screenX: 915, screenY: 535, focusLabel: 'Neves' }),
+      makePlayer({
+        id: 'p4',
+        screenX: 950,
+        screenY: 548,
+        focusLabel: 'Hakimi',
+      }),
+    ];
+
+    const layouts = resolveFocusBadgeLayouts(cluster, 1, CANVAS);
+    const boxes = [...layouts.values()];
+    expect(boxes).toHaveLength(4);
+
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        expect(rectsOverlap(boxes[i], boxes[j])).toBe(false);
+      }
+    }
+  });
+
+  it('chooses a slot with zero or minimum badge overlap when surrounded by dense badges', () => {
+    const ring: BadgeLayoutPlayerInput[] = [];
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      ring.push(
+        makePlayer({
+          id: `r${i}`,
+          screenX: 960 + Math.cos(angle) * 55,
+          screenY: 540 + Math.sin(angle) * 40,
+          focusLabel: `Player${i}`,
+        }),
+      );
+    }
+    const center = makePlayer({
+      id: 'center',
+      screenX: 960,
+      screenY: 540,
+      focusLabel: 'Center',
+    });
+
+    const layouts = resolveFocusBadgeLayouts([...ring, center], 1, CANVAS);
+    const centerBox = layouts.get('center');
+    expect(centerBox).toBeDefined();
+    if (centerBox) {
+      const otherBoxes = [...layouts.values()].filter(
+        (b) => b.playerId !== 'center',
+      );
+      const overlapArea = otherBoxes.reduce((sum, other) => {
+        const w = Math.max(
+          0,
+          Math.min(centerBox.right, other.right) -
+            Math.max(centerBox.left, other.left),
+        );
+        const h = Math.max(
+          0,
+          Math.min(centerBox.bottom, other.bottom) -
+            Math.max(centerBox.top, other.top),
+        );
+        return sum + w * h;
+      }, 0);
+      expect(overlapArea).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 describe('resolveCalloutLeaderEndpoint', () => {

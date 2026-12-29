@@ -141,6 +141,7 @@ export const Ai25DSlidePatchSchema = z
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     motionTrail: MotionTrailModeSchema.optional(),
     motionTrailFadeAfterMove: z.boolean().optional(),
+    labeledPlayerIds: z.array(z.string().min(1)).optional(),
   })
   .strict();
 export type Ai25DSlidePatch = Readonly<z.infer<typeof Ai25DSlidePatchSchema>>;
@@ -165,6 +166,8 @@ export const Ai25DBeatPatchSchema = z
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     motionTrail: MotionTrailModeSchema.optional(),
     motionTrailFadeAfterMove: z.boolean().optional(),
+    cameraTransitionMs: z.number().finite().min(0).max(5000).optional(),
+    labeledPlayerIds: z.array(z.string().min(1)).optional(),
   })
   .strict();
 export type Ai25DBeatPatch = Readonly<z.infer<typeof Ai25DBeatPatchSchema>>;

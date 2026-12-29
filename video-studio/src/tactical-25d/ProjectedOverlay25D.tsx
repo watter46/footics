@@ -451,10 +451,18 @@ export function ProjectedOverlay25D({
           {[...badgeLayouts.values()].map((box) => {
             const player = playersById.get(box.playerId);
             const badgeOpacity = (player?.opacity ?? 1) * focusBadgeOpacity;
+            const isAway = player?.team === 'away';
+            const badgeStroke = isAway
+              ? palette.focusBadgeAwayStroke
+              : palette.triggerPrimary;
+            const badgeTextFill = isAway
+              ? palette.focusBadgeAwayText
+              : palette.cardTextStructure;
             return (
               <g
                 key={`badge-${box.playerId}`}
                 data-focus-badge={box.label}
+                data-focus-badge-team={player?.team ?? 'home'}
                 opacity={badgeOpacity}
               >
                 {box.connector ? (
@@ -464,7 +472,7 @@ export function ProjectedOverlay25D({
                     y1={box.connector.y1}
                     x2={box.connector.x2}
                     y2={box.connector.y2}
-                    stroke={palette.triggerPrimary}
+                    stroke={badgeStroke}
                     strokeWidth={1.2 * uiScale}
                     strokeOpacity={0.65}
                     strokeLinecap="round"
@@ -477,7 +485,7 @@ export function ProjectedOverlay25D({
                   height={box.height}
                   rx={box.height / 2}
                   fill={palette.cardBg}
-                  stroke={palette.triggerPrimary}
+                  stroke={badgeStroke}
                   strokeWidth={1.4 * uiScale}
                 />
                 <text
@@ -485,7 +493,7 @@ export function ProjectedOverlay25D({
                   y={box.cy}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill="#F8FAFC"
+                  fill={badgeTextFill}
                   fontSize={FOCUS_BADGE_FONT_BASE * uiScale}
                   fontWeight={700}
                 >

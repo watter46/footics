@@ -70,6 +70,7 @@ export const Tactical25DCameraKeyframeOverrideSchema = z
     scale: z.number().min(0.4).max(2.5),
     tx: z.number().default(0),
     ty: z.number().default(0),
+    easing: z.enum(['ease-in-out', 'ease-out']).optional(),
   })
   .strict();
 export type Tactical25DCameraKeyframeOverride = Readonly<
@@ -140,6 +141,7 @@ export const Tactical25DBeatDisplayOverrideSchema = z
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     motionTrail: MotionTrailModeSchema.optional(),
     motionTrailFadeAfterMove: z.boolean().optional(),
+    labeledPlayerIds: z.array(z.string().min(1)).optional(),
   })
   .strict();
 export type Tactical25DBeatDisplayOverride = Readonly<

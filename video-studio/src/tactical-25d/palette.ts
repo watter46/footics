@@ -47,6 +47,8 @@ export interface Tactical25DPalette {
   readonly manMarkGlow: string;
   readonly brandPrefix: string;
   readonly brandRest: string;
+  readonly focusBadgeAwayStroke: string;
+  readonly focusBadgeAwayText: string;
   readonly showSilhouette: false;
 }
 
@@ -94,6 +96,8 @@ export const BLUE_CHARCOAL_V2_PALETTE: Tactical25DPalette = {
   manMarkGlow: 'rgba(245,158,11,0.36)',
   brandPrefix: '#60A5FA',
   brandRest: '#F8FAFC',
+  focusBadgeAwayStroke: '#CBD5E1',
+  focusBadgeAwayText: '#E2E8F0',
   showSilhouette: false,
 } as const;
 

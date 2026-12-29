@@ -514,7 +514,8 @@ export function resolveFocusBadgeLayouts(
     let bestSlot: FocusBadgeSlot25D = 'top';
     let bestCx = player.screenX;
     let bestCy = player.screenY;
-    let bestCost = Number.POSITIVE_INFINITY;
+    let bestBadgeOverlapArea = Number.POSITIVE_INFINITY;
+    let bestStaticCost = Number.POSITIVE_INFINITY;
     let locked = false;
 
     if (preferredSlot) {
@@ -526,15 +527,23 @@ export function resolveFocusBadgeLayouts(
         badgeH,
         uiScale,
       );
+      const left = cx - badgeW * 0.5;
+      const right = cx + badgeW * 0.5;
+      const top = cy - badgeH * 0.5;
+      const bottom = cy + badgeH * 0.5;
       const overflowPx = computeScreenOverflow(
-        cx - badgeW * 0.5,
-        cx + badgeW * 0.5,
-        cy - badgeH * 0.5,
-        cy + badgeH * 0.5,
+        left,
+        right,
+        top,
+        bottom,
         options,
         uiScale,
       );
-      if (overflowPx === 0) {
+      let badgeOverlapArea = 0;
+      for (const obs of placedObstacles) {
+        badgeOverlapArea += computeOverlapArea(left, right, top, bottom, obs);
+      }
+      if (overflowPx === 0 && badgeOverlapArea === 0) {
         bestSlot = preferredSlot;
         bestCx = cx;
         bestCy = cy;
@@ -557,7 +566,7 @@ export function resolveFocusBadgeLayouts(
         const top = cy - badgeH * 0.5;
         const bottom = cy + badgeH * 0.5;
 
-        let cost = spec.bias;
+        let staticCost = spec.bias;
 
         const overflowPx = computeScreenOverflow(
           left,
@@ -568,20 +577,13 @@ export function resolveFocusBadgeLayouts(
           uiScale,
         );
         if (overflowPx > 0) {
-          cost += WEIGHT_HIGH + overflowPx * SCREEN_OVERFLOW_PER_PX;
+          staticCost += WEIGHT_HIGH + overflowPx * SCREEN_OVERFLOW_PER_PX;
         }
 
         for (const obs of staticObstacles) {
           const area = computeOverlapArea(left, right, top, bottom, obs);
           if (area > 0) {
-            cost += obs.weight * (1 + 0.5 * (area / badgeArea));
-          }
-        }
-
-        for (const obs of placedObstacles) {
-          const area = computeOverlapArea(left, right, top, bottom, obs);
-          if (area > 0) {
-            cost += obs.weight * (1 + 0.5 * (area / badgeArea));
+            staticCost += obs.weight * (1 + 0.5 * (area / badgeArea));
           }
         }
 
@@ -599,13 +601,24 @@ export function resolveFocusBadgeLayouts(
                 bottom,
               )
             ) {
-              cost += WEIGHT_LEADER_CROSS;
+              staticCost += WEIGHT_LEADER_CROSS;
             }
           }
         }
 
-        if (cost < bestCost) {
-          bestCost = cost;
+        let badgeOverlapArea = 0;
+        for (const obs of placedObstacles) {
+          badgeOverlapArea += computeOverlapArea(left, right, top, bottom, obs);
+        }
+
+        const overlapDiff = badgeOverlapArea - bestBadgeOverlapArea;
+        const isBetter =
+          overlapDiff < -1e-6 ||
+          (Math.abs(overlapDiff) <= 1e-6 && staticCost < bestStaticCost);
+
+        if (isBetter) {
+          bestBadgeOverlapArea = badgeOverlapArea;
+          bestStaticCost = staticCost;
           bestSlot = spec.slot;
           bestCx = cx;
           bestCy = cy;

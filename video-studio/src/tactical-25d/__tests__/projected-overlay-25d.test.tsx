@@ -501,4 +501,90 @@ describe('ProjectedOverlay25D', () => {
     );
     expect(hiddenHtml).not.toContain('data-focus-badges-layer');
   });
+
+  it('uses yellow/white for home badge and gray palette for away badge', () => {
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          players: [
+            {
+              id: 'p-home',
+              team: 'home',
+              shirtNo: '10',
+              pitchX: 40,
+              pitchY: 50,
+              screenX: 600,
+              screenY: 540,
+              depthScale: 1,
+              highlightRing: true,
+              focusBadgeLabel: 'Palmer',
+              opacity: 1,
+            },
+            {
+              id: 'p-away',
+              team: 'away',
+              shirtNo: '9',
+              pitchX: 60,
+              pitchY: 50,
+              screenX: 1100,
+              screenY: 540,
+              depthScale: 1,
+              highlightRing: true,
+              focusBadgeLabel: 'Haaland',
+              opacity: 1,
+            },
+          ],
+        })}
+      />,
+    );
+
+    const homeBadge = html.match(
+      /<g data-focus-badge="Palmer"[^>]*>([\s\S]*?)<\/g>/,
+    );
+    expect(homeBadge).not.toBeNull();
+    expect(homeBadge?.[0]).toContain('data-focus-badge-team="home"');
+    expect(homeBadge?.[1]).toContain('stroke="#FBFF00"');
+    expect(homeBadge?.[1]).toContain('fill="#F8FAFC"');
+
+    const awayBadge = html.match(
+      /<g data-focus-badge="Haaland"[^>]*>([\s\S]*?)<\/g>/,
+    );
+    expect(awayBadge).not.toBeNull();
+    expect(awayBadge?.[0]).toContain('data-focus-badge-team="away"');
+    expect(awayBadge?.[1]).toContain('stroke="#CBD5E1"');
+    expect(awayBadge?.[1]).toContain('fill="#E2E8F0"');
+  });
+
+  it('uses away badge stroke color for away connector line when relocated off top slot', () => {
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          players: [
+            {
+              id: 'away-relocated',
+              team: 'away',
+              shirtNo: '8',
+              pitchX: 50,
+              pitchY: 50,
+              screenX: 900,
+              screenY: 540,
+              depthScale: 1,
+              highlightRing: true,
+              focusBadgeLabel: 'Vitinha',
+              opacity: 1,
+            },
+          ],
+          preferredBadgeSlots: new Map([['away-relocated', 'right']]),
+        })}
+      />,
+    );
+
+    const connectorMatch = html.match(
+      /<line[^>]*data-focus-badge-connector="away-relocated"[^>]*\/>/,
+    );
+    expect(connectorMatch).not.toBeNull();
+    expect(connectorMatch?.[0]).toContain('stroke="#CBD5E1"');
+  });
 });
