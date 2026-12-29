@@ -51,6 +51,11 @@ function easeInOutCubic(t: number): number {
     : 1 - (-2 * clamped + 2) ** 3 / 2;
 }
 
+function easeOutCubic(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  return 1 - (1 - clamped) ** 3;
+}
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -251,7 +256,9 @@ function interpolateKeyframes(
     if (timeSec >= a.timeSec && timeSec <= b.timeSec) {
       const span = b.timeSec - a.timeSec;
       const rawT = span > 0 ? (timeSec - a.timeSec) / span : 1;
-      return lerpCamera(toScaled(a), toScaled(b), easeInOutCubic(rawT));
+      const easedT =
+        b.easing === 'ease-out' ? easeOutCubic(rawT) : easeInOutCubic(rawT);
+      return lerpCamera(toScaled(a), toScaled(b), easedT);
     }
   }
 
@@ -382,8 +389,9 @@ export function resolveBeatCameraKeyframe(params: {
   readonly timeSec: number;
   readonly camera?: BeatCameraSpec25D;
   readonly layout: PitchLayout25D;
+  readonly easing?: 'ease-in-out' | 'ease-out';
 }): Tactical25DCameraKeyframeOverride {
-  const { timeSec, camera, layout } = params;
+  const { timeSec, camera, layout, easing } = params;
   const zoom = camera?.zoom ?? 1.0;
   const focusPitch = camera?.focusPitch ?? { x: 50, y: 50 };
   const tilt = camera?.tilt ?? 43;
@@ -415,5 +423,6 @@ export function resolveBeatCameraKeyframe(params: {
     scale,
     tx: Object.is(rawTx, -0) ? 0 : rawTx,
     ty: Object.is(rawTy, -0) ? 0 : rawTy,
+    ...(easing !== undefined ? { easing } : {}),
   };
 }

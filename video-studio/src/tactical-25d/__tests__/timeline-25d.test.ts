@@ -1917,4 +1917,64 @@ describe('evaluate25DFrame', () => {
     const fGone = evalWith(2.75, 'focus', true);
     expect(fGone.motionTrails).toEqual([]);
   });
+
+  it('filters focusBadgeLabel by slideOverrides.labeledPlayerIds without affecting highlightRing or opacity', () => {
+    const phase = makeBasePhase();
+    const s1 = phase.slides[0];
+    s1.players[0].name = 'Saka';
+    s1.players[1].name = 'Odegaard';
+    s1.videoConfig = {
+      ...s1.videoConfig,
+      focusPlayerIds: ['h1', 'h2'],
+      transitionDuration: toMilliseconds(0),
+      pauseDuration: toMilliseconds(1000),
+    };
+
+    const evalWithLabeled = (labeledPlayerIds?: readonly string[]) =>
+      evaluate25DFrame({
+        phase,
+        timeSec: 0.2,
+        fps: 30,
+        canvasWidth: 1080,
+        canvasHeight: 1920,
+        cameraPreset: 'vertical-follow',
+        overlayOverrides: {
+          slideOverrides: {
+            [s1.id]: {
+              showFocusBadge: true,
+              ...(labeledPlayerIds !== undefined ? { labeledPlayerIds } : {}),
+            },
+          },
+        },
+      });
+
+    // case 1: subset
+    const subsetFrame = evalWithLabeled(['h1']);
+    const subsetH1 = subsetFrame.players.find((p) => p.id === 'h1');
+    const subsetH2 = subsetFrame.players.find((p) => p.id === 'h2');
+    expect(subsetH1?.highlightRing).toBe(true);
+    expect(subsetH1?.opacity).toBe(1);
+    expect(subsetH1?.focusBadgeLabel).toBeDefined();
+    expect(subsetH2?.highlightRing).toBe(true);
+    expect(subsetH2?.opacity).toBe(1);
+    expect(subsetH2?.focusBadgeLabel).toBeUndefined();
+
+    // case 2: empty array
+    const emptyFrame = evalWithLabeled([]);
+    const emptyH1 = emptyFrame.players.find((p) => p.id === 'h1');
+    const emptyH2 = emptyFrame.players.find((p) => p.id === 'h2');
+    expect(emptyH1?.highlightRing).toBe(true);
+    expect(emptyH1?.opacity).toBe(1);
+    expect(emptyH1?.focusBadgeLabel).toBeUndefined();
+    expect(emptyH2?.highlightRing).toBe(true);
+    expect(emptyH2?.opacity).toBe(1);
+    expect(emptyH2?.focusBadgeLabel).toBeUndefined();
+
+    // case 3: omitted (default all highlighted)
+    const omittedFrame = evalWithLabeled(undefined);
+    const omittedH1 = omittedFrame.players.find((p) => p.id === 'h1');
+    const omittedH2 = omittedFrame.players.find((p) => p.id === 'h2');
+    expect(omittedH1?.focusBadgeLabel).toBeDefined();
+    expect(omittedH2?.focusBadgeLabel).toBeDefined();
+  });
 });

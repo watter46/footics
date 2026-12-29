@@ -1222,6 +1222,9 @@ export function evaluate25DFrame(
     ? overlayOverrides?.slideOverrides?.[activeSlideId]
     : undefined;
   const showFocusBadge = slideOverride?.showFocusBadge ?? true;
+  const labeledPlayerIdSet = Array.isArray(slideOverride?.labeledPlayerIds)
+    ? new Set(slideOverride.labeledPlayerIds)
+    : null;
   const focusBadgeMode: FocusBadgeMode =
     slideOverride?.focusBadgeMode ?? overlayOverrides?.focusBadgeMode ?? 'name';
   const focusBadgeBehavior: FocusBadgeBehavior =
@@ -1408,10 +1411,13 @@ export function evaluate25DFrame(
               )
             : baseOpacity * dimFactor
           : baseOpacity;
-      const focusBadgeLabel =
-        highlightRing && showFocusBadge
-          ? resolveFocusBadgeLabel(p, focusBadgeMode)
-          : undefined;
+      const shouldShowLabel =
+        highlightRing &&
+        showFocusBadge &&
+        (labeledPlayerIdSet === null || labeledPlayerIdSet.has(p.id));
+      const focusBadgeLabel = shouldShowLabel
+        ? resolveFocusBadgeLabel(p, focusBadgeMode)
+        : undefined;
       return {
         id: p.id,
         team: p.team,
@@ -1555,10 +1561,13 @@ export function evaluate25DFrame(
         );
         const proj = projectPitchToScreen(pitchPos, repCamera, layout);
         const isFocused = highlightedIds.has(p.id);
-        const focusLabel =
-          isFocused && showFocusBadge
-            ? resolveFocusBadgeLabel(p, focusBadgeMode)
-            : undefined;
+        const shouldShowLabel =
+          isFocused &&
+          showFocusBadge &&
+          (labeledPlayerIdSet === null || labeledPlayerIdSet.has(p.id));
+        const focusLabel = shouldShowLabel
+          ? resolveFocusBadgeLabel(p, focusBadgeMode)
+          : undefined;
         return {
           id: p.id,
           screenX: proj.sx,

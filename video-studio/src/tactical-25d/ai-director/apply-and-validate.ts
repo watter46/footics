@@ -281,6 +281,30 @@ function convertArrowPatch(
   };
 }
 
+const DEFAULT_HOLD_CAMERA_TRANSITION_MS = 400;
+
+type BeatCamera = NonNullable<Ai25DPatch['beats']>[number]['camera'];
+
+function hasSignificantCameraDelta(
+  prev: BeatCamera | undefined,
+  next: BeatCamera | undefined,
+): boolean {
+  const prevZoom = prev?.zoom ?? 1.0;
+  const nextZoom = next?.zoom ?? 1.0;
+  const prevTilt = prev?.tilt ?? 43;
+  const nextTilt = next?.tilt ?? 43;
+  const prevYaw = prev?.yaw ?? 0;
+  const nextYaw = next?.yaw ?? 0;
+  const prevFocus = prev?.focusPitch ?? { x: 50, y: 50 };
+  const nextFocus = next?.focusPitch ?? { x: 50, y: 50 };
+  return (
+    Math.abs(nextZoom - prevZoom) >= 0.05 ||
+    Math.abs(nextTilt - prevTilt) >= 3 ||
+    Math.abs(nextYaw - prevYaw) >= 3 ||
+    Math.hypot(nextFocus.x - prevFocus.x, nextFocus.y - prevFocus.y) >= 2
+  );
+}
+
 function buildBeatCameraKeyframes(params: {
   readonly beats: readonly NonNullable<Ai25DPatch['beats']>[number][];
   readonly segments: readonly ReturnType<
@@ -294,15 +318,20 @@ function buildBeatCameraKeyframes(params: {
 
   const pushKf = (
     timeSec: number,
-    camera: NonNullable<Ai25DPatch['beats']>[number]['camera'],
+    camera: BeatCamera,
+    easing?: 'ease-in-out' | 'ease-out',
   ) => {
     const prev = keyframes[keyframes.length - 1];
     if (prev && timeSec <= prev.timeSec + 1e-6) return;
-    keyframes.push(resolveBeatCameraKeyframe({ timeSec, camera, layout }));
+    keyframes.push(
+      resolveBeatCameraKeyframe({ timeSec, camera, layout, easing }),
+    );
   };
 
   const clamp = (v: number, min: number, max: number) =>
     Math.max(min, Math.min(max, v));
+
+  let prevEndCamera: BeatCamera | undefined;
 
   for (let i = 0; i < beats.length; i++) {
     const beat = beats[i];
@@ -325,6 +354,26 @@ function buildBeatCameraKeyframes(params: {
       const introEndSec = Math.min(endSec, startSec + introDurationSec);
       pushKf(introEndSec, beat.camera);
       holdStartSec = introEndSec;
+    } else if (beat.mode === 'hold' && i > 0 && moveEndSec <= startSec + 1e-6) {
+      const resolvedTransitionMs =
+        beat.cameraTransitionMs ??
+        (hasSignificantCameraDelta(prevEndCamera, beat.camera)
+          ? DEFAULT_HOLD_CAMERA_TRANSITION_MS
+          : 0);
+      if (resolvedTransitionMs > 0) {
+        const camTransEndSec = Math.min(
+          endSec,
+          startSec + resolvedTransitionMs / 1000,
+        );
+        if (camTransEndSec > startSec + 1e-6) {
+          pushKf(camTransEndSec, beat.camera, 'ease-out');
+          holdStartSec = camTransEndSec;
+        } else {
+          holdStartSec = startSec;
+        }
+      } else {
+        holdStartSec = moveEndSec;
+      }
     } else {
       if (keyframes.length === 0) {
         pushKf(startSec, beat.camera);
@@ -335,25 +384,29 @@ function buildBeatCameraKeyframes(params: {
       holdStartSec = moveEndSec;
     }
 
+    let beatEndCamera: BeatCamera | undefined = beat.camera;
     if (endSec > holdStartSec + 1e-6) {
       const drift = beat.camera?.drift;
       if (drift === 'subtle_orbit') {
         const baseYaw = beat.camera?.yaw ?? 0;
         const deltaYaw = i % 2 === 0 ? 2.5 : -2.5;
-        pushKf(endSec, {
+        beatEndCamera = {
           ...beat.camera,
           yaw: clamp(baseYaw + deltaYaw, -35, 35),
-        });
+        };
+        pushKf(endSec, beatEndCamera);
       } else if (drift === 'slow_push') {
         const baseZoom = beat.camera?.zoom ?? 1.0;
-        pushKf(endSec, {
+        beatEndCamera = {
           ...beat.camera,
           zoom: Math.min(2.0, baseZoom + 0.03),
-        });
+        };
+        pushKf(endSec, beatEndCamera);
       } else {
         pushKf(endSec, beat.camera);
       }
     }
+    prevEndCamera = beatEndCamera;
   }
 
   return keyframes;
@@ -632,6 +685,7 @@ export function applyAndValidateAi25DPatch(
     readonly arrows: readonly Ai25DArrowPatch[];
     readonly zones: readonly Ai25DZonePatch[];
     readonly focusPlayerIds: readonly string[];
+    readonly labeledPlayerIds?: readonly string[];
     readonly connectLines: readonly {
       readonly fromPlayerId: string;
       readonly toPlayerId: string;
@@ -672,6 +726,7 @@ export function applyAndValidateAi25DPatch(
         arrows: beat.arrows ?? [],
         zones: beat.zones ?? [],
         focusPlayerIds: beat.focusPlayerIds ?? [],
+        labeledPlayerIds: beat.labeledPlayerIds,
         connectLines: beat.connectLines ?? [],
         showFocusBadge: beat.showFocusBadge,
         focusBadgeMode: beat.focusBadgeMode,
@@ -690,6 +745,7 @@ export function applyAndValidateAi25DPatch(
         arrows: slidePatch.arrows ?? [],
         zones: slidePatch.zones ?? [],
         focusPlayerIds: slidePatch.focusPlayerIds ?? [],
+        labeledPlayerIds: slidePatch.labeledPlayerIds,
         connectLines: slidePatch.connectLines ?? [],
         showFocusBadge: slidePatch.showFocusBadge,
         focusBadgeMode: slidePatch.focusBadgeMode,
@@ -739,6 +795,16 @@ export function applyAndValidateAi25DPatch(
         errors.push(
           `${entry.key}.focusPlayerIds: unknown playerId "${playerId}"`,
         );
+      }
+    }
+
+    if (entry.labeledPlayerIds !== undefined) {
+      for (const playerId of entry.labeledPlayerIds) {
+        if (!validIds.has(playerId)) {
+          errors.push(
+            `${entry.key}.labeledPlayerIds: unknown playerId "${playerId}"`,
+          );
+        }
       }
     }
 
@@ -922,7 +988,8 @@ export function applyAndValidateAi25DPatch(
       entry.focusBadgeBehavior === undefined &&
       entry.dimOthersOpacity === undefined &&
       entry.motionTrail === undefined &&
-      entry.motionTrailFadeAfterMove === undefined
+      entry.motionTrailFadeAfterMove === undefined &&
+      entry.labeledPlayerIds === undefined
     ) {
       continue;
     }
@@ -955,6 +1022,9 @@ export function applyAndValidateAi25DPatch(
         : {}),
       ...(entry.motionTrailFadeAfterMove !== undefined
         ? { motionTrailFadeAfterMove: entry.motionTrailFadeAfterMove }
+        : {}),
+      ...(entry.labeledPlayerIds !== undefined
+        ? { labeledPlayerIds: entry.labeledPlayerIds }
         : {}),
     };
     if (!collectedSlideOverrides) {

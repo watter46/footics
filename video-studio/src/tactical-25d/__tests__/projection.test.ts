@@ -329,4 +329,63 @@ describe('projection', () => {
     expect(resolvePitchLayout25D(1280, 720, '16:9').defaultTyOffset).toBe(16);
     expect(resolvePitchLayout25D(1080, 1080, '1:1').defaultTyOffset).toBe(16);
   });
+
+  it('case 9: ease-out keyframe interpolation uses easeOutCubic at midpoint', () => {
+    const layout = resolvePitchLayout25D(720, 1280, '9:16');
+    const phase = makeMinimalPhase('9:16');
+    const cam = sampleCamera25D({
+      timeSec: 0.5,
+      totalSec: 1,
+      cameraPreset: 'static_tilt',
+      layout,
+      phase,
+      cameraOverrides: [
+        { timeSec: 0, rotateX: 40, rotateZ: 0, scale: 1, tx: 0, ty: 0 },
+        {
+          timeSec: 1,
+          rotateX: 0,
+          rotateZ: 0,
+          scale: 1,
+          tx: 0,
+          ty: 0,
+          easing: 'ease-out',
+        },
+      ],
+    });
+    expect(cam.rotateX).toBeCloseTo(5, 6);
+  });
+
+  it('case 10: default keyframe interpolation keeps ease-in-out backwards compat', () => {
+    const layout = resolvePitchLayout25D(720, 1280, '9:16');
+    const phase = makeMinimalPhase('9:16');
+    const cam = sampleCamera25D({
+      timeSec: 0.5,
+      totalSec: 1,
+      cameraPreset: 'static_tilt',
+      layout,
+      phase,
+      cameraOverrides: [
+        { timeSec: 0, rotateX: 40, rotateZ: 0, scale: 1, tx: 0, ty: 0 },
+        { timeSec: 1, rotateX: 0, rotateZ: 0, scale: 1, tx: 0, ty: 0 },
+      ],
+    });
+    expect(cam.rotateX).toBeCloseTo(20, 6);
+  });
+
+  it('case 11: resolveBeatCameraKeyframe passes through easing only when specified', () => {
+    const layout = resolvePitchLayout25D(720, 1280, '9:16');
+    const withEasing = resolveBeatCameraKeyframe({
+      timeSec: 1,
+      layout,
+      easing: 'ease-out',
+    });
+    expect(withEasing.easing).toBe('ease-out');
+
+    const withoutEasing = resolveBeatCameraKeyframe({
+      timeSec: 1,
+      layout,
+    });
+    expect(withoutEasing.easing).toBeUndefined();
+    expect('easing' in withoutEasing).toBe(false);
+  });
 });

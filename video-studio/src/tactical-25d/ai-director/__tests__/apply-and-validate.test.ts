@@ -1469,4 +1469,177 @@ describe('applyAndValidateAi25DPatch', () => {
         ?.motionTrailFadeAfterMove,
     ).toBe(false);
   });
+
+  it('auto-adds 400ms ease-out camera transition on hold beat with significant camera delta', () => {
+    const base = createBasePayload('4:5', {
+      scenes: [
+        ...createBasePayload('4:5').scenes,
+        {
+          ...createBasePayload('4:5').scenes[0],
+          id: 'slide-2',
+          index: 1,
+          label: 'Overview',
+        },
+      ],
+    });
+    const result = applyAndValidateAi25DPatch(base, {
+      version: 1,
+      beats: [
+        {
+          beatId: '2a',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 800,
+          camera: { zoom: 1.44, tilt: 46, yaw: 12 },
+        },
+        {
+          beatId: '2b',
+          sourceSlideIndex: 1,
+          mode: 'hold',
+          pauseMs: 1800,
+          camera: { zoom: 0.98, tilt: 0, yaw: 0 },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const camera = result.payload?.overlayOverrides?.camera ?? [];
+    // beat 2a: 0..0.8s, beat 2b: 0.8..2.6s, auto transition: 0.8 + 0.4 = 1.2s
+    const transKf = camera.find((kf) => Math.abs(kf.timeSec - 1.2) < 1e-6);
+    expect(transKf).toBeDefined();
+    expect(transKf?.easing).toBe('ease-out');
+    expect(transKf?.rotateX).toBe(0);
+
+    const endKf = camera.find((kf) => Math.abs(kf.timeSec - 2.6) < 1e-6);
+    expect(endKf).toBeDefined();
+    expect(endKf?.rotateX).toBe(0);
+    expect(endKf?.scale).toBe(transKf?.scale);
+  });
+
+  it('uses explicit cameraTransitionMs for hold beat ease-out transition', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      version: 1,
+      beats: [
+        {
+          beatId: '2a',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 800,
+          camera: { zoom: 1.44, tilt: 46, yaw: 12 },
+        },
+        {
+          beatId: '2b',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1800,
+          cameraTransitionMs: 250,
+          camera: { zoom: 0.98, tilt: 0, yaw: 0 },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const camera = result.payload?.overlayOverrides?.camera ?? [];
+    const transKf = camera.find((kf) => Math.abs(kf.timeSec - 1.05) < 1e-6);
+    expect(transKf).toBeDefined();
+    expect(transKf?.easing).toBe('ease-out');
+  });
+
+  it('suppresses auto hold camera transition when cameraTransitionMs is 0', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      version: 1,
+      beats: [
+        {
+          beatId: '2a',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 800,
+          camera: { zoom: 1.44, tilt: 46, yaw: 12 },
+        },
+        {
+          beatId: '2b',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1800,
+          cameraTransitionMs: 0,
+          camera: { zoom: 0.98, tilt: 0, yaw: 0 },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const camera = result.payload?.overlayOverrides?.camera ?? [];
+    expect(camera.some((kf) => Math.abs(kf.timeSec - 1.2) < 1e-6)).toBe(false);
+  });
+
+  it('skips auto hold camera transition when camera delta is below threshold', () => {
+    const base = createBasePayload('4:5');
+    const result = applyAndValidateAi25DPatch(base, {
+      version: 1,
+      beats: [
+        {
+          beatId: '2a',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 800,
+          camera: { zoom: 1.0, tilt: 43, yaw: 0 },
+        },
+        {
+          beatId: '2b',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1800,
+          camera: { zoom: 1.02, tilt: 44, yaw: 1 },
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    const camera = result.payload?.overlayOverrides?.camera ?? [];
+    expect(camera.some((kf) => Math.abs(kf.timeSec - 1.2) < 1e-6)).toBe(false);
+  });
+
+  it('passes labeledPlayerIds through slideOverrides and rejects unknown playerIds', () => {
+    const base = createBasePayload('4:5');
+    const okResult = applyAndValidateAi25DPatch(base, {
+      version: 1,
+      beats: [
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1000,
+          focusPlayerIds: ['p1', 'p2'],
+          labeledPlayerIds: ['p1'],
+        },
+      ],
+    });
+
+    expect(okResult.ok).toBe(true);
+    const sceneId = String(okResult.payload?.scenes[0].id);
+    expect(
+      okResult.payload?.overlayOverrides?.slideOverrides?.[sceneId]
+        ?.labeledPlayerIds,
+    ).toEqual(['p1']);
+
+    const errResult = applyAndValidateAi25DPatch(base, {
+      version: 1,
+      beats: [
+        {
+          beatId: 'b1',
+          sourceSlideIndex: 0,
+          mode: 'hold',
+          pauseMs: 1000,
+          labeledPlayerIds: ['unknown-player'],
+        },
+      ],
+    });
+
+    expect(errResult.ok).toBe(false);
+    expect(errResult.errors.some((e) => e.includes('labeledPlayerIds'))).toBe(
+      true,
+    );
+  });
 });
