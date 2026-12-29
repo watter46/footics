@@ -10,7 +10,6 @@ import {
   useTacticalStoresContext,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
 import type { VideoExportResolution } from '@/lib/tactical/export/share-payload';
-import { packPlayerPhotos } from '@/lib/tactical/export/share-photos';
 import {
   buildStudioExportPayload,
   sanitizeStudioFilename,
@@ -35,14 +34,7 @@ export function useExportShare({ onError }: ShareOptions) {
       activePhaseId: currentPhaseId,
       activeSlideId: currentSlideId,
       teamVisibility,
-      boardInputMode,
     } = sessionStore.getState();
-    const currentSlides = selectDomainActivePhaseSlides(
-      currentProject,
-      currentPhaseId,
-    );
-    const photos =
-      boardInputMode === 'video' ? {} : await packPlayerPhotos(currentSlides);
     const payload = buildStudioExportPayload({
       project: currentProject,
       activePhaseId: currentPhaseId,
@@ -50,7 +42,7 @@ export function useExportShare({ onError }: ShareOptions) {
       teamVisibility,
       resolution,
       exportFps: 60,
-      photos,
+      photos: {},
     });
     return { currentProject, payload };
   };

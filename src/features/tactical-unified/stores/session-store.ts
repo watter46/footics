@@ -1,7 +1,6 @@
 import { createStore, type StoreApi } from 'zustand';
 import type { DrawingPreviewInput } from '@/lib/tactical/compiler/scene-graph-dto';
 import {
-  type BoardInputMode,
   DEFAULT_SESSION_UI_STATE,
   type DomainTacticalClipboard,
   type DrawingTool,
@@ -13,14 +12,11 @@ import {
   type SelectedObject,
   type SessionUiState,
   type TeamVisibility,
-  type WorkspaceMode,
 } from './session-ui-state';
 import {
   CLEARED_SELECTION,
-  layoutPreviewTransition,
   selectObjectsTransition,
   selectObjectTransition,
-  transitionWorkspaceMode,
 } from './session-ui-transitions';
 
 export interface SessionStoreState extends SessionUiState {
@@ -55,18 +51,12 @@ export interface SessionStoreState extends SessionUiState {
   ) => void;
   readonly clearSelection: () => void;
 
-  readonly setWorkspaceMode: (mode: WorkspaceMode) => void;
-  readonly toggleWorkspaceMode: () => void;
-  readonly setBoardInputMode: (mode: BoardInputMode) => void;
-  readonly toggleBoardInputMode: () => void;
   readonly toggleSidebar: () => void;
   readonly setSidebarOpen: (open: boolean) => void;
   readonly setInspectorOpen: (open: boolean) => void;
   readonly setRightPanelTab: (tab: RightPanelTab) => void;
   readonly toggleRightPanel: () => void;
   readonly setRightPanelOpen: (open: boolean) => void;
-  readonly toggleLayoutPreview: () => void;
-  readonly setLayoutPreviewOpen: (open: boolean) => void;
   readonly openExportModal: (target?: ExportTarget) => void;
   readonly closeExportModal: () => void;
   readonly openProjectManagerModal: () => void;
@@ -141,54 +131,6 @@ export function createSessionStore(
       set((s) => selectObjectsTransition(s, objects, multi)),
     clearSelection: () => set({ ...CLEARED_SELECTION }),
 
-    setWorkspaceMode: (mode) =>
-      set((s) =>
-        s.workspaceMode === mode ? s : transitionWorkspaceMode(s, mode),
-      ),
-    toggleWorkspaceMode: () =>
-      set((s) =>
-        transitionWorkspaceMode(
-          s,
-          s.workspaceMode === 'board' ? 'director' : 'board',
-        ),
-      ),
-    setBoardInputMode: (mode) =>
-      set((s) => {
-        if (s.boardInputMode === mode) return s;
-        if (mode === 'video') {
-          const rightPanelTab =
-            s.panels.rightPanelTab === 'formation' ||
-            s.panels.rightPanelTab === 'squad'
-              ? s.panels.rightPanelTab
-              : 'formation';
-          return {
-            boardInputMode: 'video',
-            activeTool: 'select',
-            workspaceMode: 'board',
-            panels: { ...s.panels, rightPanelTab },
-          };
-        }
-        return { boardInputMode: 'still' };
-      }),
-    toggleBoardInputMode: () =>
-      set((s) => {
-        const nextMode: BoardInputMode =
-          s.boardInputMode === 'video' ? 'still' : 'video';
-        if (nextMode === 'video') {
-          const rightPanelTab =
-            s.panels.rightPanelTab === 'formation' ||
-            s.panels.rightPanelTab === 'squad'
-              ? s.panels.rightPanelTab
-              : 'formation';
-          return {
-            boardInputMode: 'video',
-            activeTool: 'select',
-            workspaceMode: 'board',
-            panels: { ...s.panels, rightPanelTab },
-          };
-        }
-        return { boardInputMode: 'still' };
-      }),
     toggleSidebar: () =>
       set((s) => ({
         panels: { ...s.panels, sidebarOpen: !s.panels.sidebarOpen },
@@ -207,12 +149,6 @@ export function createSessionStore(
       })),
     setRightPanelOpen: (open) =>
       set((s) => ({ panels: { ...s.panels, isRightPanelOpen: open } })),
-    toggleLayoutPreview: () =>
-      set((s) =>
-        layoutPreviewTransition(s.panels, !s.panels.layoutPreviewOpen),
-      ),
-    setLayoutPreviewOpen: (open) =>
-      set((s) => layoutPreviewTransition(s.panels, open)),
     openExportModal: (target) =>
       set((s) => ({
         pendingExport: target ?? null,

@@ -267,28 +267,29 @@ describe('3-Frequency Independent Stores (Cold / Hot / Stream)', () => {
       expect(sessionStore.getState().color).toBe('#ef4444');
     });
 
-    it('director への切替でパネル状態を退避し、board 復帰で復元すること', () => {
+    it('右パネルの初期タブは formation で、3 タブ切替およびサイドバー・右パネル開閉が動作すること', () => {
       const sessionStore = createSessionStore();
+      expect(sessionStore.getState().panels.rightPanelTab).toBe('formation');
+
       sessionStore.getState().setSidebarOpen(true);
       sessionStore.getState().setRightPanelOpen(true);
+      expect(sessionStore.getState().panels.sidebarOpen).toBe(true);
+      expect(sessionStore.getState().panels.isRightPanelOpen).toBe(true);
 
-      sessionStore.getState().setWorkspaceMode('director');
-      let s = sessionStore.getState();
-      expect(s.workspaceMode).toBe('director');
-      expect(s.panels.sidebarOpen).toBe(false);
-      expect(s.panels.rightPanelTab).toBe('camera');
-      expect(s.savedPanelStateBeforeDirector).toEqual({
-        sidebarOpen: true,
-        isRightPanelOpen: true,
-      });
+      sessionStore.getState().setRightPanelTab('squad');
+      expect(sessionStore.getState().panels.rightPanelTab).toBe('squad');
+      expect(sessionStore.getState().panels.inspectorOpen).toBe(true);
 
-      sessionStore.getState().toggleWorkspaceMode();
-      s = sessionStore.getState();
-      expect(s.workspaceMode).toBe('board');
-      expect(s.panels.sidebarOpen).toBe(true);
-      expect(s.panels.isRightPanelOpen).toBe(true);
-      expect(s.panels.rightPanelTab).toBe('formation');
-      expect(s.savedPanelStateBeforeDirector).toBeNull();
+      sessionStore.getState().setRightPanelTab('pitch');
+      expect(sessionStore.getState().panels.rightPanelTab).toBe('pitch');
+
+      sessionStore.getState().setRightPanelTab('formation');
+      expect(sessionStore.getState().panels.rightPanelTab).toBe('formation');
+
+      sessionStore.getState().toggleSidebar();
+      sessionStore.getState().toggleRightPanel();
+      expect(sessionStore.getState().panels.sidebarOpen).toBe(false);
+      expect(sessionStore.getState().panels.isRightPanelOpen).toBe(false);
     });
 
     it('selectObject は単一選択・複数トグル・null 解除を行うこと', () => {
@@ -318,14 +319,6 @@ describe('3-Frequency Independent Stores (Cold / Hot / Stream)', () => {
       sessionStore.getState().clearSelection();
       expect(sessionStore.getState().selectedObjects).toEqual([]);
       expect(sessionStore.getState().activeMarkerOptionTab).toBeNull();
-    });
-
-    it('レイアウトプレビューを開くと右パネルが閉じること', () => {
-      const sessionStore = createSessionStore();
-      sessionStore.getState().setRightPanelOpen(true);
-      sessionStore.getState().toggleLayoutPreview();
-      expect(sessionStore.getState().panels.layoutPreviewOpen).toBe(true);
-      expect(sessionStore.getState().panels.isRightPanelOpen).toBe(false);
     });
 
     it('エクスポート画面の開閉で pendingExport が設定・解除されること', () => {

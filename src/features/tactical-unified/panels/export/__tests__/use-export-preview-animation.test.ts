@@ -367,59 +367,6 @@ describe('useExportPreviewAnimation', () => {
     expect(mockContext.save).toHaveBeenCalled();
   });
 
-  it('notifies seekTo throttled during playback and on stop in director mode', () => {
-    const sessionStore = createSessionStore({ workspaceMode: 'director' });
-    const playbackStore = createPlaybackStore();
-    const seekSpy = vi.spyOn(playbackStore.getState(), 'seekTo');
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        TacticalStoreProvider,
-        { stores: { sessionStore, playbackStore } },
-        children,
-      );
-
-    let externalIsPlaying = true;
-    const { rerender, result } = renderHook(
-      () =>
-        useExportPreviewAnimation({
-          slides: [mockSlide1, mockSlide2],
-          aspectRatio: '16:9',
-          externalIsPlaying,
-          canvasRef,
-          timeLabelRef,
-          sliderRef,
-        }),
-      { wrapper },
-    );
-
-    // 再生中に handleSeek などの呼び出しでフレームが進んだ時、スロットル間隔で seekTo が呼ばれること
-    act(() => {
-      result.current.handleSeek(100);
-    });
-
-    expect(seekSpy).toHaveBeenCalledWith(100);
-    seekSpy.mockClear();
-
-    // 60ms未満の小さな変化ではスロットルされて seekTo は呼ばれないこと
-    act(() => {
-      result.current.handleSeek(120);
-    });
-    expect(seekSpy).not.toHaveBeenCalled();
-
-    // 60ms以上の変化では seekTo が呼ばれること
-    act(() => {
-      result.current.handleSeek(200);
-    });
-    expect(seekSpy).toHaveBeenCalledWith(200);
-    seekSpy.mockClear();
-
-    // 再生停止時（true -> false）、最終時刻で seekTo が確実に1回呼ばれること
-    externalIsPlaying = false;
-    rerender();
-
-    expect(seekSpy).toHaveBeenCalledWith(200);
-  });
-
   it('renders initial frame with directorCamera and screenBackground passed via props without store provider', () => {
     const directorCamera = {
       enabled: true,

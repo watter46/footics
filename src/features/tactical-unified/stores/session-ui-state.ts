@@ -6,10 +6,6 @@ import type {
 
 export type { DomainTacticalClipboard, DrawingTool, ExportTarget };
 
-export type BoardInputMode = 'video' | 'still';
-
-export type WorkspaceMode = 'board' | 'director';
-
 export type SelectedObjectKind =
   | 'player'
   | 'arrow'
@@ -37,19 +33,13 @@ export interface SelectedObject {
   parentPlayerId?: string;
 }
 
-export type RightPanelTab =
-  | 'formation'
-  | 'squad'
-  | 'pitch'
-  | 'camera'
-  | 'screen';
+export type RightPanelTab = 'formation' | 'squad' | 'pitch';
 
 export interface PanelState {
   sidebarOpen: boolean;
   inspectorOpen: boolean;
   rightPanelTab: RightPanelTab;
   isRightPanelOpen: boolean;
-  layoutPreviewOpen?: boolean;
   exportModalOpen: boolean;
   projectManagerModalOpen: boolean;
 }
@@ -57,11 +47,6 @@ export interface PanelState {
 export type TeamVisibility = 'both' | 'home' | 'away';
 export type MarkerMode = '2d-only' | '3d-only' | 'all';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
-
-export interface SavedPanelState {
-  sidebarOpen: boolean;
-  isRightPanelOpen: boolean;
-}
 
 /** 更新頻度が高く永続化しない画面状態（SessionStore が保持する Hot State）。 */
 export interface SessionUiState {
@@ -80,9 +65,6 @@ export interface SessionUiState {
   readonly teamVisibility: TeamVisibility;
   readonly clipboard: DomainTacticalClipboard | null;
   readonly panels: PanelState;
-  readonly workspaceMode: WorkspaceMode;
-  readonly boardInputMode: BoardInputMode;
-  readonly savedPanelStateBeforeDirector: SavedPanelState | null;
   readonly pendingExport: ExportTarget | null;
   readonly saveStatus: SaveStatus;
   readonly lastSavedAt: number | null;
@@ -110,13 +92,9 @@ export const DEFAULT_SESSION_UI_STATE: SessionUiState = {
     inspectorOpen: true,
     rightPanelTab: 'formation',
     isRightPanelOpen: false,
-    layoutPreviewOpen: false,
     exportModalOpen: false,
     projectManagerModalOpen: false,
   },
-  workspaceMode: 'board',
-  boardInputMode: 'video',
-  savedPanelStateBeforeDirector: null,
   pendingExport: null,
   saveStatus: 'idle',
   lastSavedAt: null,

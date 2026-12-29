@@ -73,18 +73,10 @@ export function useExportPreviewAnimation({
     : 0;
   const currentTimeMsRef = useRef<number>(initialPlaybackTimeMs);
 
-  const seekTo = useStore(playbackStore, (s) =>
-    stores ? s.seekTo : undefined,
-  );
-  const workspaceMode = useStore(sessionStore, (s) => s.workspaceMode);
   const storeTeamVisibility = useStore(sessionStore, (s) => s.teamVisibility);
   const effectiveTeamVisibility =
     teamVisibility ?? storeTeamVisibility ?? 'both';
-  const lastSeekNoticeTimeRef = useRef<number>(-9999);
-  const lastDispatchedSeekMsRef = useRef<number | null>(null);
   const lastStoreTimeMsRef = useRef<number>(initialPlaybackTimeMs);
-  const stateRef = useRef({ workspaceMode, effectiveIsPlaying, seekTo });
-  stateRef.current = { workspaceMode, effectiveIsPlaying, seekTo };
 
   const { effectivePlayerPhotos, marbleTexture } = useExportPreviewTextures({
     slides,
@@ -170,16 +162,6 @@ export function useExportPreviewAnimation({
         timeLabelRef.current.textContent = `${(timeMs / 1000).toFixed(1)}s`;
       if (sliderRef.current)
         sliderRef.current.value = String(Math.round(timeMs));
-
-      if (
-        stateRef.current.effectiveIsPlaying &&
-        stateRef.current.workspaceMode === 'director' &&
-        Math.abs(timeMs - lastSeekNoticeTimeRef.current) >= 60
-      ) {
-        lastSeekNoticeTimeRef.current = timeMs;
-        lastDispatchedSeekMsRef.current = Math.max(0, timeMs);
-        stateRef.current.seekTo?.(timeMs);
-      }
     },
     [
       phase,
@@ -255,27 +237,9 @@ export function useExportPreviewAnimation({
       const nextMs = Number(state.timeMs);
       if (nextMs === lastStoreTimeMsRef.current) return;
       lastStoreTimeMsRef.current = nextMs;
-      const dispatched = lastDispatchedSeekMsRef.current;
-      if (dispatched !== null && Math.abs(nextMs - dispatched) < 1e-6) {
-        lastDispatchedSeekMsRef.current = null;
-        return;
-      }
       seek(nextMs);
     });
   }, [stores, playbackStore, seek]);
-
-  const prevPlayingRef = useRef(effectiveIsPlaying);
-  useEffect(() => {
-    if (
-      prevPlayingRef.current &&
-      !effectiveIsPlaying &&
-      stateRef.current.workspaceMode === 'director'
-    ) {
-      lastDispatchedSeekMsRef.current = Math.max(0, currentTimeMsRef.current);
-      stateRef.current.seekTo?.(currentTimeMsRef.current);
-    }
-    prevPlayingRef.current = effectiveIsPlaying;
-  }, [effectiveIsPlaying]);
 
   const togglePlay = useCallback(
     () =>

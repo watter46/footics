@@ -808,24 +808,6 @@ describe('useKeyboardShortcuts', () => {
     expect(harnessB.sessionStore.getState().activeTool).toBe('zone');
   });
 
-  it('Tab キーで WorkspaceMode (board <-> director) がトグルされる', () => {
-    const { sessionStore, wrapper } = createKeyboardHarness();
-    renderHook(() => useKeyboardShortcuts(), { wrapper });
-    expect(sessionStore.getState().workspaceMode).toBe('board');
-
-    act(() => {
-      fireEvent.keyDown(document, { key: 'Tab', code: 'Tab' });
-    });
-
-    expect(sessionStore.getState().workspaceMode).toBe('director');
-
-    act(() => {
-      fireEvent.keyDown(document, { key: 'Tab', code: 'Tab' });
-    });
-
-    expect(sessionStore.getState().workspaceMode).toBe('board');
-  });
-
   it('Ctrl+] / Meta+] 押下で isRightPanelOpen がトグルされる', () => {
     const { sessionStore, wrapper } = createKeyboardHarness();
     renderHook(() => useKeyboardShortcuts(), { wrapper });

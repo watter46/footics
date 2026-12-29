@@ -30,7 +30,6 @@ export function useTacticalAnimation(options?: UseTacticalAnimationOptions) {
   const activePhase = useDocumentStore((s) =>
     selectDomainActivePhase(s.project, activePhaseId),
   );
-  const workspaceMode = useSessionStore((s) => s.workspaceMode);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
 
   const totalDurationMs = resolvePlaybackDurationMs(activePhase?.slides ?? []);
@@ -120,11 +119,9 @@ export function useTacticalAnimation(options?: UseTacticalAnimationOptions) {
         playbackStore.getState().setTimeMs(toMilliseconds(0));
       }
       playbackStore.getState().startPlayback();
-      if (workspaceMode !== 'director') {
-        startAnimationLoop();
-      }
+      startAnimationLoop();
     },
-    [playbackStore, startAnimationLoop, workspaceMode],
+    [playbackStore, startAnimationLoop],
   );
 
   const pauseAnimation = useCallback(() => {
@@ -158,12 +155,8 @@ export function useTacticalAnimation(options?: UseTacticalAnimationOptions) {
     [seekTo],
   );
 
-  // isPlaying が外部から切り替えられた場合の同期（director モード時は rAF ループを起動しない）
+  // isPlaying が外部から切り替えられた場合の同期
   useEffect(() => {
-    if (workspaceMode === 'director') {
-      stopAnimationLoop();
-      return;
-    }
     if (isPlaying && rafIdRef.current === null) {
       const currentTime = playbackStore.getState().timeMs;
       const total = totalDurationRef.current;
@@ -174,13 +167,7 @@ export function useTacticalAnimation(options?: UseTacticalAnimationOptions) {
     } else if (!isPlaying && rafIdRef.current !== null) {
       stopAnimationLoop();
     }
-  }, [
-    isPlaying,
-    playbackStore,
-    startAnimationLoop,
-    stopAnimationLoop,
-    workspaceMode,
-  ]);
+  }, [isPlaying, playbackStore, startAnimationLoop, stopAnimationLoop]);
 
   // RAII: アンマウント時のクリーンアップ
   useEffect(() => {

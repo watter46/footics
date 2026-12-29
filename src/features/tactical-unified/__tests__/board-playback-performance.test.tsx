@@ -1,10 +1,7 @@
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import React, { Profiler, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useTacticalAnimation } from '@/features/tactical-unified/hooks/use-tactical-animation';
-import { LayoutPreviewPanel } from '@/features/tactical-unified/panels/layout-preview/layout-preview-panel';
-import { CameraControlPanel } from '@/features/tactical-unified/panels/right-panel/camera-control-panel';
-import { DirectorCameraTimeline } from '@/features/tactical-unified/panels/timeline/director-camera-timeline';
 import { PlaybackControls } from '@/features/tactical-unified/panels/timeline/playback-controls';
 import { createDocumentStore } from '@/features/tactical-unified/stores/document-store';
 import { createPlaybackStore } from '@/features/tactical-unified/stores/playback-store';
@@ -114,7 +111,7 @@ function createTestProject(): DomainTacticalProject {
 }
 
 describe('board-playback-performance', () => {
-  it('case 1: board モードで playbackStore.setTimeMs を連続実行しても PlaybackControls・CameraControlPanel が再レンダーされない', async () => {
+  it('case 1: playbackStore.setTimeMs を連続実行しても PlaybackControls が再レンダーされない', async () => {
     const documentStore = createDocumentStore(createTestProject());
     const playbackStore = createPlaybackStore();
     const sessionStore = createSessionStore({
@@ -123,7 +120,6 @@ describe('board-playback-performance', () => {
     });
 
     let playbackControlsRenders = 0;
-    let cameraControlRenders = 0;
 
     render(
       <TacticalStoreProvider
@@ -141,14 +137,6 @@ describe('board-playback-performance', () => {
         >
           <PlaybackControls />
         </Profiler>
-        <Profiler
-          id="camera-control"
-          onRender={() => {
-            cameraControlRenders += 1;
-          }}
-        >
-          <CameraControlPanel />
-        </Profiler>
       </TacticalStoreProvider>,
     );
 
@@ -157,14 +145,12 @@ describe('board-playback-performance', () => {
     });
 
     const initialPlaybackRenders = playbackControlsRenders;
-    const initialCameraRenders = cameraControlRenders;
 
     act(() => {
       playbackStore.getState().startPlayback();
     });
 
     const afterStartPlaybackRenders = playbackControlsRenders;
-    const afterStartCameraRenders = cameraControlRenders;
 
     act(() => {
       playbackStore.getState().setTimeMs(100);
@@ -174,21 +160,23 @@ describe('board-playback-performance', () => {
     });
 
     expect(initialPlaybackRenders).toBeGreaterThan(0);
-    expect(initialCameraRenders).toBeGreaterThan(0);
     expect(playbackControlsRenders).toBe(afterStartPlaybackRenders);
-    expect(cameraControlRenders).toBe(afterStartCameraRenders);
   });
 
-  it('case 2: workspaceMode が director のときは playbackStore.startPlayback() しても useTacticalAnimation が rAF ループを起動しない', () => {
+  it('case 2: playbackStore.startPlayback() で useTacticalAnimation が rAF ループを起動し、再生停止で解除する', () => {
     const documentStore = createDocumentStore(createTestProject());
     const playbackStore = createPlaybackStore();
     const sessionStore = createSessionStore({
       activePhaseId: 'phase-1',
       activeSlideId: 'slide-1',
     });
-    sessionStore.getState().setWorkspaceMode('director');
 
-    const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockReturnValue(42);
+    const cafSpy = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => {});
 
     const wrapper = ({ children }: { children: ReactNode }) => (
       <TacticalStoreProvider
@@ -205,104 +193,20 @@ describe('board-playback-performance', () => {
     renderHook(() => useTacticalAnimation(), { wrapper });
 
     rafSpy.mockClear();
+    cafSpy.mockClear();
 
     act(() => {
       playbackStore.getState().startPlayback();
     });
 
-    expect(rafSpy).not.toHaveBeenCalled();
+    expect(rafSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      playbackStore.getState().pausePlayback();
+    });
+
+    expect(cafSpy).toHaveBeenCalledWith(42);
     rafSpy.mockRestore();
-  });
-
-  it('case 4: director モードで startPlayback() 後に setTimeMs を 5 回連続実行しても CameraControlPanel・DirectorCameraTimeline・LayoutPreviewPanel が再レンダーされず DOM が更新される', async () => {
-    const project = createTestProject();
-    for (const slide of project.phases[0].slides) {
-      slide.ball.visible = false;
-    }
-    const documentStore = createDocumentStore(project);
-    const playbackStore = createPlaybackStore();
-    const sessionStore = createSessionStore({
-      activePhaseId: 'phase-1',
-      activeSlideId: 'slide-1',
-    });
-    sessionStore.getState().setWorkspaceMode('director');
-
-    let cameraControlRenders = 0;
-    let directorTimelineRenders = 0;
-    let splitPreviewRenders = 0;
-
-    render(
-      <TacticalStoreProvider
-        stores={{
-          documentStore,
-          playbackStore,
-          sessionStore,
-        }}
-      >
-        <Profiler
-          id="camera-control"
-          onRender={() => {
-            cameraControlRenders += 1;
-          }}
-        >
-          <CameraControlPanel />
-        </Profiler>
-        <Profiler
-          id="director-timeline"
-          onRender={() => {
-            directorTimelineRenders += 1;
-          }}
-        >
-          <DirectorCameraTimeline />
-        </Profiler>
-        <Profiler
-          id="layout-preview"
-          onRender={() => {
-            splitPreviewRenders += 1;
-          }}
-        >
-          <LayoutPreviewPanel />
-        </Profiler>
-      </TacticalStoreProvider>,
-    );
-
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-
-    const initialCameraRenders = cameraControlRenders;
-    const initialTimelineRenders = directorTimelineRenders;
-    const initialSplitPreviewRenders = splitPreviewRenders;
-
-    act(() => {
-      playbackStore.getState().startPlayback();
-    });
-
-    const afterStartCameraRenders = cameraControlRenders;
-    const afterStartTimelineRenders = directorTimelineRenders;
-    const afterStartSplitPreviewRenders = splitPreviewRenders;
-
-    act(() => {
-      playbackStore.getState().setTimeMs(300);
-      playbackStore.getState().setTimeMs(600);
-      playbackStore.getState().setTimeMs(900);
-      playbackStore.getState().setTimeMs(1200);
-      playbackStore.getState().setTimeMs(1500);
-    });
-
-    expect(initialCameraRenders).toBeGreaterThan(0);
-    expect(initialTimelineRenders).toBeGreaterThan(0);
-    expect(initialSplitPreviewRenders).toBeGreaterThan(0);
-
-    expect(cameraControlRenders).toBe(afterStartCameraRenders);
-    expect(directorTimelineRenders).toBe(afterStartTimelineRenders);
-    expect(splitPreviewRenders).toBe(afterStartSplitPreviewRenders);
-
-    expect(screen.getByTestId('director-scrubber-time').textContent).toBe(
-      '1.5s',
-    );
-    expect(
-      (screen.getByTestId('director-scrubber-input') as HTMLInputElement).value,
-    ).toBe('1500');
+    cafSpy.mockRestore();
   });
 });

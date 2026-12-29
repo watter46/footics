@@ -1,9 +1,4 @@
-import type {
-  PanelState,
-  SelectedObject,
-  SessionUiState,
-  WorkspaceMode,
-} from './session-ui-state';
+import type { SelectedObject, SessionUiState } from './session-ui-state';
 
 export const CLEARED_SELECTION: Pick<
   SessionUiState,
@@ -12,45 +7,6 @@ export const CLEARED_SELECTION: Pick<
   selectedObjects: [],
   activeMarkerOptionTab: null,
 };
-
-export function transitionWorkspaceMode(
-  s: Pick<
-    SessionUiState,
-    'workspaceMode' | 'panels' | 'savedPanelStateBeforeDirector'
-  >,
-  targetMode: WorkspaceMode,
-): Partial<SessionUiState> {
-  if (targetMode === 'director') {
-    return {
-      workspaceMode: 'director',
-      savedPanelStateBeforeDirector: {
-        sidebarOpen: s.panels.sidebarOpen,
-        isRightPanelOpen: s.panels.isRightPanelOpen,
-      },
-      panels: {
-        ...s.panels,
-        sidebarOpen: false,
-        rightPanelTab: 'camera',
-        isRightPanelOpen: true,
-      },
-    };
-  }
-  const restored = s.savedPanelStateBeforeDirector;
-  return {
-    workspaceMode: 'board',
-    savedPanelStateBeforeDirector: null,
-    panels: {
-      ...s.panels,
-      rightPanelTab: 'formation',
-      ...(restored
-        ? {
-            sidebarOpen: restored.sidebarOpen,
-            isRightPanelOpen: restored.isRightPanelOpen,
-          }
-        : {}),
-    },
-  };
-}
 
 export function selectObjectTransition(
   s: Pick<SessionUiState, 'selectedObjects'>,
@@ -86,18 +42,5 @@ export function selectObjectsTransition(
     selectedObjects: objects,
     activeMarkerOptionTab: single?.kind === 'player' ? 'vision' : null,
     ...(single ? { isObjectOptionsOpen: true } : {}),
-  };
-}
-
-export function layoutPreviewTransition(
-  panels: PanelState,
-  open: boolean,
-): Partial<SessionUiState> {
-  return {
-    panels: {
-      ...panels,
-      layoutPreviewOpen: open,
-      ...(open ? { isRightPanelOpen: false } : {}),
-    },
   };
 }

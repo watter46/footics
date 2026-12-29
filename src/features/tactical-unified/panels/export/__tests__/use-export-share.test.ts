@@ -495,12 +495,12 @@ describe('useExportShare', () => {
     expect(body.photos).toEqual({});
   });
 
-  it('packs player photos when boardInputMode is still', async () => {
+  it('sends empty photos for lightweight studio export even when players have photo data', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         success: true,
-        shareId: 'still-mode-share',
+        shareId: 'lightweight-share',
       }),
     });
     global.fetch = fetchMock as any;
@@ -516,7 +516,6 @@ describe('useExportShare', () => {
           initialSession: {
             activePhaseId: 'phase-1',
             activeSlideId: 'slide-1',
-            boardInputMode: 'still',
           },
         },
         children,
@@ -535,8 +534,7 @@ describe('useExportShare', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, requestInit] = fetchMock.mock.calls[0];
     const body = JSON.parse(requestInit.body);
-    expect(Object.keys(body.photos).length).toBeGreaterThan(0);
-    expect(Object.values(body.photos)).toContain(dataUrl);
+    expect(body.photos).toEqual({});
   });
 
   it('auto-generates matchMeta.teams for freeboard projects without matchMeta', () => {
