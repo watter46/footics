@@ -53,7 +53,7 @@ WhoScored サイト
 
 **対応アスペクト比:** 16:9 / 9:16 / 4:5 / 1:1
 
-**エクスポート形式:** PNG (Konva `stage.toBlob()`) / MP4 / WebM (`mediabunny`) / ZIP (`fflate`)（※旧来のGIF出力は廃止）
+**エクスポート形式:** PNG (Konva `stage.toBlob()`) / ZIP (`fflate`) / Share API 経由の Studio JSON（→ Antigravity CLI 演出生成 → Colab Remotion 60fps 動画本焼き）
 
 ### 2-3. スクリーンショット系
 
@@ -78,8 +78,8 @@ WhoScored サイト
 | UC-01 | WhoScored JSON をインポートして試合データを取得する | ✅ 動作中 |
 | UC-02 | 試合のイベントタイムラインを閲覧・分析する | ✅ 動作中 |
 | UC-03 | イベント・試合にメモを記録する | ⚠️ UI改善予定 |
-| UC-04 | 戦術ボードを作成し、選手・矢印・ゾーンを配置する | ✅ 動作中（4層単一座標系［16:9固定スクリーン］、フェーズ単位の比率・境界線管理、Full/Halfフォーメーション配置、ベンチ選手顔写真マーカー、HUD、ゴースト軌道、180度反転等） |
-| UC-05 | 戦術ボードを PNG / 動画としてエクスポートする | ✅ 動作中（レイアウト画面と完全一致する boundaryBox クロップ出力、mediabunny、アスペクト比歪み解消、iPhone PWA ワイヤレス共有） |
+| UC-04 | 戦術ボードを作成し、選手・矢印・ゾーンを配置する | ✅ 動作中（単一ボードモード、4層単一座標系［16:9固定スクリーン］、ヘッダー比率・Screen ドロップダウン、デフォルト 4:5 境界線、Full/Halfフォーメーション配置、ベンチ選手顔写真マーカー、HUD、ゴースト軌道、180度反転等） |
+| UC-05 | 戦術ボードを PNG / ZIP / Share API 経由で書き出す | ✅ 動作中（boundaryBox クロップ PNG/ZIP/Copy 出力、Share API → Antigravity CLI 演出生成 → Colab Remotion 60fps 本焼き） |
 | UC-06 | 動画視聴中にスクリーンショットを撮り、軽量キャンバスで作図する | ✅ 動作中（Web戦術ボード背景自動セット連携は再設計待ち） |
 | UC-07 | 選手マスターデータを管理する | ✅ 動作中（256x256 WebP 顔写真管理、Dexie v1、シーズン引き継ぎ、ポジション保護） |
 
@@ -102,7 +102,7 @@ WhoScored サイト
 | **Lint / Format** | Biome | v2 strict |
 | **Chrome 拡張** | WXT | 独立した tsconfig / package.json |
 | **デプロイ** | Cloudflare Workers | wrangler.toml 設定済み |
-| **動画・静止画エクスポート** | mediabunny + stage.toBlob() + fflate | MP4 / WebM / PNG / ZIP（GIF廃止） |
+| **動画・静止画エクスポート** | stage.toBlob() + fflate + Share API / Remotion | PNG / ZIP / Copy + 2.5D Remotion/Colab 60fps 本焼き |
 
 ---
 

@@ -17,11 +17,6 @@ function renderTopBarCenter() {
   const project = createDefaultTacticalProject();
   const p0 = project.phases[0]!;
   const documentStore = createDocumentStore(project);
-  documentStore.getState().dispatch({
-    type: 'CHANGE_PHASE_ASPECT_RATIO',
-    phaseId: p0.id,
-    aspectRatio: '16:9',
-  });
   const stores = {
     documentStore,
     sessionStore: createSessionStore({
@@ -40,37 +35,29 @@ function renderTopBarCenter() {
   };
 }
 
-describe('TopBarCenter aspect ratio selector', () => {
-  it('renders all 4 aspect ratio options (16:9, 9:16, 4:5, 1:1)', () => {
-    renderTopBarCenter();
+describe('TopBarCenter header dropdowns and controls', () => {
+  it('displays default 4:5 on aspect ratio trigger and allows switching to 16:9, 9:16, 1:1', () => {
+    const { stores } = renderTopBarCenter();
 
-    for (const label of ['16:9', '9:16', '4:5', '1:1']) {
-      expect(radio(label)).toBeDefined();
+    const aspectTrigger = screen.getByRole('button', { name: 'ピッチ比率' });
+    expect(aspectTrigger.textContent).toContain('4:5');
+
+    for (const next of ['16:9', '9:16', '1:1'] as const) {
+      fireEvent.click(aspectTrigger);
+      fireEvent.click(screen.getByRole('menuitem', { name: next }));
+      expect(
+        stores.documentStore.getState().project.phases[0]?.aspectRatio,
+      ).toBe(next);
+      expect(aspectTrigger.textContent).toContain(next);
     }
   });
 
-  it('defaults to 16:9 as active and allows switching to 9:16, 4:5, 1:1', () => {
-    const { stores } = renderTopBarCenter();
+  it('renders Screen settings dropdown trigger', () => {
+    renderTopBarCenter();
 
-    expect(radio('16:9').getAttribute('aria-checked')).toBe('true');
-    expect(radio('9:16').getAttribute('aria-checked')).toBe('false');
-
-    fireEvent.click(radio('9:16'));
-    expect(stores.documentStore.getState().project.phases[0]?.aspectRatio).toBe(
-      '9:16',
-    );
-    expect(radio('9:16').getAttribute('aria-checked')).toBe('true');
-    expect(radio('16:9').getAttribute('aria-checked')).toBe('false');
-
-    fireEvent.click(radio('4:5'));
-    expect(stores.documentStore.getState().project.phases[0]?.aspectRatio).toBe(
-      '4:5',
-    );
-
-    fireEvent.click(radio('1:1'));
-    expect(stores.documentStore.getState().project.phases[0]?.aspectRatio).toBe(
-      '1:1',
-    );
+    const screenTrigger = screen.getByRole('button', { name: 'Screen設定' });
+    expect(screenTrigger).toBeDefined();
+    expect(screenTrigger.textContent).toContain('4:5');
   });
 
   it('allows toggling team visibility', () => {

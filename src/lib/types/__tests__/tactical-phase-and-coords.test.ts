@@ -17,7 +17,6 @@ import {
 import {
   createXBoundaryBox,
   DEFAULT_BOUNDARY_BOX_4_5,
-  DEFAULT_BOUNDARY_BOX_16_9,
   X_MEDIA_PRESETS,
 } from '@/lib/types/tactical/pitch-config';
 import { transformCoord } from '@/lib/types/tactical/primitives';
@@ -25,20 +24,18 @@ import { transformCoord } from '@/lib/types/tactical/primitives';
 describe('Phase 1: TacticalPhase & Single Coordinate System', () => {
   describe('Default creation & factory', () => {
     it('creates default project with 4:5 and default boundaryBox', () => {
-      const defaultBox = createXBoundaryBox('4:5', '4:5');
       const project = createDefaultProject('test-project');
 
       const phase = project.phases[0];
       expect(phase.aspectRatio).toBe('4:5');
-      expect(phase.boundaryBox).toEqual(defaultBox);
-      expect(phase.boundaryBox?.visible).toBe(false);
+      expect(phase.boundaryBox).toEqual(DEFAULT_BOUNDARY_BOX_4_5);
+      expect(phase.boundaryBox?.visible).toBe(true);
     });
 
     it('creates default phase with 4:5 and default boundaryBox', () => {
-      const defaultBox = createXBoundaryBox('4:5', '4:5');
       const phase = createDefaultPhase('test-phase');
       expect(phase.aspectRatio).toBe('4:5');
-      expect(phase.boundaryBox).toEqual(defaultBox);
+      expect(phase.boundaryBox).toEqual(DEFAULT_BOUNDARY_BOX_4_5);
     });
 
     it('creates default slide with 22 initial players', () => {
@@ -73,7 +70,7 @@ describe('Phase 1: TacticalPhase & Single Coordinate System', () => {
 
       const { project } = normalizeTacticalProject(legacy);
       expect(project.phases[0].aspectRatio).toBe('4:5');
-      expect(project.phases[0].boundaryBox).toEqual(DEFAULT_BOUNDARY_BOX_16_9);
+      expect(project.phases[0].boundaryBox).toEqual(DEFAULT_BOUNDARY_BOX_4_5);
     });
 
     it('falls back to slide aspectRatio and boundaryBox when phase level is missing', () => {
@@ -116,7 +113,7 @@ describe('Phase 1: TacticalPhase & Single Coordinate System', () => {
         height: 80,
         enabled: true,
         visible: true,
-        fitTarget: 'pitch',
+        fitTarget: 'canvas',
       });
     });
   });

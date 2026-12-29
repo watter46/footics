@@ -32,7 +32,15 @@ export const BASE_BOX: BoundaryBox = {
 };
 export const DEFAULT_BOUNDARY_BOX_16_9: BoundaryBox = { ...BASE_BOX };
 export const DEFAULT_BOUNDARY_BOX_9_16: BoundaryBox = { ...BASE_BOX };
-export const DEFAULT_BOUNDARY_BOX_4_5: BoundaryBox = { ...BASE_BOX };
+export const DEFAULT_BOUNDARY_BOX_4_5: BoundaryBox = {
+  x: 27.5,
+  y: 0,
+  width: 45,
+  height: 100,
+  enabled: true,
+  visible: true,
+  fitTarget: 'canvas',
+};
 export const DEFAULT_BOUNDARY_BOX_SCREENSHOT: BoundaryBox = {
   x: 2.0,
   y: 2.0,

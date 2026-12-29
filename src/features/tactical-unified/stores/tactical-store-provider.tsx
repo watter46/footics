@@ -6,6 +6,7 @@ import { createDefaultDomainPlayers } from '@/lib/tactical/domain/default-player
 import type { Milliseconds } from '@/lib/types/tactical/branded';
 import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { DomainTacticalProject } from '@/lib/types/tactical/domain-hierarchy';
+import { DEFAULT_INITIAL_BOUNDARY_BOX } from '@/lib/types/tactical/factory';
 import {
   createDocumentStore,
   type DocumentStore,
@@ -56,15 +57,7 @@ export function createDefaultTacticalProject(): DomainTacticalProject {
         id: 'default-phase-1',
         name: 'Phase 1',
         aspectRatio: '4:5',
-        boundaryBox: {
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 100,
-          enabled: true,
-          visible: false,
-          fitTarget: 'pitch',
-        },
+        boundaryBox: { ...DEFAULT_INITIAL_BOUNDARY_BOX },
         backgroundType: 'pitch',
         slides: [
           {

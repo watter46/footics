@@ -12,17 +12,9 @@ import {
   useDocumentStore,
   useSessionStore,
 } from '@/features/tactical-unified/stores/tactical-store-provider';
-import {
-  type AspectRatio,
-  isVerticalAspectRatio,
-} from '@/lib/types/tactical/primitives';
-
-const ASPECT_RATIO_OPTIONS: SegmentOption<AspectRatio>[] = [
-  { id: '16:9', label: '16:9' },
-  { id: '9:16', label: '9:16' },
-  { id: '4:5', label: '4:5' },
-  { id: '1:1', label: '1:1' },
-];
+import { isVerticalAspectRatio } from '@/lib/types/tactical/primitives';
+import { AspectRatioMenu } from './aspect-ratio-menu';
+import { ScreenSettingsMenu } from './screen-settings-menu';
 
 type Visibility = 'both' | 'home' | 'away';
 
@@ -50,13 +42,6 @@ export function TopBarCenter() {
   const awayColor = useDocumentStore((s) => s.project.awayColor.primary);
   const dispatch = useDocumentStore((s) => s.dispatch);
 
-  const setAspectRatio = (next: AspectRatio) => {
-    dispatch({
-      type: 'CHANGE_PHASE_ASPECT_RATIO',
-      phaseId: activePhaseId,
-      aspectRatio: next,
-    });
-  };
   const swapTeamSides = () => {
     dispatch({
       type: 'APPLY_SLIDE_COMMAND',
@@ -123,12 +108,8 @@ export function TopBarCenter() {
         className="whitespace-nowrap shrink-0"
       />
 
-      <SegmentedControl
-        value={aspectRatio}
-        onChange={setAspectRatio}
-        options={ASPECT_RATIO_OPTIONS}
-        className="font-mono whitespace-nowrap shrink-0"
-      />
+      <AspectRatioMenu />
+      <ScreenSettingsMenu />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import type {
 } from './domain-hierarchy';
 import {
   type BoundaryBox,
-  DEFAULT_BOUNDARY_BOX_FULL,
+  DEFAULT_BOUNDARY_BOX_4_5,
   DEFAULT_PITCH_APPEARANCE,
   DEFAULT_SCREEN_BACKGROUND,
 } from './pitch-config';
@@ -79,8 +79,7 @@ import {
 } from './formations';
 
 export const DEFAULT_INITIAL_BOUNDARY_BOX: BoundaryBox = {
-  ...DEFAULT_BOUNDARY_BOX_FULL,
-  fitTarget: 'canvas',
+  ...DEFAULT_BOUNDARY_BOX_4_5,
 };
 
 export function createDefaultInitialPlayers(

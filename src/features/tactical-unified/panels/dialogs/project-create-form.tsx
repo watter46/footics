@@ -14,7 +14,7 @@ import {
 import { normalizeTacticalProject } from '@/lib/tactical/acl/legacy-project-translator';
 import { saveTacticalProject } from '@/lib/tactical/tactical-projects-service';
 import { createDefaultProject } from '@/lib/types/tactical/factory';
-import { getDefaultBoundaryBoxForAspect } from '@/lib/types/tactical/pitch-config';
+import { createXBoundaryBox } from '@/lib/types/tactical/pitch-config';
 import type { AspectRatio } from '@/lib/types/tactical/primitives';
 import { cn } from '@/lib/utils';
 
@@ -66,7 +66,11 @@ export function ProjectCreateForm({
     setIsSubmitting(true);
     try {
       const base = createDefaultProject(crypto.randomUUID());
-      const boundaryBox = getDefaultBoundaryBoxForAspect(aspectRatio);
+      const boundaryBox = {
+        ...createXBoundaryBox(aspectRatio),
+        enabled: true,
+        visible: true,
+      };
       const proj = {
         ...base,
         title: title.trim() || '新規戦術プロジェクト',

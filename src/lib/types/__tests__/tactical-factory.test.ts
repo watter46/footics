@@ -13,12 +13,12 @@ describe('tactical factory defaults', () => {
     expect(project.version).toBe('3.0.0');
     expect(project.phases[0].aspectRatio).toBe('4:5');
     expect(project.phases[0].boundaryBox).toEqual({
-      x: 0,
+      x: 27.5,
       y: 0,
-      width: 100,
+      width: 45,
       height: 100,
       enabled: true,
-      visible: false,
+      visible: true,
       fitTarget: 'canvas',
     });
     expect(DomainTacticalProjectSchema.safeParse(project).success).toBe(true);

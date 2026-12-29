@@ -1,6 +1,7 @@
-export { BoundaryPresetMenu } from './boundary-preset-menu';
+export { AspectRatioMenu } from './aspect-ratio-menu';
 export { PRIMARY_TOOLS } from './drawing-tool-config';
 export { DrawingToolbar } from './drawing-toolbar';
+export { ScreenSettingsMenu } from './screen-settings-menu';
 export { TopBar, TopBar as TopHeader } from './top-bar';
 export { TopBarCenter } from './top-bar-center';
 export { TopBarHistory } from './top-bar-history';
