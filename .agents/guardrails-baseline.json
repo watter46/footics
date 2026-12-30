@@ -1,9 +1,5 @@
 {
-  "maxLinesOver300": {
-    "video-studio/src/tactical-25d/ai-director/apply-and-validate.ts": 1345,
-    "video-studio/src/tactical-25d/ai-director/deterministic-layout.ts": 360,
-    "video-studio/src/tactical-25d/ai-director/extract-motion.ts": 380
-  },
+  "maxLinesOver300": {},
   "explicitAny": {
     "extension/features/memo-overlay/hooks/use-match-memo-loader.ts": 1,
     "src/features/tactical-unified/hooks/animation-node-updater.ts": 3
