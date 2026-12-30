@@ -71,32 +71,6 @@ export function PitchSurface25D({
               stopOpacity={0}
             />
           </radialGradient>
-          <filter
-            id="arrow-glow-25d"
-            x="-40%"
-            y="-40%"
-            width="180%"
-            height="180%"
-          >
-            <feGaussianBlur stdDeviation="0.9" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter
-            id="manmark-glow-25d"
-            x="-40%"
-            y="-40%"
-            width="180%"
-            height="180%"
-          >
-            <feGaussianBlur stdDeviation="0.7" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
           {frameData.motionTrails.map((trail) => (
             <linearGradient
               key={`motion-trail-grad-${trail.id}`}

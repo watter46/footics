@@ -41,12 +41,27 @@ export function renderLoftedArrows(
   uiScale: number,
 ): React.JSX.Element[] {
   return loftedArrows.map((arrow) => (
-    <g
-      key={arrow.id}
-      data-lofted-arrow={arrow.id}
-      opacity={arrow.opacity}
-      filter="url(#lofted-arrow-glow-25d)"
-    >
+    <g key={arrow.id} data-lofted-arrow={arrow.id} opacity={arrow.opacity}>
+      <path
+        data-lofted-arrow-halo="true"
+        d={arrow.d}
+        fill="none"
+        stroke={palette.arrowPass}
+        strokeWidth={8.4 * uiScale}
+        strokeOpacity={0.14}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        data-lofted-arrow-halo="true"
+        d={arrow.d}
+        fill="none"
+        stroke={palette.arrowPass}
+        strokeWidth={5.4 * uiScale}
+        strokeOpacity={0.28}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       <path
         d={arrow.d}
         fill="none"
@@ -97,14 +112,17 @@ export function renderBall25D(
           ball.loftNormalized > 0.05 ? 0.55 * ball.loftNormalized : undefined
         }
       />
-      <g
-        data-ball-25d="true"
-        transform={`translate(0 ${ballCy})`}
-        filter="url(#ball-rim-glow-25d)"
-      >
+      <g data-ball-25d="true" transform={`translate(0 ${ballCy})`}>
         <clipPath id="ball-clip-25d">
           <circle cx={0} cy={0} r={r} />
         </clipPath>
+        <circle
+          data-ball-rim-halo="true"
+          cx={0}
+          cy={0}
+          r={r + 3.2 * uiScale}
+          fill="url(#ball-rim-halo-25d)"
+        />
         <circle cx={0} cy={0} r={r} fill="url(#ball-sphere-25d)" />
         <g clipPath="url(#ball-clip-25d)">
           <g

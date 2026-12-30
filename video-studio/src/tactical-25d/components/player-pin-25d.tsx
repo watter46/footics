@@ -33,6 +33,7 @@ export function renderPlayerPin(
     : palette.shadowOpacityAway;
   const stroke = isHome ? palette.homePlayerStroke : 'none';
   const strokeWidth = isHome ? 1.1 * pinScale : 0;
+  const torsoPath = `M ${-torsoHalfW} ${torsoBottom} L ${-torsoHalfW} ${torsoTop + 2 * pinScale} Q ${-torsoHalfW} ${torsoTop} 0 ${torsoTop} Q ${torsoHalfW} ${torsoTop} ${torsoHalfW} ${torsoTop + 2 * pinScale} L ${torsoHalfW} ${torsoBottom} L ${legW * 1.15} ${torsoBottom} L ${legW} 0 L ${0.5 * pinScale} 0 L 0 ${torsoBottom + 2 * pinScale} L ${-0.5 * pinScale} 0 L ${-legW} 0 L ${-legW * 1.15} ${torsoBottom} Z`;
 
   return (
     <g
@@ -87,13 +88,57 @@ export function renderPlayerPin(
       ) : null}
 
       {/* Upright silhouette pin */}
+      {isHome ? (
+        <g
+          data-home-pin-halo="true"
+          transform={`translate(0 ${1.5 * uiScale})`}
+        >
+          <path
+            d={torsoPath}
+            fill="none"
+            stroke={palette.homePlayerGlow}
+            strokeWidth={strokeWidth + 5.2 * uiScale}
+            strokeOpacity={0.22}
+            strokeLinejoin="round"
+          />
+          <circle
+            cx={0}
+            cy={headCy}
+            r={headR}
+            fill="none"
+            stroke={palette.homePlayerGlow}
+            strokeWidth={strokeWidth + 5.2 * uiScale}
+            strokeOpacity={0.22}
+            strokeLinejoin="round"
+          />
+          <path
+            d={torsoPath}
+            fill={palette.homePlayerGlow}
+            fillOpacity={0.22}
+            stroke={palette.homePlayerGlow}
+            strokeWidth={strokeWidth + 2.4 * uiScale}
+            strokeOpacity={0.42}
+            strokeLinejoin="round"
+          />
+          <circle
+            cx={0}
+            cy={headCy}
+            r={headR}
+            fill={palette.homePlayerGlow}
+            fillOpacity={0.22}
+            stroke={palette.homePlayerGlow}
+            strokeWidth={strokeWidth + 2.4 * uiScale}
+            strokeOpacity={0.42}
+            strokeLinejoin="round"
+          />
+        </g>
+      ) : null}
       <g
         opacity={teamOpacity}
-        filter={isHome ? 'url(#home-pin-shadow-25d)' : undefined}
         style={isHome ? { paintOrder: 'stroke fill' } : undefined}
       >
         <path
-          d={`M ${-torsoHalfW} ${torsoBottom} L ${-torsoHalfW} ${torsoTop + 2 * pinScale} Q ${-torsoHalfW} ${torsoTop} 0 ${torsoTop} Q ${torsoHalfW} ${torsoTop} ${torsoHalfW} ${torsoTop + 2 * pinScale} L ${torsoHalfW} ${torsoBottom} L ${legW * 1.15} ${torsoBottom} L ${legW} 0 L ${0.5 * pinScale} 0 L 0 ${torsoBottom + 2 * pinScale} L ${-0.5 * pinScale} 0 L ${-legW} 0 L ${-legW * 1.15} ${torsoBottom} Z`}
+          d={torsoPath}
           fill={fill}
           stroke={stroke}
           strokeWidth={strokeWidth}

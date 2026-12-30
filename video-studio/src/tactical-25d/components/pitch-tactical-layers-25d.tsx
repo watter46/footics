@@ -46,20 +46,30 @@ function renderManMark(
   const g = mark.geometry;
   if (g.kind === 'capsule') {
     const r = g.thickness / 2;
+    const rectProps = {
+      x: -g.length / 2,
+      y: -r,
+      width: g.length,
+      height: g.thickness,
+      rx: r,
+      ry: r,
+    };
     return (
       <g
         key={mark.id}
         opacity={mark.opacity}
         transform={`translate(${g.cx} ${g.cy}) rotate(${g.angleDeg})`}
-        filter="url(#manmark-glow-25d)"
       >
         <rect
-          x={-g.length / 2}
-          y={-r}
-          width={g.length}
-          height={g.thickness}
-          rx={r}
-          ry={r}
+          data-manmark-halo="true"
+          {...rectProps}
+          fill="none"
+          stroke={palette.manMarkStroke}
+          strokeWidth={1.65}
+          strokeOpacity={0.24}
+        />
+        <rect
+          {...rectProps}
           fill={palette.manMarkFill}
           stroke={palette.manMarkStroke}
           strokeWidth={0.55}
@@ -67,17 +77,23 @@ function renderManMark(
       </g>
     );
   }
+  const lineProps = {
+    x1: g.x1,
+    y1: g.y1,
+    x2: g.x2,
+    y2: g.y2,
+    stroke: palette.manMarkStroke,
+    strokeDasharray: '1.4 1.2',
+  };
   return (
-    <g key={mark.id} opacity={mark.opacity} filter="url(#manmark-glow-25d)">
+    <g key={mark.id} opacity={mark.opacity}>
       <line
-        x1={g.x1}
-        y1={g.y1}
-        x2={g.x2}
-        y2={g.y2}
-        stroke={palette.manMarkStroke}
-        strokeWidth={0.5}
-        strokeDasharray="1.4 1.2"
+        data-manmark-halo="true"
+        {...lineProps}
+        strokeWidth={1.5}
+        strokeOpacity={0.24}
       />
+      <line {...lineProps} strokeWidth={0.5} />
       <circle
         cx={g.x1}
         cy={g.y1}
@@ -118,14 +134,20 @@ function renderArrow(
   arrow: ResolvedArrow25D,
   palette: Tactical25DPalette,
 ): React.JSX.Element | null {
-  if (!arrow.d) return null;
-
-  if (arrow.isLofted) return null;
-
+  if (!arrow.d || arrow.isLofted) return null;
   const stroke = resolveArrowStroke(arrow.styleKind, palette);
   const strokeWidth = arrow.styleKind === 'structure_line' ? 0.5 : 0.72;
   const showHead =
     arrow.styleKind !== 'structure_line' && arrow.progress > 0.04;
+  const pathProps = {
+    d: arrow.d,
+    fill: 'none',
+    stroke,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    strokeDasharray: arrow.dashArray,
+    strokeDashoffset: arrow.dashOffset,
+  };
 
   return (
     <g
@@ -133,18 +155,22 @@ function renderArrow(
       data-arrow-kind={arrow.styleKind}
       data-flow-dash={arrow.flowDash ? 'true' : undefined}
       opacity={arrow.opacity}
-      filter={arrow.useGlow ? 'url(#arrow-glow-25d)' : undefined}
     >
-      <path
-        d={arrow.d}
-        fill="none"
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray={arrow.dashArray}
-        strokeDashoffset={arrow.dashOffset}
-      />
+      {arrow.useGlow
+        ? [
+            { width: strokeWidth * 3.4, opacity: 0.14 },
+            { width: strokeWidth * 2.0, opacity: 0.28 },
+          ].map((halo) => (
+            <path
+              key={halo.opacity}
+              data-arrow-halo="true"
+              {...pathProps}
+              strokeWidth={halo.width}
+              strokeOpacity={halo.opacity}
+            />
+          ))
+        : null}
+      <path {...pathProps} strokeWidth={strokeWidth} />
       {showHead ? (
         <polygon
           points="0,-1.8 1.35,1.2 -1.35,1.2"

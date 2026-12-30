@@ -373,4 +373,87 @@ describe('PitchSurface25D', () => {
     expect(html).toContain('data-motion-trail="h1"');
     expect(html).not.toContain('<polygon');
   });
+
+  it('renders lightweight halo layers instead of SVG blur filters for glowing arrows and man-marks', () => {
+    const phase = makePhase([
+      {
+        id: 'arr-glow',
+        annotationType: 'arrow',
+        arrowType: 'pass',
+        curveType: 'straight',
+        points: [
+          { x: clampToScreenNorm(20), y: clampToScreenNorm(30) },
+          { x: clampToScreenNorm(60), y: clampToScreenNorm(30) },
+        ],
+        color: '#F8FAFC',
+        strokeWidth: 3,
+        dashArray: [],
+        startMarker: 'none',
+        endMarker: 'arrow',
+      },
+    ]);
+
+    const baseFrame = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 2,
+      width: 1080,
+      height: 1920,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
+    });
+
+    const frameData = {
+      ...baseFrame,
+      arrows: baseFrame.arrows.map((arrow) => ({ ...arrow, useGlow: true })),
+      manMarks: [
+        {
+          id: 'mm-capsule',
+          opacity: 1,
+          geometry: {
+            kind: 'capsule' as const,
+            cx: 40,
+            cy: 50,
+            length: 12,
+            thickness: 4,
+            angleDeg: 0,
+          },
+        },
+        {
+          id: 'mm-link',
+          opacity: 1,
+          geometry: {
+            kind: 'link' as const,
+            x1: 25,
+            y1: 65,
+            x2: 45,
+            y2: 65,
+            dotRadius: 1.2,
+          },
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      <PitchSurface25D
+        frameData={frameData}
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        brand={TEST_BRAND}
+        fontFamily="sans-serif"
+      />,
+    );
+
+    expect(html).not.toContain('feGaussianBlur');
+    expect(html).not.toContain('arrow-glow-25d');
+    expect(html).not.toContain('manmark-glow-25d');
+
+    const arrowHaloCount = (html.match(/data-arrow-halo="true"/g) ?? []).length;
+    expect(arrowHaloCount).toBe(2);
+
+    const manMarkHaloCount = (html.match(/data-manmark-halo="true"/g) ?? [])
+      .length;
+    expect(manMarkHaloCount).toBe(2);
+  });
 });

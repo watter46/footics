@@ -136,34 +136,6 @@ export function ProjectedOverlay25D({
       }}
     >
       <defs>
-        <filter
-          id="home-pin-shadow-25d"
-          x="-60%"
-          y="-60%"
-          width="220%"
-          height="220%"
-        >
-          <feDropShadow
-            dx={0}
-            dy={1.5}
-            stdDeviation={2.6}
-            floodColor={palette.homePlayerGlow}
-            floodOpacity={0.9}
-          />
-        </filter>
-        <filter
-          id="lofted-arrow-glow-25d"
-          x="-20%"
-          y="-20%"
-          width="140%"
-          height="140%"
-        >
-          <feGaussianBlur stdDeviation={2.2} result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
         <radialGradient id="focus-spotlight-25d" cx="50%" cy="50%" r="50%">
           <stop
             offset="0%"
@@ -181,21 +153,11 @@ export function ProjectedOverlay25D({
           <stop offset="58%" stopColor="#F1F5F9" />
           <stop offset="100%" stopColor="#CBD5E1" />
         </radialGradient>
-        <filter
-          id="ball-rim-glow-25d"
-          x="-60%"
-          y="-60%"
-          width="220%"
-          height="220%"
-        >
-          <feDropShadow
-            dx={0}
-            dy={0}
-            stdDeviation={1.8}
-            floodColor="#FFFFFF"
-            floodOpacity={0.55}
-          />
-        </filter>
+        <radialGradient id="ball-rim-halo-25d" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.55} />
+          <stop offset="68%" stopColor="#FFFFFF" stopOpacity={0.32} />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+        </radialGradient>
       </defs>
 
       {/* 1. Players sorted by screenY ascending */}

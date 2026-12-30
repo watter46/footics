@@ -407,7 +407,7 @@ describe('ProjectedOverlay25D', () => {
     expect(html).toContain('data-lofted-arrow="a-loft"');
     expect(html).toContain('stroke="#F8FAFC"');
     expect(html).toContain('<polygon');
-    expect(html).toContain('url(#lofted-arrow-glow-25d)');
+    expect(html).toContain('data-lofted-arrow-halo="true"');
   });
 
   it('hides lofted arrow head polygon when progress is <= 0.04', () => {
@@ -600,5 +600,79 @@ describe('ProjectedOverlay25D', () => {
     );
     expect(connectorMatch).not.toBeNull();
     expect(connectorMatch?.[0]).toContain('stroke="#CBD5E1"');
+  });
+
+  it('replaces SVG blur/drop-shadow filters with lightweight halos for home pin, lofted arrow, and ball', () => {
+    const html = renderToStaticMarkup(
+      <ProjectedOverlay25D
+        palette={BLUE_CHARCOAL_V2_PALETTE}
+        frameData={createBaseFrame({
+          players: [
+            {
+              id: 'home-1',
+              team: 'home',
+              shirtNo: '10',
+              pitchX: 40,
+              pitchY: 50,
+              screenX: 700,
+              screenY: 540,
+              depthScale: 1,
+              highlightRing: false,
+              opacity: 1,
+            },
+            {
+              id: 'away-1',
+              team: 'away',
+              shirtNo: '4',
+              pitchX: 60,
+              pitchY: 50,
+              screenX: 1100,
+              screenY: 540,
+              depthScale: 1,
+              highlightRing: false,
+              opacity: 1,
+            },
+          ],
+          loftedArrows: [
+            {
+              id: 'a-loft-halo',
+              d: 'M 700 540 L 900 420 L 1100 540',
+              startX: 700,
+              startY: 540,
+              headX: 1100,
+              headY: 540,
+              headAngleDeg: 18,
+              progress: 0.7,
+              opacity: 1,
+            },
+          ],
+          ball: {
+            pitchX: 50,
+            pitchY: 50,
+            screenX: 900,
+            screenY: 540,
+            depthScale: 1,
+            sizeScale: 1,
+            loftHeightPx: 40,
+            loftNormalized: 0.8,
+            spinAngleDeg: 36,
+          },
+        })}
+      />,
+    );
+
+    expect(html).not.toContain('feGaussianBlur');
+    expect(html).not.toContain('feDropShadow');
+    expect(html).not.toContain('home-pin-shadow-25d');
+    expect(html).not.toContain('lofted-arrow-glow-25d');
+    expect(html).not.toContain('ball-rim-glow-25d');
+
+    expect(html).toContain('url(#ball-rim-halo-25d)');
+    expect(html).toContain('data-ball-rim-halo="true"');
+    expect(html).toContain('data-lofted-arrow-halo="true"');
+
+    const homePinHaloCount = (html.match(/data-home-pin-halo="true"/g) ?? [])
+      .length;
+    expect(homePinHaloCount).toBe(1);
   });
 });
