@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
-import platform
-import subprocess
 import time
 from collections import deque
 from collections.abc import Iterator, Sequence
@@ -13,80 +10,26 @@ from pathlib import Path
 from typing import Any
 
 from render_lib.io_and_notify import JST, redact_secrets, run_rclone, sanitize_filename
+from render_lib.runtime_info import collect_git_commit, collect_runtime_info, get_node_version
 
 PHASE_KEYS: tuple[str, ...] = (
     'rclone_setup', 'input_fetch', 'env_node', 'env_npm',
-    'env_browser', 'render', 'upload', 'preview',
+    'env_browser', 'bundle', 'render', 'upload', 'preview',
+)
+CACHE_HIT_KEYS: tuple[str, ...] = (
+    'rclone_skipped', 'env_npm_skipped',
+    'env_browser_skipped', 'bundle_cache_hit',
 )
 
-
-def _read_ram_gb() -> float | None:
-    try:
-        meminfo = Path('/proc/meminfo').read_text(encoding='utf-8')
-        for line in meminfo.splitlines():
-            if line.startswith('MemTotal:'):
-                parts = line.split()
-                kb = int(parts[1])
-                return round(kb / (1024 * 1024), 1)
-    except Exception:
-        return None
-    return None
-
-
-def _read_gpu_name() -> str | None:
-    try:
-        res = subprocess.run(
-            ['nvidia-smi', '--query-gpu=name', '--format=csv,noheader'],
-            text=True,
-            capture_output=True,
-            timeout=5,
-        )
-        if res.returncode == 0 and res.stdout.strip():
-            return res.stdout.strip().splitlines()[0].strip()
-    except Exception:
-        return None
-    return None
-
-
-def collect_runtime_info() -> dict[str, Any]:
-    try:
-        cpu_count = os.cpu_count()
-    except Exception:
-        cpu_count = None
-    try:
-        py_ver = platform.python_version()
-    except Exception:
-        py_ver = None
-    return {
-        'cpu_count': cpu_count,
-        'ram_gb': _read_ram_gb(),
-        'gpu_name': _read_gpu_name(),
-        'python_version': py_ver,
-        'node_version': None,
-    }
-
-
-def collect_git_commit(repo_dir: str | Path) -> str | None:
-    try:
-        res = subprocess.run(
-            ['git', '-C', str(repo_dir), 'rev-parse', '--short', 'HEAD'],
-            text=True, capture_output=True, timeout=5,
-        )
-        if res.returncode == 0 and res.stdout.strip():
-            return res.stdout.strip()
-    except Exception:
-        return None
-    return None
-
-
-def get_node_version() -> str | None:
-    try:
-        res = subprocess.run(['node', '-v'], text=True, capture_output=True, timeout=5)
-        if res.returncode == 0 and res.stdout.strip():
-            return res.stdout.strip()
-    except Exception:
-        return None
-    return None
+__all__ = [
+    'CACHE_HIT_KEYS',
+    'PHASE_KEYS',
+    'RunLogger',
+    'collect_git_commit',
+    'collect_runtime_info',
+    'get_node_version',
+    'redact_nested',
+]
 
 
 def redact_nested(value: Any, secrets: Sequence[str]) -> Any:
@@ -105,11 +48,17 @@ class RunLogger:
     def __init__(
         self, *, input_source: str, share_id: str,
         image_format: str, crf: int, repo_dir: str | Path,
+        jpeg_quality: int = 92, x264_preset: str = 'fast',
+        concurrency: int | None = None, auto_disconnect: bool = False,
     ) -> None:
         self.input_source = input_source
         self.share_id = share_id
         self.image_format = image_format
         self.crf = crf
+        self.jpeg_quality = jpeg_quality
+        self.x264_preset = x264_preset
+        self.concurrency = concurrency
+        self.auto_disconnect = auto_disconnect
         self.repo_dir = Path(repo_dir)
 
         self.started_dt = datetime.now(JST)
@@ -122,11 +71,19 @@ class RunLogger:
         self.failed_phase: str | None = None
 
         self.phases_sec: dict[str, float | None] = {k: None for k in PHASE_KEYS}
+        self.cache_hits: dict[str, bool] = {k: False for k in CACHE_HIT_KEYS}
         self._output_tail: deque[str] = deque(maxlen=300)
         self._secrets: list[str] = []
 
         self.runtime = collect_runtime_info()
         self.git_commit = collect_git_commit(self.repo_dir)
+
+    def set_cache_hit(self, key: str, value: bool) -> None:
+        self.cache_hits[key] = bool(value)
+
+    def set_all_cache_hits_true(self) -> None:
+        for key in CACHE_HIT_KEYS:
+            self.cache_hits[key] = True
 
     def set_secrets(self, secrets: Sequence[str]) -> None:
         self._secrets = [s for s in secrets if s]
@@ -166,7 +123,7 @@ class RunLogger:
     def _safe_title(self) -> str:
         return sanitize_filename(self.title) if self.title else 'unknown'
 
-    def print_summary(self, status: str) -> None:
+    def print_summary(self, status: str, *, render_fps: float | None = None) -> None:
         total = time.monotonic() - self.started_mono
         cpu = self.runtime.get('cpu_count')
         ram = self.runtime.get('ram_gb')
@@ -179,6 +136,8 @@ class RunLogger:
             val = self.phases_sec.get(key)
             val_str = f'{val:.1f}s' if val is not None else '-'
             print(f'  {key:<13}: {val_str}')
+        if render_fps is not None:
+            print(f'  render_fps   : {render_fps:.2f} fps')
 
     def build_payload(
         self,
@@ -205,8 +164,13 @@ class RunLogger:
                 'title': self.title,
                 'resolution': self.resolution,
                 'image_format': self.image_format,
+                'jpeg_quality': self.jpeg_quality,
                 'crf': self.crf,
+                'x264_preset': self.x264_preset,
+                'concurrency': self.concurrency,
+                'auto_disconnect': self.auto_disconnect,
             },
+            'cache_hits': dict(self.cache_hits),
             'phases_sec': dict(self.phases_sec),
             'output': output,
             'error': error,

@@ -182,20 +182,6 @@ def notify_browser(title: str, body: str, is_error: bool = False) -> None:
     _display_ipython(Javascript(js))
 
 
-def ensure_rclone() -> None:
-    if shutil.which('rclone') is not None:
-        return
-    print('Installing rclone...')
-    for cmd in (
-        ['apt-get', 'update', '-qq'],
-        ['apt-get', 'install', '-y', '-qq', 'rclone'],
-    ):
-        res = subprocess.run(cmd, text=True, capture_output=True)
-        if res.returncode != 0:
-            detail = (res.stderr or res.stdout or '').strip()[:300]
-            raise RuntimeError(f"rclone の導入に失敗しました ({' '.join(cmd)}): {detail}")
-
-
 def run_rclone(
     args: Sequence[str],
     rclone_env: dict[str, str],

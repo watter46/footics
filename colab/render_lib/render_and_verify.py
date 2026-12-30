@@ -3,10 +3,16 @@ from __future__ import annotations
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import TypedDict
 
+from render_lib.cache_and_opt import (
+    ensure_browser_cached,
+    ensure_bundle_cached,
+    ensure_npm_cached,
+)
 from render_lib.io_and_notify import _display_ipython, run_rclone
-from render_lib.run_logger import RunLogger, get_node_version
+from render_lib.run_logger import RunLogger
+from render_lib.runtime_info import get_node_version
 
 
 class VideoProbeInfo(TypedDict):
@@ -18,7 +24,7 @@ class VideoProbeInfo(TypedDict):
     pix_fmt: str | None
 
 
-def parse_ffprobe_stream(probe_out: str) -> dict[str, Any]:
+def parse_ffprobe_stream(probe_out: str) -> VideoProbeInfo:
     raw: dict[str, str] = {}
     for line in probe_out.splitlines():
         if '=' not in line:
@@ -34,7 +40,16 @@ def parse_ffprobe_stream(probe_out: str) -> dict[str, Any]:
         except ValueError:
             return None
 
+    def _to_float(val: str | None) -> float:
+        if not val:
+            return 0.0
+        try:
+            return float(val)
+        except ValueError:
+            return 0.0
+
     return {
+        'duration_sec': _to_float(raw.get('duration')),
         'codec': raw.get('codec_name') or None,
         'pix_fmt': raw.get('pix_fmt') or None,
         'width': _to_int(raw.get('width')),
@@ -70,7 +85,9 @@ def _run_logged(
         )
 
 
-def ensure_render_environment(studio_dir: Path, logger: RunLogger) -> str | None:
+def ensure_render_environment(
+    repo_dir: Path, studio_dir: Path, logger: RunLogger
+) -> tuple[str | None, Path]:
     with logger.phase('env_node'):
         if _get_node_major() < 22:
             setup_res = subprocess.run(
@@ -96,34 +113,43 @@ def ensure_render_environment(studio_dir: Path, logger: RunLogger) -> str | None
         node_ver = get_node_version()
         logger.set_node_version(node_ver)
 
+    def _run_cmd(cmd: Sequence[str], cwd: str) -> None:
+        _run_logged(cmd, logger=logger, cwd=cwd)
+
     with logger.phase('env_npm'):
-        _run_logged(['npm', 'ci'], logger=logger, cwd=str(studio_dir))
+        npm_skipped = ensure_npm_cached(studio_dir, _run_cmd)
+        logger.set_cache_hit('env_npm_skipped', npm_skipped)
 
     with logger.phase('env_browser'):
-        _run_logged(
-            ['npx', 'remotion', 'browser', 'ensure'],
-            logger=logger,
-            cwd=str(studio_dir),
-        )
+        browser_skipped = ensure_browser_cached(studio_dir, _run_cmd)
+        logger.set_cache_hit('env_browser_skipped', browser_skipped)
+
+    with logger.phase('bundle'):
+        bundle_dir, bundle_hit = ensure_bundle_cached(repo_dir, studio_dir, _run_cmd)
+        logger.set_cache_hit('bundle_cache_hit', bundle_hit)
 
     print('Environment ready.')
-    return node_ver
+    return node_ver, bundle_dir
 
 
 def render_mp4(
     *,
     studio_dir: Path,
+    entry_point: Path,
     props_path: Path,
     local_mp4: Path,
     image_format: str,
+    jpeg_quality: int,
     crf: int,
+    x264_preset: str,
+    concurrency: int,
     logger: RunLogger,
 ) -> None:
     cmd = [
         'npx',
         'remotion',
         'render',
-        'src/index.ts',
+        str(entry_point),
         'TacticalBoard',
         str(local_mp4),
         f'--props={props_path}',
@@ -131,7 +157,11 @@ def render_mp4(
         '--pixel-format=yuv420p',
         f'--image-format={image_format}',
         f'--crf={crf}',
+        f'--x264-preset={x264_preset}',
+        f'--concurrency={concurrency}',
     ]
+    if image_format == 'jpeg':
+        cmd.append(f'--jpeg-quality={jpeg_quality}')
     proc = subprocess.Popen(
         cmd,
         cwd=str(studio_dir),
@@ -190,7 +220,7 @@ def inspect_and_preview(
         '-select_streams',
         'v:0',
         '-show_entries',
-        'stream=codec_name,pix_fmt,width,height,r_frame_rate,duration',
+        'stream=codec_name,pix_fmt,width,height,r_frame_rate:format=duration',
         '-of',
         'default=noprint_wrappers=1',
         str(local_mp4),
@@ -199,18 +229,7 @@ def inspect_and_preview(
     print(probe_out)
     logger.append_output(probe_out)
     meta = parse_ffprobe_stream(probe_out)
-
-    dur_cmd = [
-        'ffprobe',
-        '-v',
-        'error',
-        '-show_entries',
-        'format=duration',
-        '-of',
-        'default=noprint_wrappers=1:nokey=1',
-        str(local_mp4),
-    ]
-    duration = float(subprocess.check_output(dur_cmd, text=True).strip())
+    duration = meta['duration_sec']
     timestamps = [
         ('start', 0.0),
         ('mid', duration * 0.5),
