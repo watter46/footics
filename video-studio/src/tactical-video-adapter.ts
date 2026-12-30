@@ -111,7 +111,7 @@ function resolveVideoPreset(candidate?: VideoRenderPresetConfig): {
   readonly autoSlideLabelCard: boolean;
 } {
   return {
-    renderMode: candidate?.renderMode ?? 'classic_2d',
+    renderMode: candidate?.renderMode ?? 'tactical_25d',
     visualTheme: candidate?.theme ?? 'blue_charcoal_v2',
     cameraPreset: candidate?.cameraPreset ?? 'auto_cinematic',
     brand: resolveVideoBrand(candidate?.brand),
@@ -249,13 +249,9 @@ function resolveDimensionsForMode(
   renderBaseHeight: number;
 } {
   if (renderMode === 'tactical_25d' && boundaryBox === null) {
-    const native = TACTICAL_25D_NATIVE_DIMENSIONS[aspectRatio][resolution];
-    return {
-      width: native.width,
-      height: native.height,
-      renderBaseWidth: native.width,
-      renderBaseHeight: native.height,
-    };
+    const { width, height } =
+      TACTICAL_25D_NATIVE_DIMENSIONS[aspectRatio][resolution];
+    return { width, height, renderBaseWidth: width, renderBaseHeight: height };
   }
   return resolveDimensions(resolution, boundaryBox);
 }
@@ -272,7 +268,10 @@ export function resolveTacticalVideoMetadata(
     }
     const resolution: VideoExportResolution = payload.resolution ?? '1080p';
     const fps: 30 | 60 = payload.exportFps ?? VIDEO_FPS;
-    const rawBox = phase.boundaryBox ?? payload.boundaryBox ?? null;
+    const rawBox =
+      payload.boundaryBox === undefined
+        ? phase.boundaryBox
+        : payload.boundaryBox;
     const boundaryBox =
       rawBox && isBoundaryCropActive(rawBox) && rawBox.enabled !== false
         ? rawBox

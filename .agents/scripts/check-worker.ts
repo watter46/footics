@@ -94,7 +94,7 @@ try {
   const normFiles = files.map((f) => normalizeRepoPath(f));
   const tsCheckTargets = normFiles.filter(
     (f) =>
-      /^(src|tests|extension)\//.test(f) &&
+      /^(src|tests|extension|video-studio)\//.test(f) &&
       /\.(ts|tsx)$/.test(f) &&
       !f.endsWith('.d.ts'),
   );
@@ -106,7 +106,7 @@ try {
   // 3. Scoped Tests (Vitest for app/extension, Bun Test for .agents/scripts)
   const testFiles = normFiles.filter((f) => /\.(test|spec)\.[tj]sx?$/.test(f));
   const vitestFiles = testFiles.filter((f) =>
-    /^(src|tests|extension)\//.test(f),
+    /^(src|tests|extension|video-studio)\//.test(f),
   );
   const bunTestFiles = testFiles.filter((f) => /^(\.agents|scripts)\//.test(f));
 

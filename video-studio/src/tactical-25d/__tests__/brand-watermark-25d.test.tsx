@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
 import type { ResolvedVideoBrandMark } from '../../tactical-video-adapter';
 import { PitchSurface25D } from '../PitchSurface25D';
@@ -10,22 +11,29 @@ function createMinimalPhase(): DomainTacticalPhase {
   return {
     id: 'phase-brand-watermark',
     name: 'Brand Watermark Test',
-    order: 0,
     aspectRatio: '16:9',
-    orientation: 'horizontal',
+    boundaryBox: { x: 0, y: 0, width: 100, height: 100, enabled: true },
+    backgroundType: 'pitch',
     slides: [
       {
         id: 'slide-1',
-        name: 'Slide 1',
-        durationMs: 2000,
+        index: 0,
+        label: 'Slide 1',
         players: [],
-        annotations: [],
+        arrows: [],
         zones: [],
-        callouts: [],
-        ball: { x: 0.5, y: 0.5, z: 0 },
+        texts: [],
+        ball: {
+          x: clampToScreenNorm(50),
+          y: clampToScreenNorm(50),
+          visible: true,
+        },
+        transitionDurationMs: 0,
+        pauseMs: 1000,
+        easing: 'ease-in-out',
       },
     ],
-  } as unknown as DomainTacticalPhase;
+  };
 }
 
 function renderPitch(brand: ResolvedVideoBrandMark): string {

@@ -249,14 +249,20 @@ function convertArrowPatch(
     };
   }
 
+  const b = sourceScene?.ball;
+  const traj =
+    b && typeof b === 'object' && 'trajectory' in b ? b.trajectory : null;
+  const lofted = Boolean(
+    traj &&
+      typeof traj === 'object' &&
+      'lofted' in traj &&
+      traj.lofted === true,
+  );
   const resolvedLofted =
-    arrow.lofted !== undefined
-      ? arrow.lofted
-      : arrow.kind === 'pass' &&
-          arrow.inheritTrajectory !== false &&
-          sourceScene?.ball?.trajectory?.lofted === true
-        ? true
-        : undefined;
+    arrow.lofted ??
+    (arrow.kind === 'pass' && arrow.inheritTrajectory !== false && lofted
+      ? true
+      : undefined);
 
   return {
     id: arrow.id,
@@ -1005,26 +1011,22 @@ export function applyAndValidateAi25DPatch(
     const baseEntryOverride = nextOverlayOverrides?.slideOverrides?.[sceneId];
     const mergedEntry: Tactical25DBeatDisplayOverride = {
       ...baseEntryOverride,
-      ...(entry.showFocusBadge !== undefined
-        ? { showFocusBadge: entry.showFocusBadge }
-        : {}),
-      ...(entry.focusBadgeMode !== undefined
-        ? { focusBadgeMode: entry.focusBadgeMode }
-        : {}),
-      ...(entry.focusBadgeBehavior !== undefined
-        ? { focusBadgeBehavior: entry.focusBadgeBehavior }
-        : {}),
-      ...(entry.dimOthersOpacity !== undefined
-        ? { dimOthersOpacity: entry.dimOthersOpacity }
-        : {}),
-      ...(entry.motionTrail !== undefined
-        ? { motionTrail: entry.motionTrail }
-        : {}),
-      ...(entry.motionTrailFadeAfterMove !== undefined
-        ? { motionTrailFadeAfterMove: entry.motionTrailFadeAfterMove }
-        : {}),
+      ...Object.fromEntries(
+        (
+          [
+            'showFocusBadge',
+            'focusBadgeMode',
+            'focusBadgeBehavior',
+            'dimOthersOpacity',
+            'motionTrail',
+            'motionTrailFadeAfterMove',
+          ] as const
+        )
+          .filter((k) => entry[k] !== undefined)
+          .map((k) => [k, entry[k]]),
+      ),
       ...(entry.labeledPlayerIds !== undefined
-        ? { labeledPlayerIds: entry.labeledPlayerIds }
+        ? { labeledPlayerIds: [...entry.labeledPlayerIds] }
         : {}),
     };
     if (!collectedSlideOverrides) {
@@ -1276,10 +1278,7 @@ export function applyAndValidateAi25DPatch(
                 cameraPreset,
                 cameraOverrides: nextOverlayOverrides?.camera,
               })
-            : {
-                screenX: c.screenX ?? 0.5,
-                screenY: c.screenY ?? 0.18,
-              };
+            : { screenX: c.screenX ?? 0.5, screenY: c.screenY ?? 0.18 };
           return convertCalloutPatch(c, aspectRatio, pos);
         });
 
@@ -1316,11 +1315,7 @@ export function applyAndValidateAi25DPatch(
   try {
     bundle = sharePayloadToNormalizedProject(finalPayload);
   } catch (err) {
-    return {
-      ok: false,
-      errors: formatNormalizeError(err),
-      pinWarnings: [],
-    };
+    return { ok: false, errors: formatNormalizeError(err), pinWarnings: [] };
   }
   const phase = bundle.project.phases[0];
   const dims = resolveCanvasDims(finalPayload.aspectRatio);

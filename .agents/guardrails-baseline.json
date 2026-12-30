@@ -13,8 +13,7 @@
   },
   "explicitAny": {
     "extension/features/memo-overlay/hooks/use-match-memo-loader.ts": 1,
-    "src/features/tactical-unified/hooks/animation-node-updater.ts": 3,
-    "video-studio/src/Root.tsx": 2
+    "src/features/tactical-unified/hooks/animation-node-updater.ts": 3
   },
   "reactFc": [
     "extension/features/canvas/components/QuickAnnotationCanvas.tsx"
@@ -180,7 +179,6 @@
     "src/features/teams/components/TeamSquadClient.tsx",
     "video-studio/src/Root.tsx",
     "video-studio/src/TacticalBoard25DComposition.tsx",
-    "video-studio/src/TacticalBoardComposition.tsx",
     "video-studio/src/tactical-25d/CalloutCards25D.tsx",
     "video-studio/src/tactical-25d/PitchSurface25D.tsx",
     "video-studio/src/tactical-25d/ProjectedOverlay25D.tsx"

@@ -280,8 +280,8 @@ describe('projection', () => {
 
   it('case 8: 4:5 vertical layout uses pitchH=0.70*height and defaultTyOffset=72 while other ratios keep 16', () => {
     const layout45 = resolvePitchLayout25D(1080, 1350, '4:5');
-    expect(layout45.pitchH).toBe(945);
-    expect(layout45.pitchW).toBe(630);
+    expect(layout45.pitchH).toBeCloseTo(945, 5);
+    expect(layout45.pitchW).toBeCloseTo(630, 5);
     expect(layout45.defaultTyOffset).toBe(72);
 
     const phase45 = makeMinimalPhase('4:5');

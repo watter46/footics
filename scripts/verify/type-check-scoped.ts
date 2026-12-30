@@ -61,6 +61,17 @@ function checkExtension(extFiles: string[]): void {
   });
 }
 
+function checkVideoStudio(videoStudioFiles: string[]): void {
+  if (videoStudioFiles.length === 0) return;
+  console.log(
+    `TypeScript (VideoStudio): Checking ${videoStudioFiles.length} file(s)...`,
+  );
+  execSync(
+    './video-studio/node_modules/.bin/tsc --noEmit --pretty false -p video-studio/tsconfig.json',
+    { stdio: 'inherit' },
+  );
+}
+
 function checkProjectWide(): void {
   console.log(
     'TypeScript: Checking project-wide ripple effects (incremental)...',
@@ -95,9 +106,12 @@ export function runScopedTypeCheck(
     (f) =>
       (f.startsWith('src/') || f.startsWith('tests/')) &&
       !f.startsWith('extension/') &&
-      !f.startsWith('video-canvas/'),
+      !f.startsWith('video-studio/'),
   );
   const extFiles = targetFiles.filter((f) => f.startsWith('extension/'));
+  const videoStudioFiles = targetFiles.filter((f) =>
+    f.startsWith('video-studio/'),
+  );
 
   if (rootFiles.length > 0) {
     checkRoot(rootFiles);
@@ -108,9 +122,18 @@ export function runScopedTypeCheck(
   if (extFiles.length > 0) {
     checkExtension(extFiles);
   }
+  if (videoStudioFiles.length > 0) {
+    checkVideoStudio(videoStudioFiles);
+  }
 
-  if (rootFiles.length === 0 && extFiles.length === 0) {
-    console.log('TypeScript: No app or extension TypeScript files to check.');
+  if (
+    rootFiles.length === 0 &&
+    extFiles.length === 0 &&
+    videoStudioFiles.length === 0
+  ) {
+    console.log(
+      'TypeScript: No app, extension, or video-studio TypeScript files to check.',
+    );
   }
 }
 

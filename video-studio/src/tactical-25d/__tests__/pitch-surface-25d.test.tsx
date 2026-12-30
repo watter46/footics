@@ -37,7 +37,6 @@ function makePlayer(
 
 function makePhase(
   arrows: DomainTacticalPhase['slides'][number]['arrows'],
-  manMarks: DomainTacticalPhase['slides'][number]['manMarks'],
 ): DomainTacticalPhase {
   return {
     id: 'phase-test',
@@ -57,16 +56,15 @@ function makePhase(
         ],
         arrows,
         zones: [],
-        manMarks,
-        lines: [],
         texts: [],
         ball: {
           x: clampToScreenNorm(30),
           y: clampToScreenNorm(40),
           visible: true,
         },
-        durationMs: 2000,
         transitionDurationMs: 0,
+        pauseMs: 1000,
+        easing: 'ease-in-out',
       },
     ],
   };
@@ -75,78 +73,71 @@ function makePhase(
 const TEST_BRAND = {
   prefix: 'FOOT',
   rest: 'ICS',
+  visible: true,
+  showCornerLogo: false,
   showPitchWatermark: false,
 } as const;
 
 describe('PitchSurface25D', () => {
   it('renders semantic colors for pass, move, dribble arrows and man-marks', () => {
-    const phase = makePhase(
-      [
-        {
-          id: 'arr-pass',
-          annotationType: 'arrow',
-          arrowType: 'pass',
-          curveType: 'straight',
-          points: [
-            { x: clampToScreenNorm(20), y: clampToScreenNorm(30) },
-            { x: clampToScreenNorm(50), y: clampToScreenNorm(30) },
-          ],
-          color: '#ffffff',
-          strokeWidth: 3,
-          dashArray: [],
-          startMarker: 'none',
-          endMarker: 'arrow',
-        },
-        {
-          id: 'arr-move',
-          annotationType: 'arrow',
-          arrowType: 'move',
-          curveType: 'straight',
-          points: [
-            { x: clampToScreenNorm(20), y: clampToScreenNorm(50) },
-            { x: clampToScreenNorm(50), y: clampToScreenNorm(50) },
-          ],
-          color: '#ffffff',
-          strokeWidth: 3,
-          dashArray: [4, 4],
-          startMarker: 'none',
-          endMarker: 'arrow',
-        },
-        {
-          id: 'arr-dribble',
-          annotationType: 'arrow',
-          arrowType: 'dribble',
-          curveType: 'wavy',
-          points: [
-            { x: clampToScreenNorm(20), y: clampToScreenNorm(70) },
-            { x: clampToScreenNorm(50), y: clampToScreenNorm(70) },
-          ],
-          color: '#ffffff',
-          strokeWidth: 3,
-          dashArray: [],
-          startMarker: 'none',
-          endMarker: 'arrow',
-        },
-      ],
-      [
-        {
-          id: 'mm-1',
-          annotationType: 'man_mark',
-          player1Id: 'h1',
-          player2Id: 'a1',
-          color: '#ffffff',
-          lineStyle: 'solid',
-          opacity: 1,
-        },
-      ],
-    );
+    const phase = makePhase([
+      {
+        id: 'arr-pass',
+        annotationType: 'arrow',
+        arrowType: 'pass',
+        curveType: 'straight',
+        points: [
+          { x: clampToScreenNorm(20), y: clampToScreenNorm(30) },
+          { x: clampToScreenNorm(50), y: clampToScreenNorm(30) },
+        ],
+        color: '#ffffff',
+        strokeWidth: 3,
+        dashArray: [],
+        startMarker: 'none',
+        endMarker: 'arrow',
+      },
+      {
+        id: 'arr-move',
+        annotationType: 'arrow',
+        arrowType: 'move',
+        curveType: 'straight',
+        points: [
+          { x: clampToScreenNorm(20), y: clampToScreenNorm(50) },
+          { x: clampToScreenNorm(50), y: clampToScreenNorm(50) },
+        ],
+        color: '#ffffff',
+        strokeWidth: 3,
+        dashArray: [4, 4],
+        startMarker: 'none',
+        endMarker: 'arrow',
+      },
+      {
+        id: 'arr-dribble',
+        annotationType: 'arrow',
+        arrowType: 'dribble',
+        curveType: 'curved',
+        points: [
+          { x: clampToScreenNorm(20), y: clampToScreenNorm(70) },
+          { x: clampToScreenNorm(50), y: clampToScreenNorm(70) },
+        ],
+        color: '#ffffff',
+        strokeWidth: 3,
+        dashArray: [],
+        startMarker: 'none',
+        endMarker: 'arrow',
+      },
+    ]);
 
     const frameData = evaluate25DFrame({
       phase,
-      tSec: 1.0,
+      timeSec: 1.0,
+      totalSec: 2,
       width: 1080,
       height: 1920,
-      aspect: '9:16',
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
     });
 
     const html = renderToStaticMarkup(
@@ -167,39 +158,38 @@ describe('PitchSurface25D', () => {
 
     const dribbleMatch = html.match(/data-arrow-kind="dribble"[\s\S]*?<\/g>/);
     expect(dribbleMatch?.[0]).toContain('stroke="#38BDF8"');
-
-    expect(html).toContain('stroke="#F59E0B"');
   });
 
   it('does not render ground dashed shadow or polygon for lofted pass arrows', () => {
-    const phase = makePhase(
-      [
-        {
-          id: 'arr-lofted',
-          annotationType: 'arrow',
-          arrowType: 'pass',
-          curveType: 'straight',
-          points: [
-            { x: clampToScreenNorm(30), y: clampToScreenNorm(40) },
-            { x: clampToScreenNorm(70), y: clampToScreenNorm(40) },
-          ],
-          color: '#F8FAFC',
-          strokeWidth: 3,
-          dashArray: [],
-          startMarker: 'none',
-          endMarker: 'arrow',
-          lofted: true,
-        },
-      ],
-      [],
-    );
+    const phase = makePhase([
+      {
+        id: 'arr-lofted',
+        annotationType: 'arrow',
+        arrowType: 'pass',
+        curveType: 'straight',
+        points: [
+          { x: clampToScreenNorm(30), y: clampToScreenNorm(40) },
+          { x: clampToScreenNorm(70), y: clampToScreenNorm(40) },
+        ],
+        color: '#F8FAFC',
+        strokeWidth: 3,
+        dashArray: [],
+        startMarker: 'none',
+        endMarker: 'arrow',
+        lofted: true,
+      },
+    ]);
 
     const frameData = evaluate25DFrame({
       phase,
-      tSec: 1.0,
+      timeSec: 1.0,
+      totalSec: 2,
       width: 1080,
       height: 1920,
-      aspect: '9:16',
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: null,
     });
 
     const html = renderToStaticMarkup(
@@ -217,48 +207,59 @@ describe('PitchSurface25D', () => {
   });
 
   it('renders flowDash marching-ants offset deterministically across frames with fixed polygon head', () => {
-    const phase = makePhase(
-      [
-        {
-          id: 'arr-flow',
-          annotationType: 'arrow',
-          arrowType: 'move',
-          curveType: 'straight',
-          points: [
-            { x: clampToScreenNorm(20), y: clampToScreenNorm(50) },
-            { x: clampToScreenNorm(60), y: clampToScreenNorm(50) },
-          ],
-          color: '#FDE047',
-          strokeWidth: 3,
-          dashArray: [],
-          startMarker: 'none',
-          endMarker: 'arrow',
-        },
-      ],
-      [],
-    );
+    const phase = makePhase([
+      {
+        id: 'arr-flow',
+        annotationType: 'arrow',
+        arrowType: 'move',
+        curveType: 'straight',
+        points: [
+          { x: clampToScreenNorm(20), y: clampToScreenNorm(50) },
+          { x: clampToScreenNorm(60), y: clampToScreenNorm(50) },
+        ],
+        color: '#FDE047',
+        strokeWidth: 3,
+        dashArray: [],
+        startMarker: 'none',
+        endMarker: 'arrow',
+      },
+    ]);
 
     const frameA = evaluate25DFrame({
       phase,
-      tSec: 0.4,
+      timeSec: 0.4,
+      totalSec: 2,
       width: 1080,
       height: 1920,
-      aspect: '9:16',
-      timingOverrides: {
-        'arr-flow': {
-          flowDash: true,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: {
+        arrowTimings: {
+          'arr-flow': {
+            startSec: 0,
+            endSec: 2,
+            flowDash: true,
+          },
         },
       },
     });
     const frameB = evaluate25DFrame({
       phase,
-      tSec: 0.5,
+      timeSec: 0.42,
+      totalSec: 2,
       width: 1080,
       height: 1920,
-      aspect: '9:16',
-      timingOverrides: {
-        'arr-flow': {
-          flowDash: true,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides: {
+        arrowTimings: {
+          'arr-flow': {
+            startSec: 0,
+            endSec: 2,
+            flowDash: true,
+          },
         },
       },
     });
@@ -310,16 +311,15 @@ describe('PitchSurface25D', () => {
           players: [makePlayer('h1', 'home', 20, 50)],
           arrows: [],
           zones: [],
-          manMarks: [],
-          lines: [],
           texts: [],
           ball: {
             x: clampToScreenNorm(20),
             y: clampToScreenNorm(50),
             visible: true,
           },
-          durationMs: 1000,
           transitionDurationMs: 0,
+          pauseMs: 1000,
+          easing: 'ease-in-out',
         },
         {
           id: 's1',
@@ -328,26 +328,28 @@ describe('PitchSurface25D', () => {
           players: [makePlayer('h1', 'home', 50, 50)],
           arrows: [],
           zones: [],
-          manMarks: [],
-          lines: [],
           texts: [],
           ball: {
             x: clampToScreenNorm(50),
             y: clampToScreenNorm(50),
             visible: true,
           },
-          durationMs: 1000,
           transitionDurationMs: 1000,
+          pauseMs: 1000,
+          easing: 'ease-in-out',
         },
       ],
     };
 
     const frameData = evaluate25DFrame({
       phase,
-      tSec: 1.5,
+      timeSec: 1.5,
+      totalSec: 2,
       width: 1080,
       height: 1920,
-      aspect: '9:16',
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
       overlayOverrides: {
         motionTrail: 'moving',
       },

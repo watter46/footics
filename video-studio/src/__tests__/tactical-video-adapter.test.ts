@@ -8,7 +8,7 @@ import {
   createXBoundaryBox,
   DEFAULT_BOUNDARY_BOX_16_9,
 } from '@/lib/types/tactical/pitch-config';
-import sampleProject from '../sample-project.json';
+import sampleProject25d from '../sample-project-25d.json';
 import {
   MAX_RENDER_BASE_EDGE,
   resolveFramePitchTransformOverride,
@@ -141,14 +141,14 @@ function createRecordingCanvasContext(): {
 }
 
 describe('resolveTacticalVideoMetadata', () => {
-  it('resolves Studio/Share payload with canonical 16:9 canvas for 2k resolution, 60fps, photos, teamVisibility, and pitchTransform', () => {
+  it('resolves Studio/Share payload with native 2.5D 4:5 canvas for 2k resolution, 60fps, photos, teamVisibility, and pitchTransform', () => {
     const payload = createBaseSharePayload();
     const meta = resolveTacticalVideoMetadata(payload);
 
-    expect(meta.width).toBe(2560);
-    expect(meta.height).toBe(1440);
-    expect(meta.renderBaseWidth).toBe(2560);
-    expect(meta.renderBaseHeight).toBe(1440);
+    expect(meta.width).toBe(1440);
+    expect(meta.height).toBe(1800);
+    expect(meta.renderBaseWidth).toBe(1440);
+    expect(meta.renderBaseHeight).toBe(1800);
     expect(meta.fps).toBe(60);
     expect(meta.resolution).toBe('2k');
     expect(meta.teamVisibility).toBe('home');
@@ -156,7 +156,7 @@ describe('resolveTacticalVideoMetadata', () => {
     expect(meta.pitchTransform).toEqual(payload.pitchTransform);
   });
 
-  it('uses canonical 16:9 dimensions when uncropped regardless of aspectRatio', () => {
+  it('uses canonical 16:9 dimensions when uncropped in classic_2d mode regardless of aspectRatio', () => {
     for (const aspectRatio of ['4:5', '16:9', '9:16', '1:1'] as const) {
       for (const boundaryBox of [null, DEFAULT_BOUNDARY_BOX_16_9]) {
         const meta1080 = resolveTacticalVideoMetadata(
@@ -164,6 +164,12 @@ describe('resolveTacticalVideoMetadata', () => {
             aspectRatio,
             resolution: '1080p',
             boundaryBox,
+            videoPreset: {
+              renderMode: 'classic_2d',
+              theme: 'blue_charcoal_v2',
+              cameraPreset: 'auto_cinematic',
+              autoSlideLabelCard: false,
+            },
           }),
         );
         expect([meta1080.width, meta1080.height]).toEqual([1920, 1080]);
@@ -175,6 +181,12 @@ describe('resolveTacticalVideoMetadata', () => {
             aspectRatio,
             resolution: '2k',
             boundaryBox,
+            videoPreset: {
+              renderMode: 'classic_2d',
+              theme: 'blue_charcoal_v2',
+              cameraPreset: 'auto_cinematic',
+              autoSlideLabelCard: false,
+            },
           }),
         );
         expect([meta2k.width, meta2k.height]).toEqual([2560, 1440]);
@@ -284,7 +296,7 @@ describe('resolveTacticalVideoMetadata', () => {
     ).toBeLessThan(0.02);
   });
 
-  it('treats disabled custom boundaryBox as uncropped', () => {
+  it('treats disabled custom boundaryBox as uncropped and uses native 2.5D dimensions', () => {
     const meta = resolveTacticalVideoMetadata(
       createBaseSharePayload({
         resolution: '1080p',
@@ -293,16 +305,16 @@ describe('resolveTacticalVideoMetadata', () => {
     );
 
     expect(meta.boundaryBox).toBeNull();
-    expect([meta.width, meta.height]).toEqual([1920, 1080]);
+    expect([meta.width, meta.height]).toEqual([1080, 1350]);
   });
 
-  it('supports legacy DomainTacticalProject format (sample-project.json) at 1920x1080', () => {
-    const meta = resolveTacticalVideoMetadata(sampleProject);
+  it('supports DomainTacticalProject format (sample-project-25d.json) at native 4:5 1080x1350', () => {
+    const meta = resolveTacticalVideoMetadata(sampleProject25d);
 
-    expect(meta.width).toBe(1920);
-    expect(meta.height).toBe(1080);
-    expect(meta.renderBaseWidth).toBe(1920);
-    expect(meta.renderBaseHeight).toBe(1080);
+    expect(meta.width).toBe(1080);
+    expect(meta.height).toBe(1350);
+    expect(meta.renderBaseWidth).toBe(1080);
+    expect(meta.renderBaseHeight).toBe(1350);
     expect(meta.fps).toBe(60);
     expect(meta.resolution).toBe('1080p');
     expect(meta.teamVisibility).toBe('both');
@@ -410,6 +422,12 @@ describe('resolveTacticalVideoMetadata', () => {
       resolution: '1080p',
       boundaryBox: DEFAULT_BOUNDARY_BOX_16_9,
       pitchTransform: null,
+      videoPreset: {
+        renderMode: 'classic_2d',
+        theme: 'blue_charcoal_v2',
+        cameraPreset: 'auto_cinematic',
+        autoSlideLabelCard: false,
+      },
       scenes: [
         {
           id: 's-1',
@@ -463,26 +481,28 @@ describe('resolveTacticalVideoMetadata', () => {
     expect(matched).toBe(true);
   });
 
-  it('defaults videoPreset to classic_2d for unspecified Share payload and sample-project.json', () => {
+  it('defaults videoPreset to tactical_25d for unspecified Share payload and sample-project-25d.json', () => {
     const shareMeta = resolveTacticalVideoMetadata(
       createBaseSharePayload({ resolution: '1080p' }),
     );
-    expect(shareMeta.renderMode).toBe('classic_2d');
+    expect(shareMeta.renderMode).toBe('tactical_25d');
     expect(shareMeta.visualTheme).toBe('blue_charcoal_v2');
     expect(shareMeta.cameraPreset).toBe('auto_cinematic');
     expect(shareMeta.brand).toEqual({
       prefix: 'wa',
       rest: 'ta',
       visible: true,
+      showCornerLogo: true,
+      showPitchWatermark: false,
     });
     expect(shareMeta.autoSlideLabelCard).toBe(false);
     expect(shareMeta.overlayOverrides).toBeNull();
-    expect([shareMeta.width, shareMeta.height]).toEqual([1920, 1080]);
+    expect([shareMeta.width, shareMeta.height]).toEqual([1080, 1350]);
 
-    const legacyMeta = resolveTacticalVideoMetadata(sampleProject);
-    expect(legacyMeta.renderMode).toBe('classic_2d');
-    expect(legacyMeta.overlayOverrides).toBeNull();
-    expect([legacyMeta.width, legacyMeta.height]).toEqual([1920, 1080]);
+    const projectMeta = resolveTacticalVideoMetadata(sampleProject25d);
+    expect(projectMeta.renderMode).toBe('tactical_25d');
+    expect(projectMeta.overlayOverrides).toBeNull();
+    expect([projectMeta.width, projectMeta.height]).toEqual([1080, 1350]);
   });
 
   it('resolves native 2.5D dimensions across all aspect ratios and resolutions when uncropped', () => {
@@ -546,12 +566,12 @@ describe('resolveTacticalVideoMetadata', () => {
   });
 
   it('overrides project.videoPreset with phase.videoPreset and propagates brand, autoSlideLabelCard, and overlayOverrides', () => {
-    const basePhase = sampleProject.phases[0];
+    const basePhase = sampleProject25d.phases[0];
     if (!basePhase) {
-      throw new Error('sample-project.json must contain a phase');
+      throw new Error('sample-project-25d.json must contain a phase');
     }
     const projectWithOverride = {
-      ...sampleProject,
+      ...sampleProject25d,
       videoPreset: {
         renderMode: 'classic_2d' as const,
         theme: 'blue_charcoal_v2' as const,

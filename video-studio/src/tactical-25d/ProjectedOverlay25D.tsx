@@ -186,17 +186,17 @@ export function ProjectedOverlay25D({
   }));
   const areaZoneCenters = areaZones.map((zone) => {
     const center = projectPitchToScreen(
-      { x: zone.x, y: zone.y },
+      { x: zone.cx, y: zone.cy },
       camera,
       layout,
     );
     const edgeX = projectPitchToScreen(
-      { x: zone.x + zone.width * 0.5, y: zone.y },
+      { x: zone.cx + zone.rx, y: zone.cy },
       camera,
       layout,
     );
     const edgeY = projectPitchToScreen(
-      { x: zone.x, y: zone.y + zone.height * 0.5 },
+      { x: zone.cx, y: zone.cy + zone.ry },
       camera,
       layout,
     );

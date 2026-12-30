@@ -12,10 +12,24 @@ export default defineConfig({
       'src/**/*.{test,spec}.{ts,tsx}',
       'tests/**/*.{test,spec}.{ts,tsx}',
       'extension/**/*.{test,spec}.{ts,tsx}',
+      'video-studio/**/*.{test,spec}.{ts,tsx}',
     ],
     alias: {
       '@': path.resolve(__dirname, './src'),
       '~': path.resolve(__dirname, './extension'),
+      remotion: path.resolve(__dirname, './video-studio/node_modules/remotion'),
+      '@remotion/google-fonts/Inter': path.resolve(
+        __dirname,
+        './video-studio/node_modules/@remotion/google-fonts/dist/esm/Inter.mjs',
+      ),
+      '@remotion/google-fonts/NotoSansJP': path.resolve(
+        __dirname,
+        './video-studio/node_modules/@remotion/google-fonts/dist/esm/NotoSansJP.mjs',
+      ),
+      '@remotion': path.resolve(
+        __dirname,
+        './video-studio/node_modules/@remotion',
+      ),
     },
     coverage: {
       provider: 'v8',

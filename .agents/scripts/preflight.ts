@@ -12,8 +12,8 @@ import {
 const BIOME_RE = /\.(jsx?|tsx?|jsonc?|css)$/;
 const TS_RE = /\.(ts|tsx)$/;
 /** tsconfig の型環境 (next/react) が有効なのは src と tests のみ。.agents は bun 型が無く誤検出する。 */
-const TSC_ROOT_RE = /^(src|tests)\//;
-const VITEST_ROOT_RE = /^(src|tests|extension)\//;
+const TSC_ROOT_RE = /^(src|tests|video-studio)\//;
+const VITEST_ROOT_RE = /^(src|tests|extension|video-studio)\//;
 const BUN_ROOT_RE = /^(\.agents|scripts)\//;
 const TEST_FILE_RE = /\.test\.(ts|tsx)$/;
 const BIOME_BIN = './node_modules/.bin/biome';

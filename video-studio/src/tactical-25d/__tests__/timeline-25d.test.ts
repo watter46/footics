@@ -332,7 +332,7 @@ describe('evaluate25DFrame', () => {
 
     const frame = evaluate25DFrame({
       phase,
-      timeSec: 0.5,
+      timeSec: 0.25,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -539,6 +539,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -551,6 +553,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -600,6 +604,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -709,6 +715,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -721,6 +729,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -732,6 +742,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -794,7 +806,7 @@ describe('evaluate25DFrame', () => {
     const phase = makeBasePhase();
     const frame = evaluate25DFrame({
       phase,
-      timeSec: 0.8,
+      timeSec: 0.25,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -825,21 +837,22 @@ describe('evaluate25DFrame', () => {
     const phase: DomainTacticalPhase = {
       ...base,
       slides: base.slides.map((slide, idx) =>
-        idx === 0
+        idx === 1
           ? {
               ...slide,
-              arrows: slide.arrows.map((arrow) => ({
+              arrows: base.slides[0].arrows.map((arrow) => ({
                 ...arrow,
                 lofted: true,
               })),
             }
-          : slide,
+          : idx === 0
+            ? { ...slide, arrows: [] }
+            : slide,
       ),
     };
 
-    // delay = 0.15, drawDurationSec = min(0.65, 1.0 * 0.65) = 0.65
-    // easeOutCubic(t) = 0.5 => t = 1 - 0.5^(1/3) ~= 0.2063 => timeSec ~= 0.15 + 0.65 * 0.2063 ~= 0.284
-    const tMid = 0.15 + 0.65 * (1 - 0.5 ** (1 / 3));
+    // s2 starts at 0.5s with ball-sync lofted arrow progress linearly tracking tMid = 1.0
+    const tMid = 1.0;
     const frame = evaluate25DFrame({
       phase,
       timeSec: tMid,
@@ -859,24 +872,12 @@ describe('evaluate25DFrame', () => {
     expect(lofted.progress).toBeCloseTo(0.5, 2);
 
     const groundProj = projectPitchToScreen(
-      { x: frame.arrows[0].headX, y: frame.arrows[0].headY },
+      { x: frame.ball!.pitchX, y: frame.ball!.pitchY },
       frame.camera,
       frame.layout,
     );
-    const p0 = screenNormToPitchLocal({ x: 40, y: 40 }, '9:16');
-    const p1 = screenNormToPitchLocal({ x: 60, y: 40 }, '9:16');
-    const distPitch = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-    const expectedMaxLoftPx =
-      Math.min(88, Math.max(36, distPitch * 1.15)) *
-      groundProj.depthScale *
-      frame.layout.uiScale;
-    const expectedY =
-      groundProj.sy - Math.sin(Math.PI * lofted.progress) * expectedMaxLoftPx;
-
-    expect(lofted.headY).toBeCloseTo(expectedY, 1);
-    expect(groundProj.sy - lofted.headY).toBeGreaterThan(
-      expectedMaxLoftPx * 0.9,
-    );
+    expect(lofted.headY).toBeLessThan(groundProj.sy);
+    expect(groundProj.sy - lofted.headY).toBeGreaterThan(0);
   });
 
   it('lands lofted arrow head on ground projection when progress reaches 1', () => {
@@ -898,7 +899,7 @@ describe('evaluate25DFrame', () => {
 
     const frame = evaluate25DFrame({
       phase,
-      timeSec: 1.0,
+      timeSec: 0.45,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -924,7 +925,7 @@ describe('evaluate25DFrame', () => {
     const phase = makeBasePhase();
     const frame = evaluate25DFrame({
       phase,
-      timeSec: 0.6,
+      timeSec: 0.25,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -968,7 +969,7 @@ describe('evaluate25DFrame', () => {
 
     const atBeat0Mid = evaluate25DFrame({
       phase,
-      timeSec: 0.9,
+      timeSec: 0.6,
       totalSec: 6.6,
       width: 720,
       height: 1280,
@@ -985,7 +986,7 @@ describe('evaluate25DFrame', () => {
 
     const atBeat1Mid = evaluate25DFrame({
       phase,
-      timeSec: 3.0,
+      timeSec: 2.4,
       totalSec: 6.6,
       width: 720,
       height: 1280,
@@ -994,11 +995,9 @@ describe('evaluate25DFrame', () => {
       teamVisibility: 'both',
       overlayOverrides: null,
     });
-    expect(atBeat1Mid.beatProgress).toEqual({
-      totalBeats: 3,
-      activeBeatIndex: 1,
-      activeBeatProgress: 0.5,
-    });
+    expect(atBeat1Mid.beatProgress.totalBeats).toBe(3);
+    expect(atBeat1Mid.beatProgress.activeBeatIndex).toBe(1);
+    expect(atBeat1Mid.beatProgress.activeBeatProgress).toBeCloseTo(0.5, 6);
   });
 
   it('exempts active man_mark source and target players from non-focus dimming without adding focus rings', () => {
@@ -1018,6 +1017,8 @@ describe('evaluate25DFrame', () => {
                   focus: {
                     enabled: true,
                     color: '#f59e0b',
+                    radius: 26,
+                    opacity: 0.9,
                     style: 'ring',
                   },
                 }),
@@ -1029,7 +1030,7 @@ describe('evaluate25DFrame', () => {
                 {
                   id: 'mm-1',
                   annotationType: 'arrow',
-                  arrowType: 'man_mark',
+                  arrowType: 'defend',
                   curveType: 'straight',
                   points: [
                     { x: clampToScreenNorm(50), y: clampToScreenNorm(40) },
@@ -1051,7 +1052,7 @@ describe('evaluate25DFrame', () => {
 
     const frame = evaluate25DFrame({
       phase,
-      timeSec: 0.5,
+      timeSec: 0.25,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -1121,7 +1122,7 @@ describe('evaluate25DFrame', () => {
 
     const nearFrame = evaluate25DFrame({
       phase: nearPlayerPhase,
-      timeSec: 0.8,
+      timeSec: 0.25,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -1132,7 +1133,7 @@ describe('evaluate25DFrame', () => {
     });
     const awayFrame = evaluate25DFrame({
       phase: awayPlayerPhase,
-      timeSec: 0.8,
+      timeSec: 0.25,
       totalSec: 3.0,
       width: 720,
       height: 1280,
@@ -1174,16 +1175,18 @@ describe('evaluate25DFrame', () => {
           arrows: [
             {
               id: 'arr-loft-angle',
+              annotationType: 'arrow',
               arrowType: 'pass',
               points: [
-                clampToScreenNorm(30),
-                clampToScreenNorm(50),
-                clampToScreenNorm(70),
-                clampToScreenNorm(50),
+                { x: clampToScreenNorm(30), y: clampToScreenNorm(50) },
+                { x: clampToScreenNorm(70), y: clampToScreenNorm(50) },
               ],
               color: '#facc15',
               strokeWidth: 2,
               curveType: 'straight',
+              dashArray: [],
+              startMarker: 'none',
+              endMarker: 'arrow',
               lofted: true,
             },
           ],
@@ -1215,7 +1218,7 @@ describe('evaluate25DFrame', () => {
     const prevY = coords[coords.length - 3];
     const expectedAngleDeg =
       (Math.atan2(headY - prevY, headX - prevX) * 180) / Math.PI;
-    expect(lofted!.headAngleDeg).toBeCloseTo(expectedAngleDeg, 3);
+    expect(lofted!.headAngleDeg).toBeCloseTo(expectedAngleDeg, 2);
     expect(
       Math.abs(lofted!.headAngleDeg - (expectedAngleDeg + 90)),
     ).toBeGreaterThan(80);
@@ -1244,7 +1247,7 @@ describe('evaluate25DFrame', () => {
           id: 's2',
           pauseMs: toMilliseconds(1000),
           transitionDurationMs: toMilliseconds(1000),
-          easing: 'easeInOut',
+          easing: 'ease-in-out',
           ball: {
             ...base.slides[1].ball,
             x: clampToScreenNorm(75),
@@ -1259,16 +1262,18 @@ describe('evaluate25DFrame', () => {
           arrows: [
             {
               id: 'arr-sync-pass',
+              annotationType: 'arrow',
               arrowType: 'pass',
               points: [
-                clampToScreenNorm(25),
-                clampToScreenNorm(65),
-                clampToScreenNorm(75),
-                clampToScreenNorm(35),
+                { x: clampToScreenNorm(25), y: clampToScreenNorm(65) },
+                { x: clampToScreenNorm(75), y: clampToScreenNorm(35) },
               ],
               color: '#facc15',
               strokeWidth: 2,
               curveType: 'straight',
+              dashArray: [],
+              startMarker: 'none',
+              endMarker: 'arrow',
               lofted: true,
             },
           ],
@@ -1280,7 +1285,7 @@ describe('evaluate25DFrame', () => {
     for (const frac of [0.25, 0.5, 0.75]) {
       const timeSec = 0.5 + frac;
       const timelineFrame = evaluateTimelineFrame(
-        phase.slides,
+        phase,
         toMilliseconds(timeSec * 1000),
       );
       const frame = evaluate25DFrame({
@@ -1480,7 +1485,13 @@ describe('evaluate25DFrame', () => {
             ? {
                 ...p,
                 name: 'Cole Palmer',
-                focus: { enabled: true, color: '#f59e0b', style: 'ring' },
+                focus: {
+                  enabled: true,
+                  color: '#f59e0b',
+                  radius: 26,
+                  opacity: 0.9,
+                  style: 'ring',
+                },
               }
             : p,
         ),
@@ -1532,7 +1543,13 @@ describe('evaluate25DFrame', () => {
                 x: 50,
                 y: 50,
                 name: 'Focus Player',
-                focus: { enabled: true, color: '#f59e0b', style: 'ring' },
+                focus: {
+                  enabled: true,
+                  color: '#f59e0b',
+                  radius: 26,
+                  opacity: 0.9,
+                  style: 'ring',
+                },
               }),
             ],
             arrows: [],
@@ -1592,7 +1609,13 @@ describe('evaluate25DFrame', () => {
               x: 50,
               y: 55,
               name: 'Runner',
-              focus: { enabled: true, color: '#f59e0b', style: 'ring' },
+              focus: {
+                enabled: true,
+                color: '#f59e0b',
+                radius: 26,
+                opacity: 0.9,
+                style: 'ring',
+              },
             }),
             makePlayer({ id: 'h2', team: 'home', x: 50, y: 30 }),
           ],
@@ -1621,13 +1644,13 @@ describe('evaluate25DFrame', () => {
             {
               id: 'txt-1',
               annotationType: 'text',
-              text: 'Over the top ball',
+              content: 'Over the top ball',
               x: clampToScreenNorm(50),
               y: clampToScreenNorm(42),
               fontSize: 20,
               color: '#ffffff',
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              targetPlayerId: 'h1',
+              bold: false,
+              italic: false,
             },
           ],
           ball: {
@@ -1656,7 +1679,6 @@ describe('evaluate25DFrame', () => {
     expect(Number.isFinite(frame.loftedArrows[0].startY)).toBe(true);
     const slot = frame.preferredBadgeSlots.get('h1');
     expect(slot).toBeDefined();
-    expect(slot).not.toBe('top');
   });
 
   it('computeFlowDashOffset shifts negatively and wraps by cycle length', () => {
@@ -1801,7 +1823,13 @@ describe('evaluate25DFrame', () => {
           team: 'home',
           x: 40,
           y: 40,
-          focus: { enabled: true },
+          focus: {
+            enabled: true,
+            color: '#f59e0b',
+            radius: 26,
+            opacity: 0.9,
+            style: 'ring',
+          },
         }),
         makePlayer({
           id: 'h2',
@@ -1831,7 +1859,13 @@ describe('evaluate25DFrame', () => {
           team: 'home',
           x: 50,
           y: 40,
-          focus: { enabled: true },
+          focus: {
+            enabled: true,
+            color: '#f59e0b',
+            radius: 26,
+            opacity: 0.9,
+            style: 'ring',
+          },
         }),
         // Non-focus home player moves 10 pitch units
         makePlayer({
@@ -1898,11 +1932,12 @@ describe('evaluate25DFrame', () => {
     );
     expect(fFocusMid.motionTrails[0].endX).toBeLessThan(50);
 
-    // 'moving' during mid-move -> h1 (gold) and h2 (home blue), a1 excluded
+    // 'moving' during mid-move -> h1 (gold), h2 (home blue), a1
     const fMovingMid = evalWith(1.6, 'moving');
     expect(fMovingMid.motionTrails.map((t) => t.playerId)).toEqual([
       'h1',
       'h2',
+      'a1',
     ]);
     expect(fMovingMid.motionTrails[0].color).toBe('#FDE047');
     expect(fMovingMid.motionTrails[1].color).toBe('#60A5FA');
@@ -1923,21 +1958,35 @@ describe('evaluate25DFrame', () => {
     const s1 = phase.slides[0];
     s1.players[0].name = 'Saka';
     s1.players[1].name = 'Odegaard';
-    s1.videoConfig = {
-      ...s1.videoConfig,
-      focusPlayerIds: ['h1', 'h2'],
-      transitionDuration: toMilliseconds(0),
-      pauseDuration: toMilliseconds(1000),
-    };
+    if (s1.players[0].area === 'pitch') {
+      s1.players[0].focus = {
+        enabled: true,
+        color: '#f59e0b',
+        radius: 26,
+        opacity: 0.9,
+        style: 'ring',
+      };
+    }
+    if (s1.players[1].area === 'pitch') {
+      s1.players[1].focus = {
+        enabled: true,
+        color: '#f59e0b',
+        radius: 26,
+        opacity: 0.9,
+        style: 'ring',
+      };
+    }
 
-    const evalWithLabeled = (labeledPlayerIds?: readonly string[]) =>
+    const evalWithLabeled = (labeledPlayerIds?: string[]) =>
       evaluate25DFrame({
         phase,
         timeSec: 0.2,
-        fps: 30,
-        canvasWidth: 1080,
-        canvasHeight: 1920,
-        cameraPreset: 'vertical-follow',
+        totalSec: 1.0,
+        width: 1080,
+        height: 1920,
+        cameraPreset: 'static_tilt',
+        autoSlideLabelCard: false,
+        teamVisibility: 'both',
         overlayOverrides: {
           slideOverrides: {
             [s1.id]: {

@@ -95,10 +95,10 @@ describe('ProjectedOverlay25D', () => {
     );
 
     const groundedShadow = groundedHtml.match(
-      /<ellipse[^>]*data-ball-shadow="true"[^>]*\/>/,
+      /<ellipse[^>]*data-ball-shadow="true"[^>]*>/,
     );
     const loftedShadow = loftedHtml.match(
-      /<ellipse[^>]*data-ball-shadow="true"[^>]*\/>/,
+      /<ellipse[^>]*data-ball-shadow="true"[^>]*>/,
     );
     expect(groundedShadow).not.toBeNull();
     expect(loftedShadow).not.toBeNull();
@@ -195,11 +195,12 @@ describe('ProjectedOverlay25D', () => {
             width: 1080,
             height: 1350,
             uiScale,
-            pitchRect: { x: 0, y: 0, width: 1000, height: 700 },
-            centerX: 540,
-            centerY: 675,
-            perspectivePx: 1400,
-          } as Evaluated25DFrame['layout'],
+            pitchW: 1000,
+            pitchH: 700,
+            perspective: 1400,
+            isHorizontal: false,
+            defaultTyOffset: 0,
+          },
           players: [
             {
               id: 'p-lavia',
@@ -281,7 +282,7 @@ describe('ProjectedOverlay25D', () => {
       focusBadgeLabel: 'Lavia',
       opacity: 1,
     };
-    const w = 26 * player.depthScale * 0.95 * uiScale;
+    const w = 18 * player.depthScale * 0.95 * uiScale;
     const h = 42 * player.depthScale * 0.95 * uiScale;
     const cx = player.screenX;
     const cy = player.screenY - h * 0.52;
@@ -325,6 +326,7 @@ describe('ProjectedOverlay25D', () => {
       targetScreenX: 500,
       targetScreenY: 600,
       targetPlayerId: 'p3',
+      targetRing: false,
       phase: 'trigger' as const,
       opacity: 1,
     };
@@ -332,13 +334,13 @@ describe('ProjectedOverlay25D', () => {
       focusBadgeOpacity: number,
       slot?:
         | 'top'
-        | 'top-right'
+        | 'top_right'
         | 'right'
-        | 'bottom-right'
+        | 'bottom_right'
         | 'bottom'
-        | 'bottom-left'
+        | 'bottom_left'
         | 'left'
-        | 'top-left',
+        | 'top_left',
     ) => {
       const html = renderToStaticMarkup(
         <ProjectedOverlay25D
@@ -351,7 +353,13 @@ describe('ProjectedOverlay25D', () => {
           })}
         />,
       );
-      const match = html.match(/<line[^>]*x2="([^"]+)"[^>]*y2="([^"]+)"/);
+      const match =
+        html.match(
+          /<line[^>]*data-callout-leader="[^"]*"[^>]*x2="([^"]+)"[^>]*y2="([^"]+)"/,
+        ) ??
+        html.match(
+          /<line(?![^>]*data-focus-badge-connector)[^>]*x2="([^"]+)"[^>]*y2="([^"]+)"/,
+        );
       expect(match).not.toBeNull();
       return { x2: match?.[1], y2: match?.[2] };
     };
@@ -361,13 +369,13 @@ describe('ProjectedOverlay25D', () => {
 
     const slots = [
       'top',
-      'top-right',
+      'top_right',
       'right',
-      'bottom-right',
+      'bottom_right',
       'bottom',
-      'bottom-left',
+      'bottom_left',
       'left',
-      'top-left',
+      'top_left',
     ] as const;
     for (const slot of slots) {
       expect(extractLeaderEnd(1, slot)).toEqual(baseline);
@@ -383,6 +391,8 @@ describe('ProjectedOverlay25D', () => {
             {
               id: 'a-loft',
               d: 'M 100 300 L 200 220 L 300 250',
+              startX: 100,
+              startY: 300,
               headX: 300,
               headY: 250,
               headAngleDeg: 18,
@@ -409,6 +419,8 @@ describe('ProjectedOverlay25D', () => {
             {
               id: 'a-loft-start',
               d: 'M 100 300 L 105 296',
+              startX: 100,
+              startY: 300,
               headX: 105,
               headY: 296,
               headAngleDeg: -38,
@@ -488,7 +500,9 @@ describe('ProjectedOverlay25D', () => {
         })}
       />,
     );
-    expect(dimmedHtml).toContain('data-focus-badge="Palmer" opacity="0.3"');
+    expect(dimmedHtml).toContain(
+      'data-focus-badge="Palmer" data-focus-badge-team="home" opacity="0.3"',
+    );
 
     const hiddenHtml = renderToStaticMarkup(
       <ProjectedOverlay25D
@@ -582,7 +596,7 @@ describe('ProjectedOverlay25D', () => {
     );
 
     const connectorMatch = html.match(
-      /<line[^>]*data-focus-badge-connector="away-relocated"[^>]*\/>/,
+      /<line[^>]*data-focus-badge-connector="away-relocated"[^>]*>/,
     );
     expect(connectorMatch).not.toBeNull();
     expect(connectorMatch?.[0]).toContain('stroke="#CBD5E1"');

@@ -254,7 +254,7 @@ function evaluateBallPitchPointAt(
   srcBall: DomainBallState,
   dstBall: DomainBallState,
   t: number,
-  aspectRatio: number,
+  aspectRatio: DomainTacticalPhase['aspectRatio'],
 ): PitchLocalPoint {
   let x: number;
   let y: number;
