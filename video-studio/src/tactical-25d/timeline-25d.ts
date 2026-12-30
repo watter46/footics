@@ -51,6 +51,7 @@ import type {
   ResolvedPlayerPin25D,
 } from './timeline/timeline-types';
 
+export type { ResolvedVideoBrandMark } from '../tactical-video-adapter';
 export type {
   Evaluate25DFrameParams,
   Evaluated25DFrame,
