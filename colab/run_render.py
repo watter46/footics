@@ -3,14 +3,18 @@ from __future__ import annotations
 import importlib
 import sys
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
 from render_lib import io_and_notify as _io_and_notify
 from render_lib import render_and_verify as _render_and_verify
+from render_lib import run_logger as _run_logger
 
 if 'render_lib.io_and_notify' in sys.modules:
     _io_and_notify = importlib.reload(_io_and_notify)
+if 'render_lib.run_logger' in sys.modules:
+    _run_logger = importlib.reload(_run_logger)
 if 'render_lib.render_and_verify' in sys.modules:
     _render_and_verify = importlib.reload(_render_and_verify)
 
@@ -28,6 +32,8 @@ ensure_rclone = _io_and_notify.ensure_rclone
 run_rclone = _io_and_notify.run_rclone
 fetch_json = _io_and_notify.fetch_json
 resolve_input_payload = _io_and_notify.resolve_input_payload
+
+RunLogger = _run_logger.RunLogger
 
 ensure_render_environment = _render_and_verify.ensure_render_environment
 render_mp4 = _render_and_verify.render_mp4
@@ -51,30 +57,52 @@ def main(
     if rclone_token_b64:
         secrets.append(rclone_token_b64.strip())
 
+    logger = RunLogger(
+        input_source=input_source,
+        share_id=share_id,
+        image_format=image_format,
+        crf=crf,
+        repo_dir=repo_dir,
+    )
+    logger.set_secrets(secrets)
+
+    rclone_env: dict[str, str] | None = None
+    remote_logs_dir: str | None = None
+
     request_browser_notification_permission()
 
     try:
-        remote_name, remote_dir = parse_remote_dir(drive_remote_dir)
-        decoded_token_json, decoded_secrets = decode_rclone_token(rclone_token_b64)
-        secrets = decoded_secrets
-        rclone_env = build_rclone_env(remote_name, decoded_token_json)
+        with logger.phase('rclone_setup'):
+            remote_name, remote_dir = parse_remote_dir(drive_remote_dir)
+            remote_logs_dir = f'{remote_dir}/logs'
+            decoded_token_json, decoded_secrets = decode_rclone_token(rclone_token_b64)
+            secrets = decoded_secrets
+            logger.set_secrets(secrets)
+            rclone_env = build_rclone_env(remote_name, decoded_token_json)
 
-        ensure_rclone()
-        remote_output_dir = f'{remote_dir}/output'
-        print(f'Checking rclone connectivity: {remote_output_dir}')
-        run_rclone(['mkdir', remote_output_dir], rclone_env, secrets)
+            ensure_rclone()
+            remote_output_dir = f'{remote_dir}/output'
+            print(f'Checking rclone connectivity: {remote_output_dir}')
+            run_rclone(['mkdir', remote_output_dir], rclone_env, secrets)
 
-        props_path, payload, fallback_stem = resolve_input_payload(
-            input_source=input_source,
-            footics_base_url=footics_base_url,
-            share_id=share_id,
-            remote_dir=remote_dir,
-            rclone_env=rclone_env,
-            secrets=secrets,
-        )
+        with logger.phase('input_fetch'):
+            props_path, payload, fallback_stem = resolve_input_payload(
+                input_source=input_source,
+                footics_base_url=footics_base_url,
+                share_id=share_id,
+                remote_dir=remote_dir,
+                rclone_env=rclone_env,
+                secrets=secrets,
+            )
+            safe_title = sanitize_filename(str(payload.get('title') or fallback_stem))
+            safe_res = sanitize_filename(str(payload.get('resolution') or '1080p'))
+            resolved_share_id = fallback_stem if input_source == 'share' else None
+            logger.set_input_meta(
+                title=safe_title,
+                resolution=safe_res,
+                resolved_share_id=resolved_share_id,
+            )
 
-        safe_title = sanitize_filename(str(payload.get('title') or fallback_stem))
-        safe_res = sanitize_filename(str(payload.get('resolution') or '1080p'))
         timestamp = datetime.now(JST).strftime('%Y%m%d_%H%M%S')
         filename = f'{safe_title}_{safe_res}_{timestamp}.mp4'
         local_mp4 = Path('/tmp') / filename
@@ -86,21 +114,41 @@ def main(
         print(f'Format: {image_format}, CRF: {crf}')
 
         studio_dir = Path(repo_dir) / 'video-studio'
-        ensure_render_environment(studio_dir)
-        render_mp4(
-            studio_dir=studio_dir,
-            props_path=props_path,
-            local_mp4=local_mp4,
-            image_format=image_format,
-            crf=crf,
-        )
-        upload_and_verify(
-            local_mp4=local_mp4,
-            remote_mp4=remote_mp4,
+        ensure_render_environment(studio_dir, logger)
+
+        with logger.phase('render'):
+            render_mp4(
+                studio_dir=studio_dir,
+                props_path=props_path,
+                local_mp4=local_mp4,
+                image_format=image_format,
+                crf=crf,
+                logger=logger,
+            )
+
+        with logger.phase('upload'):
+            file_size_bytes = upload_and_verify(
+                local_mp4=local_mp4,
+                remote_mp4=remote_mp4,
+                rclone_env=rclone_env,
+                secrets=secrets,
+            )
+
+        with logger.phase('preview'):
+            probe = inspect_and_preview(local_mp4, remote_mp4, logger)
+
+        logger.print_summary('success')
+        logger.save_logs(
+            status='success',
+            remote_logs_dir=remote_logs_dir,
             rclone_env=rclone_env,
-            secrets=secrets,
+            output={
+                'remote_mp4': remote_mp4,
+                'file_size_bytes': file_size_bytes,
+                **probe,
+            },
         )
-        duration = inspect_and_preview(local_mp4, remote_mp4)
+        duration = probe['duration_sec']
         elapsed = time.monotonic() - started_at
         notify_browser(
             'Footics Render 完了',
@@ -109,6 +157,16 @@ def main(
         )
         return remote_mp4
     except Exception as exc:
+        tb_text = traceback.format_exc()
+        logger.print_summary('error')
+        logger.save_logs(
+            status='error',
+            remote_logs_dir=remote_logs_dir,
+            rclone_env=rclone_env,
+            output=None,
+            exc=exc,
+            tb_text=tb_text,
+        )
         raw_msg = str(exc)
         safe_msg = redact_secrets(raw_msg, secrets)
         notify_browser(

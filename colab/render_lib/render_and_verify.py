@@ -3,8 +3,44 @@ from __future__ import annotations
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, TypedDict
 
 from render_lib.io_and_notify import _display_ipython, run_rclone
+from render_lib.run_logger import RunLogger, get_node_version
+
+
+class VideoProbeInfo(TypedDict):
+    duration_sec: float
+    width: int | None
+    height: int | None
+    fps: str | None
+    codec: str | None
+    pix_fmt: str | None
+
+
+def parse_ffprobe_stream(probe_out: str) -> dict[str, Any]:
+    raw: dict[str, str] = {}
+    for line in probe_out.splitlines():
+        if '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        raw[key.strip()] = value.strip()
+
+    def _to_int(val: str | None) -> int | None:
+        if not val:
+            return None
+        try:
+            return int(val)
+        except ValueError:
+            return None
+
+    return {
+        'codec': raw.get('codec_name') or None,
+        'pix_fmt': raw.get('pix_fmt') or None,
+        'width': _to_int(raw.get('width')),
+        'height': _to_int(raw.get('height')),
+        'fps': raw.get('r_frame_rate') or None,
+    }
 
 
 def _get_node_major() -> int:
@@ -15,30 +51,63 @@ def _get_node_major() -> int:
         return 0
 
 
-def _run_logged(cmd: Sequence[str], cwd: str | None = None) -> None:
+def _run_logged(
+    cmd: Sequence[str],
+    *,
+    logger: RunLogger,
+    cwd: str | None = None,
+) -> None:
     res = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
     if res.stdout:
         print(res.stdout)
+        logger.append_output(res.stdout)
     if res.stderr:
         print(res.stderr)
+        logger.append_output(res.stderr)
     if res.returncode != 0:
         raise subprocess.CalledProcessError(
             res.returncode, list(cmd), output=res.stdout, stderr=res.stderr
         )
 
 
-def ensure_render_environment(studio_dir: Path) -> None:
-    if _get_node_major() < 22:
-        subprocess.run(
-            'curl -fsSL https://deb.nodesource.com/setup_22.x | bash -',
-            shell=True,
-            check=True,
-        )
-        subprocess.run(['apt-get', 'install', '-y', 'nodejs'], check=True)
+def ensure_render_environment(studio_dir: Path, logger: RunLogger) -> str | None:
+    with logger.phase('env_node'):
+        if _get_node_major() < 22:
+            setup_res = subprocess.run(
+                'curl -fsSL https://deb.nodesource.com/setup_22.x | bash -',
+                shell=True,
+                text=True,
+                capture_output=True,
+            )
+            if setup_res.stdout:
+                print(setup_res.stdout)
+                logger.append_output(setup_res.stdout)
+            if setup_res.stderr:
+                print(setup_res.stderr)
+                logger.append_output(setup_res.stderr)
+            if setup_res.returncode != 0:
+                raise subprocess.CalledProcessError(
+                    setup_res.returncode,
+                    'curl -fsSL https://deb.nodesource.com/setup_22.x | bash -',
+                    output=setup_res.stdout,
+                    stderr=setup_res.stderr,
+                )
+            _run_logged(['apt-get', 'install', '-y', 'nodejs'], logger=logger)
+        node_ver = get_node_version()
+        logger.set_node_version(node_ver)
 
-    _run_logged(['npm', 'ci'], cwd=str(studio_dir))
-    _run_logged(['npx', 'remotion', 'browser', 'ensure'], cwd=str(studio_dir))
+    with logger.phase('env_npm'):
+        _run_logged(['npm', 'ci'], logger=logger, cwd=str(studio_dir))
+
+    with logger.phase('env_browser'):
+        _run_logged(
+            ['npx', 'remotion', 'browser', 'ensure'],
+            logger=logger,
+            cwd=str(studio_dir),
+        )
+
     print('Environment ready.')
+    return node_ver
 
 
 def render_mp4(
@@ -48,6 +117,7 @@ def render_mp4(
     local_mp4: Path,
     image_format: str,
     crf: int,
+    logger: RunLogger,
 ) -> None:
     cmd = [
         'npx',
@@ -72,6 +142,7 @@ def render_mp4(
     assert proc.stdout is not None
     for line in proc.stdout:
         print(line, end='')
+        logger.append_output(line)
     rc = proc.wait()
     if rc != 0:
         raise subprocess.CalledProcessError(rc, cmd)
@@ -107,7 +178,11 @@ def upload_and_verify(
     return remote_size
 
 
-def inspect_and_preview(local_mp4: Path, remote_mp4: str) -> float:
+def inspect_and_preview(
+    local_mp4: Path,
+    remote_mp4: str,
+    logger: RunLogger,
+) -> VideoProbeInfo:
     probe_cmd = [
         'ffprobe',
         '-v',
@@ -122,6 +197,8 @@ def inspect_and_preview(local_mp4: Path, remote_mp4: str) -> float:
     ]
     probe_out = subprocess.check_output(probe_cmd, text=True)
     print(probe_out)
+    logger.append_output(probe_out)
+    meta = parse_ffprobe_stream(probe_out)
 
     dur_cmd = [
         'ffprobe',
@@ -168,4 +245,11 @@ def inspect_and_preview(local_mp4: Path, remote_mp4: str) -> float:
             _display_ipython(Image(filename=frame_path))
     print(f'Local file : {local_mp4}')
     print(f'Remote file: {remote_mp4}')
-    return duration
+    return {
+        'duration_sec': duration,
+        'width': meta['width'],
+        'height': meta['height'],
+        'fps': meta['fps'],
+        'codec': meta['codec'],
+        'pix_fmt': meta['pix_fmt'],
+    }
