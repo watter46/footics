@@ -291,18 +291,19 @@ export function checkAgentAccessGuard(
       };
     }
 
-    // 許可対象: src/**, extension/**, tests/**, tasks/**, video-studio/**
+    // 許可対象: src/**, extension/**, tests/**, tasks/**, video-studio/**, colab/**
     const isAllowedScope =
       relPath.startsWith('src/') ||
       relPath.startsWith('extension/') ||
       relPath.startsWith('tests/') ||
       relPath.startsWith('tasks/') ||
-      relPath.startsWith('video-studio/');
+      relPath.startsWith('video-studio/') ||
+      relPath.startsWith('colab/');
 
     if (!isAllowedScope) {
       return {
         decision: 'deny',
-        reason: `[GUARD] Access Denied: Worker can only modify files in 'src/', 'extension/', 'tests/', 'tasks/', or 'video-studio/' ('${relPath}').`,
+        reason: `[GUARD] Access Denied: Worker can only modify files in 'src/', 'extension/', 'tests/', 'tasks/', 'video-studio/', or 'colab/' ('${relPath}').`,
       };
     }
 

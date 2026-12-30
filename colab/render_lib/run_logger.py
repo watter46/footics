@@ -15,14 +15,8 @@ from typing import Any
 from render_lib.io_and_notify import JST, redact_secrets, run_rclone, sanitize_filename
 
 PHASE_KEYS: tuple[str, ...] = (
-    'rclone_setup',
-    'input_fetch',
-    'env_node',
-    'env_npm',
-    'env_browser',
-    'render',
-    'upload',
-    'preview',
+    'rclone_setup', 'input_fetch', 'env_node', 'env_npm',
+    'env_browser', 'render', 'upload', 'preview',
 )
 
 
@@ -76,9 +70,7 @@ def collect_git_commit(repo_dir: str | Path) -> str | None:
     try:
         res = subprocess.run(
             ['git', '-C', str(repo_dir), 'rev-parse', '--short', 'HEAD'],
-            text=True,
-            capture_output=True,
-            timeout=5,
+            text=True, capture_output=True, timeout=5,
         )
         if res.returncode == 0 and res.stdout.strip():
             return res.stdout.strip()
@@ -89,12 +81,7 @@ def collect_git_commit(repo_dir: str | Path) -> str | None:
 
 def get_node_version() -> str | None:
     try:
-        res = subprocess.run(
-            ['node', '-v'],
-            text=True,
-            capture_output=True,
-            timeout=5,
-        )
+        res = subprocess.run(['node', '-v'], text=True, capture_output=True, timeout=5)
         if res.returncode == 0 and res.stdout.strip():
             return res.stdout.strip()
     except Exception:
@@ -116,13 +103,8 @@ def redact_nested(value: Any, secrets: Sequence[str]) -> Any:
 
 class RunLogger:
     def __init__(
-        self,
-        *,
-        input_source: str,
-        share_id: str,
-        image_format: str,
-        crf: int,
-        repo_dir: str | Path,
+        self, *, input_source: str, share_id: str,
+        image_format: str, crf: int, repo_dir: str | Path,
     ) -> None:
         self.input_source = input_source
         self.share_id = share_id
@@ -150,11 +132,7 @@ class RunLogger:
         self._secrets = [s for s in secrets if s]
 
     def set_input_meta(
-        self,
-        *,
-        title: str,
-        resolution: str,
-        resolved_share_id: str | None,
+        self, *, title: str, resolution: str, resolved_share_id: str | None,
     ) -> None:
         self.title = title
         self.resolution = resolution

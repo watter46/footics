@@ -34,7 +34,17 @@ function checkTokenGuard(
   const { executable, args } = parsed;
 
   // 1. アドホックスクリプト実行の遮断 (ガード回避・環境破壊防止)
+  // ただし colab/ 配下に対する python3 -m unittest のみ許可する
   if (['python', 'python3', 'node', 'perl', 'ruby'].includes(executable)) {
+    const isColabUnittest =
+      (executable === 'python' || executable === 'python3') &&
+      args[0] === '-m' &&
+      args[1] === 'unittest' &&
+      args.slice(2).some((a) => a === 'colab' || a.startsWith('colab/')) &&
+      !args.includes('-c');
+    if (isColabUnittest) {
+      return { decision: 'allow' };
+    }
     return {
       decision: 'deny',
       reason:
