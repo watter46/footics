@@ -149,7 +149,12 @@
       }
     },
     {
-      "includes": ["scripts/**", ".agents/**", "src/lib/agents/logger.ts"],
+      "includes": [
+        "scripts/**",
+        ".agents/**",
+        "src/lib/agents/logger.ts",
+        "video-studio/src/**/*-cli.ts"
+      ],
       "linter": {
         "rules": {
           "suspicious": {

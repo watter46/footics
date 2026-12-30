@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TacticalExportSharePayload } from '../../../../../src/lib/tactical/export/share-payload';
+import type { TacticalExportSharePayload } from '@/lib/tactical/export/share-payload';
 import { parsePushShareArgs } from '../push-share-cli';
 import {
   DEFAULT_FOOTICS_BASE_URL,
