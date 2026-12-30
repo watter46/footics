@@ -2,7 +2,6 @@
   "maxLinesOver300": {
     "video-studio/src/tactical-25d/PitchSurface25D.tsx": 454,
     "video-studio/src/tactical-25d/ProjectedOverlay25D.tsx": 548,
-    "video-studio/src/tactical-25d/timeline-25d.ts": 1731,
     "video-studio/src/tactical-25d/ai-director/apply-and-validate.ts": 1345,
     "video-studio/src/tactical-25d/ai-director/deterministic-layout.ts": 360,
     "video-studio/src/tactical-25d/ai-director/extract-motion.ts": 380
