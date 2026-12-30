@@ -385,7 +385,7 @@ describe('applyAndValidateAi25DPatch', () => {
     ]);
   });
 
-  it('expands 3 slides into 5 beats with end sentinel, preserving coordinates and clearing manual arrows', () => {
+  it('expands 3 slides into 5 beats, preserving coordinates and clearing manual arrows', () => {
     const makeScene = (id: string, index: number, p1x: number) => ({
       id,
       index,
@@ -439,7 +439,7 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(result.ok).toBe(true);
     expect(result.errors).toEqual([]);
     expect(result.beatMeta).toHaveLength(5);
-    expect(result.payload?.scenes).toHaveLength(6);
+    expect(result.payload?.scenes).toHaveLength(5);
 
     const s0a = result.payload?.scenes[0] as {
       transitionDurationMs?: number;
@@ -458,9 +458,6 @@ describe('applyAndValidateAi25DPatch', () => {
       players: Array<{ id: string; x: number; y: number }>;
     };
     expect(s1a.players[0]).toMatchObject({ id: 'p1', x: 42, y: 60 });
-
-    const sentinel = result.payload?.scenes[5] as { id?: string };
-    expect(sentinel.id).toContain('end_hold');
   });
 
   it('rejects non-monotonic sourceSlideIndex and duplicate beatId', () => {
@@ -1384,7 +1381,7 @@ describe('applyAndValidateAi25DPatch', () => {
           mode: 'hold',
           transitionDurationMs: 0,
           pauseMs: 500,
-          camera: { zoom: 1.0, yaw: 0, pitchDeg: 10 },
+          camera: { zoom: 1.0, yaw: 0, tilt: 10 },
           arrows: [
             {
               id: 'arr-hold',
@@ -1409,7 +1406,7 @@ describe('applyAndValidateAi25DPatch', () => {
           pauseMs: 500,
           motionTrail: 'focus',
           motionTrailFadeAfterMove: false,
-          camera: { zoom: 1.3, yaw: 5, pitchDeg: 15 },
+          camera: { zoom: 1.3, yaw: 5, tilt: 15 },
           arrows: [
             {
               id: 'arr-premove',
@@ -1483,7 +1480,6 @@ describe('applyAndValidateAi25DPatch', () => {
       ],
     });
     const result = applyAndValidateAi25DPatch(base, {
-      version: 1,
       beats: [
         {
           beatId: '2a',
@@ -1496,6 +1492,7 @@ describe('applyAndValidateAi25DPatch', () => {
           beatId: '2b',
           sourceSlideIndex: 1,
           mode: 'hold',
+          transitionDurationMs: 0,
           pauseMs: 1800,
           camera: { zoom: 0.98, tilt: 0, yaw: 0 },
         },
@@ -1505,6 +1502,7 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(result.ok).toBe(true);
     const camera = result.payload?.overlayOverrides?.camera ?? [];
     // beat 2a: 0..0.8s, beat 2b: 0.8..2.6s, auto transition: 0.8 + 0.4 = 1.2s
+    expect(camera.some((kf) => Math.abs(kf.timeSec - 0.9) < 1e-6)).toBe(false);
     const transKf = camera.find((kf) => Math.abs(kf.timeSec - 1.2) < 1e-6);
     expect(transKf).toBeDefined();
     expect(transKf?.easing).toBe('ease-out');
@@ -1514,12 +1512,12 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(endKf).toBeDefined();
     expect(endKf?.rotateX).toBe(0);
     expect(endKf?.scale).toBe(transKf?.scale);
+    expect(camera.some((kf) => Math.abs(kf.timeSec - 2.7) < 1e-6)).toBe(false);
   });
 
   it('uses explicit cameraTransitionMs for hold beat ease-out transition', () => {
     const base = createBasePayload('4:5');
     const result = applyAndValidateAi25DPatch(base, {
-      version: 1,
       beats: [
         {
           beatId: '2a',
@@ -1549,7 +1547,6 @@ describe('applyAndValidateAi25DPatch', () => {
   it('suppresses auto hold camera transition when cameraTransitionMs is 0', () => {
     const base = createBasePayload('4:5');
     const result = applyAndValidateAi25DPatch(base, {
-      version: 1,
       beats: [
         {
           beatId: '2a',
@@ -1577,7 +1574,6 @@ describe('applyAndValidateAi25DPatch', () => {
   it('skips auto hold camera transition when camera delta is below threshold', () => {
     const base = createBasePayload('4:5');
     const result = applyAndValidateAi25DPatch(base, {
-      version: 1,
       beats: [
         {
           beatId: '2a',
@@ -1604,7 +1600,6 @@ describe('applyAndValidateAi25DPatch', () => {
   it('passes labeledPlayerIds through slideOverrides and rejects unknown playerIds', () => {
     const base = createBasePayload('4:5');
     const okResult = applyAndValidateAi25DPatch(base, {
-      version: 1,
       beats: [
         {
           beatId: 'b1',
@@ -1625,7 +1620,6 @@ describe('applyAndValidateAi25DPatch', () => {
     ).toEqual(['p1']);
 
     const errResult = applyAndValidateAi25DPatch(base, {
-      version: 1,
       beats: [
         {
           beatId: 'b1',

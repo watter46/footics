@@ -123,10 +123,10 @@ export function normalizeSlide(raw: unknown, index: number): DomainSlide {
   const texts = normalizeTexts(s.texts);
   const callouts = normalizeCallouts(s.callouts);
   const ball = normalizeBall(s.ball);
-
   const transitionDurationMs =
-    typeof s.transitionDurationMs === 'number'
-      ? Math.max(100, Math.min(30000, s.transitionDurationMs))
+    typeof s.transitionDurationMs === 'number' &&
+    Number.isFinite(s.transitionDurationMs)
+      ? Math.max(0, Math.min(30000, s.transitionDurationMs))
       : 1000;
   const pauseMs =
     typeof s.pauseMs === 'number'

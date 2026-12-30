@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as playerPhotosDb from '@/lib/db/player-photos';
 import * as queries from '@/lib/db/queries';
 import { db } from '@/lib/db/schema';
+import { resolveEffectiveSlideSegments } from '@/lib/tactical/engine/slide-timing';
 import {
   sharePayloadToNormalizedProject,
   TacticalExportSharePayloadSchema,
@@ -605,5 +606,44 @@ describe('src/lib/tactical/export/share-payload', () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it('preserves transitionDurationMs: 0 through sharePayloadToNormalizedProject and resolveEffectiveSlideSegments', () => {
+    const payload = TacticalExportSharePayloadSchema.parse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      scenes: [
+        { id: 'scene-1', players: {}, transitionDurationMs: 0, pauseMs: 800 },
+        { id: 'scene-2', players: {}, transitionDurationMs: 0, pauseMs: 1800 },
+      ],
+    });
+
+    const { project } = sharePayloadToNormalizedProject(payload);
+    const slides = project.phases[0].slides;
+    expect(slides[0].transitionDurationMs).toBe(0);
+    expect(slides[1].transitionDurationMs).toBe(0);
+
+    const segs = resolveEffectiveSlideSegments(slides);
+    expect(segs[1].startTimeMs).toBe(800);
+    expect(segs[1].playerMoveMs).toBe(0);
+    expect(segs[1].effectiveDurationMs).toBe(1800);
+  });
+
+  it('clamps negative transitionDurationMs to 0 and defaults omitted values to 1000', () => {
+    const payload = TacticalExportSharePayloadSchema.parse({
+      version: 1,
+      createdAt: Date.now(),
+      orientation: 'horizontal',
+      scenes: [
+        { id: 'scene-neg', players: {}, transitionDurationMs: -100 },
+        { id: 'scene-default', players: {} },
+      ],
+    });
+
+    const { project } = sharePayloadToNormalizedProject(payload);
+    const slides = project.phases[0].slides;
+    expect(slides[0].transitionDurationMs).toBe(0);
+    expect(slides[1].transitionDurationMs).toBe(1000);
   });
 });
