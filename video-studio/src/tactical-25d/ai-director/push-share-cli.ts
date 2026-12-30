@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { TacticalExportSharePayloadSchema } from '../../../../src/lib/tactical/export/share-payload';
+import { TacticalExportSharePayloadSchema } from '@/lib/tactical/export/share-payload';
 import { uploadSharePayload } from './share-client';
 
 export interface PushShareCliArgs {

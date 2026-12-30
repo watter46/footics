@@ -53,7 +53,13 @@ export function isScopedSourceFile(normFile: string): boolean {
   if (!/\.[tj]sx?$/.test(normFile) || normFile.endsWith('.d.ts')) return false;
   if (normFile.startsWith('extension/.wxt/')) return false;
   if (normFile.startsWith('extension/.output/')) return false;
-  return normFile.startsWith('src/') || normFile.startsWith('extension/');
+  if (normFile.startsWith('video-studio/node_modules/')) return false;
+  if (normFile.startsWith('video-studio/out/')) return false;
+  return (
+    normFile.startsWith('src/') ||
+    normFile.startsWith('extension/') ||
+    normFile.startsWith('video-studio/src/')
+  );
 }
 
 export function isExcludedFromLineLimit(normFile: string): boolean {
@@ -75,6 +81,7 @@ export function computeFileMetrics(
   const lines = content.split('\n').length;
   const nonTest = !isTestFile(normFile);
   const isLogger = normFile === 'src/lib/agents/logger.ts';
+  const isCliEntry = /^video-studio\/src\/.*-cli\.ts$/.test(normFile);
   const hasUseClient =
     /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]/.test(
       content,
@@ -114,7 +121,9 @@ export function computeFileMetrics(
         )
       : 0,
     consoleLog:
-      nonTest && !isLogger ? count(content, /\bconsole\.log\s*\(/g) : 0,
+      nonTest && !isLogger && !isCliEntry
+        ? count(content, /\bconsole\.log\s*\(/g)
+        : 0,
     deepRelativeImport: nonTest
       ? count(content, /from\s+['"]\.\.\/\.\.\//g)
       : 0,

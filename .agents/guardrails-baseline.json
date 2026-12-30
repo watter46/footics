@@ -1,8 +1,20 @@
 {
-  "maxLinesOver300": {},
+  "maxLinesOver300": {
+    "video-studio/src/tactical-video-adapter.ts": 385,
+    "video-studio/src/tactical-25d/PitchSurface25D.tsx": 454,
+    "video-studio/src/tactical-25d/ProjectedOverlay25D.tsx": 548,
+    "video-studio/src/tactical-25d/focus-badge-layout.ts": 665,
+    "video-studio/src/tactical-25d/geometry.ts": 479,
+    "video-studio/src/tactical-25d/projection.ts": 429,
+    "video-studio/src/tactical-25d/timeline-25d.ts": 1731,
+    "video-studio/src/tactical-25d/ai-director/apply-and-validate.ts": 1345,
+    "video-studio/src/tactical-25d/ai-director/deterministic-layout.ts": 360,
+    "video-studio/src/tactical-25d/ai-director/extract-motion.ts": 380
+  },
   "explicitAny": {
     "extension/features/memo-overlay/hooks/use-match-memo-loader.ts": 1,
-    "src/features/tactical-unified/hooks/animation-node-updater.ts": 3
+    "src/features/tactical-unified/hooks/animation-node-updater.ts": 3,
+    "video-studio/src/Root.tsx": 2
   },
   "reactFc": [
     "extension/features/canvas/components/QuickAnnotationCanvas.tsx"
@@ -72,7 +84,8 @@
     "extension/features/memo-overlay/components/QuickTagBar.tsx": 2,
     "extension/features/memo-overlay/hooks/use-overlay-shortcut-interceptor.ts": 1,
     "extension/features/memo-overlay/stores/use-overlay-store.ts": 2,
-    "extension/features/storage-sync/footics-app-bridge.ts": 4
+    "extension/features/storage-sync/footics-app-bridge.ts": 4,
+    "video-studio/src/tactical-25d/ai-director/deterministic-layout.ts": 1
   },
   "eslintDisable": [],
   "useClientViolations": [
@@ -164,6 +177,12 @@
     "src/features/teams/components/CopySeasonPlayersDialog.tsx",
     "src/features/teams/components/EditPlayerDialog.tsx",
     "src/features/teams/components/PlayerPhoto.tsx",
-    "src/features/teams/components/TeamSquadClient.tsx"
+    "src/features/teams/components/TeamSquadClient.tsx",
+    "video-studio/src/Root.tsx",
+    "video-studio/src/TacticalBoard25DComposition.tsx",
+    "video-studio/src/TacticalBoardComposition.tsx",
+    "video-studio/src/tactical-25d/CalloutCards25D.tsx",
+    "video-studio/src/tactical-25d/PitchSurface25D.tsx",
+    "video-studio/src/tactical-25d/ProjectedOverlay25D.tsx"
   ]
 }

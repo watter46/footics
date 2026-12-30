@@ -174,4 +174,63 @@ describe('code-guardrails validateFileAgainstBaseline', () => {
     );
     expect(errs.some((e) => e.includes('[R12: No Store Mocks]'))).toBe(true);
   });
+
+  it('enforces guardrails on video-studio/src/, exempts *-cli.ts console.log, and excludes node_modules/out/config', () => {
+    const longCode = Array.from({ length: 301 }, () => 'const x = 1;').join(
+      '\n',
+    );
+    const helperErrs = validateFileAgainstBaseline(
+      'video-studio/src/tactical-25d/new-helper.ts',
+      `${longCode}\nimport { a } from '../../lib/utils';\nconsole.log(a);`,
+      createEmptyBaseline(),
+    );
+    expect(helperErrs.some((e) => e.includes('[R8: File Size]'))).toBe(true);
+    expect(helperErrs.some((e) => e.includes('[R7: Logging]'))).toBe(true);
+    expect(helperErrs.some((e) => e.includes('[R9: Imports]'))).toBe(true);
+
+    const pascalErrs = validateFileAgainstBaseline(
+      'video-studio/src/tactical-25d/NewPanel.tsx',
+      'export function NewPanel() { return null; }',
+      createEmptyBaseline(),
+    );
+    expect(pascalErrs.some((e) => e.includes('[R8: Naming]'))).toBe(true);
+
+    const kebabErrs = validateFileAgainstBaseline(
+      'video-studio/src/tactical-25d/new-panel.tsx',
+      'export function NewPanel() { return null; }',
+      createEmptyBaseline(),
+    );
+    expect(kebabErrs.some((e) => e.includes('[R8: Naming]'))).toBe(false);
+
+    const cliErrs = validateFileAgainstBaseline(
+      'video-studio/src/tactical-25d/ai-director/sample-cli.ts',
+      `${longCode}\nimport { a } from '../../lib/utils';\nconsole.log(a);`,
+      createEmptyBaseline(),
+    );
+    expect(cliErrs.some((e) => e.includes('[R7: Logging]'))).toBe(false);
+    expect(cliErrs.some((e) => e.includes('[R9: Imports]'))).toBe(true);
+    expect(cliErrs.some((e) => e.includes('[R8: File Size]'))).toBe(true);
+
+    expect(
+      validateFileAgainstBaseline(
+        'video-studio/node_modules/remotion/index.ts',
+        'console.log(1);',
+        createEmptyBaseline(),
+      ),
+    ).toEqual([]);
+    expect(
+      validateFileAgainstBaseline(
+        'video-studio/out/bundle.js',
+        'console.log(1);',
+        createEmptyBaseline(),
+      ),
+    ).toEqual([]);
+    expect(
+      validateFileAgainstBaseline(
+        'video-studio/remotion.config.ts',
+        'console.log(1);',
+        createEmptyBaseline(),
+      ),
+    ).toEqual([]);
+  });
 });

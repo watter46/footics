@@ -5,6 +5,7 @@ globs:
   - "**/*.test.tsx"
   - "tests/**"
   - "src/**/__tests__/**"
+  - "video-studio/**/__tests__/**"
 ---
 # テスト規約 (Testing Standards)
 

@@ -4,10 +4,11 @@ globs:
   - "src/**"
   - "extension/**"
   - "tests/**"
+  - "video-studio/src/**"
 ---
 # コーディング規約 (Coding Standards)
 
-本プロジェクト（Footics）におけるコーディング規約です。`src/**`、`extension/**` および `tests/**` のファイルを編集・作成する際は、必ず本規約の「禁止コード ⇔ 推奨コード」と機械検証基準に従ってください。
+本プロジェクト（Footics）におけるコーディング規約です。`src/**`、`extension/**`、`tests/**` および `video-studio/src/**` のファイルを編集・作成する際は、必ず本規約の「禁止コード ⇔ 推奨コード」と機械検証基準に従ってください。
 
 ---
 

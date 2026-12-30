@@ -1,7 +1,7 @@
 import {
   type TacticalExportSharePayload,
   TacticalExportSharePayloadSchema,
-} from '../../../../src/lib/tactical/export/share-payload';
+} from '@/lib/tactical/export/share-payload';
 
 export const DEFAULT_FOOTICS_BASE_URL = 'https://footics.watool.workers.dev';
 export const SHARE_API_PATH = '/api/tactical-export/share';
