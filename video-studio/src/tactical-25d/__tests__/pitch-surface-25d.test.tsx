@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { clampToScreenNorm } from '@/lib/types/tactical/branded';
 import type { PitchPlayer } from '@/lib/types/tactical/domain-entities';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
-import { PitchSurface25D } from '../PitchSurface25D';
+import { PitchSurface25D } from '../components/pitch-surface-25d';
 import { BLUE_CHARCOAL_V2_PALETTE } from '../palette';
 import { evaluate25DFrame } from '../timeline-25d';
 

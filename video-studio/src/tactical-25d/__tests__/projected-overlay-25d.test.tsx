@@ -4,7 +4,7 @@ import {
   ProjectedOverlay25D,
   resolveCalloutLeaderEndpoint,
   resolveFocusBadgeLayouts,
-} from '../ProjectedOverlay25D';
+} from '../components/projected-overlay-25d';
 import { BLUE_CHARCOAL_V2_PALETTE } from '../palette';
 import type { Evaluated25DFrame } from '../timeline-25d';
 

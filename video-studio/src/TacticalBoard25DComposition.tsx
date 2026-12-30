@@ -1,10 +1,10 @@
 import type React from 'react';
 import { useEffect, useMemo } from 'react';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
-import { CalloutCards25D } from './tactical-25d/CalloutCards25D';
+import { CalloutCards25D } from './tactical-25d/components/callout-cards-25d';
+import { PitchSurface25D } from './tactical-25d/components/pitch-surface-25d';
+import { ProjectedOverlay25D } from './tactical-25d/components/projected-overlay-25d';
 import { useTactical25DFonts } from './tactical-25d/fonts';
-import { PitchSurface25D } from './tactical-25d/PitchSurface25D';
-import { ProjectedOverlay25D } from './tactical-25d/ProjectedOverlay25D';
 import {
   getTactical25DPalette,
   type Tactical25DPalette,

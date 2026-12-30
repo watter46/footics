@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BeatProgressBar25D } from '../../TacticalBoard25DComposition';
-import { CalloutCards25D } from '../CalloutCards25D';
+import { CalloutCards25D } from '../components/callout-cards-25d';
 import { BLUE_CHARCOAL_V2_PALETTE } from '../palette';
 import type { ResolvedCallout25D } from '../timeline-25d';
 

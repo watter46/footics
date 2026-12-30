@@ -7,9 +7,9 @@ import {
   CALLOUT_CARD_PADDING_X,
   CALLOUT_CARD_PADDING_Y,
   parseCalloutLineSegments,
-} from './callout-metrics';
-import type { Tactical25DPalette } from './palette';
-import type { ResolvedCallout25D } from './timeline-25d';
+} from '../callout-metrics';
+import type { Tactical25DPalette } from '../palette';
+import type { ResolvedCallout25D } from '../timeline-25d';
 
 export interface CalloutCards25DProps {
   readonly callouts: readonly ResolvedCallout25D[];
