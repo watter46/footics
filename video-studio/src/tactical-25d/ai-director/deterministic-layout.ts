@@ -3,12 +3,12 @@
  * Pure TypeScript module with zero React/DOM dependencies.
  */
 
+import { resolveTacticalVideoMetadata } from '@video/tactical-video-adapter';
 import { resolveEffectiveSlideSegments } from '@/lib/tactical/engine/slide-timing';
 import type {
   TacticalExportSharePayload,
   TacticalSceneLike,
 } from '@/lib/tactical/export/share-payload';
-import { resolveTacticalVideoMetadata } from '../../tactical-video-adapter';
 import type { Ai25DBeatMode, Ai25DBeatPatch } from './patch-schema';
 
 export {

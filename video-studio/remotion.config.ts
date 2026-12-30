@@ -16,6 +16,7 @@ Config.overrideWebpackConfig((currentConfig) => {
       alias: {
         ...(currentConfig.resolve?.alias ?? {}),
         '@': srcPath,
+        '@video': path.resolve(process.cwd(), 'src'),
       },
       modules: [
         localNodeModules,

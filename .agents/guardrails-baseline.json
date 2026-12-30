@@ -72,8 +72,7 @@
     "extension/features/memo-overlay/components/QuickTagBar.tsx": 2,
     "extension/features/memo-overlay/hooks/use-overlay-shortcut-interceptor.ts": 1,
     "extension/features/memo-overlay/stores/use-overlay-store.ts": 2,
-    "extension/features/storage-sync/footics-app-bridge.ts": 4,
-    "video-studio/src/tactical-25d/ai-director/deterministic-layout.ts": 1
+    "extension/features/storage-sync/footics-app-bridge.ts": 4
   },
   "eslintDisable": [],
   "useClientViolations": [
@@ -92,9 +91,7 @@
     "extension/features/dashboard/components/ScreenshotEmptyState.tsx",
     "extension/features/dashboard/components/VideoGroupCard.tsx",
     "extension/features/memo-overlay/components/QuickTagBar.tsx",
-    "src/components/features/tactical-unified/canvas/PilotCanvas.tsx",
     "src/components/layout/TeamsDropdown.tsx",
-    "src/components/ui/PilotFeature.tsx",
     "src/components/ui/TacticalBenchIndicator.tsx",
     "src/features/analysis/components/EventTimeline.tsx",
     "src/features/analysis/components/MatchMemoDisplay.tsx",

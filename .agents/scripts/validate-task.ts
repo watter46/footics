@@ -419,6 +419,11 @@ export function validateTaskMarkdown(
   };
 }
 
+export function isActiveTaskPath(filePath: string): boolean {
+  const normalized = filePath.replace(/\\/g, '/');
+  return /^tasks\/TASK-[^/]+\.md$/.test(normalized);
+}
+
 export function listActiveTaskFiles(cwd = process.cwd()): string[] {
   const tasksDir = path.join(cwd, 'tasks');
   if (!fs.existsSync(tasksDir)) return [];
@@ -434,7 +439,7 @@ export function listActiveTaskFiles(cwd = process.cwd()): string[] {
       .split('\n')
       .filter((l) => l.length > 3 && !l.startsWith(' D') && !l.startsWith('D '))
       .map((l) => l.slice(3).split(' -> ').pop()?.trim() ?? '')
-      .filter((f) => f.includes('TASK-') && f.endsWith('.md'));
+      .filter(isActiveTaskPath);
   } catch {
     return [];
   }

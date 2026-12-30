@@ -16,6 +16,7 @@ export default defineConfig({
     ],
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@video': path.resolve(__dirname, './video-studio/src'),
       '~': path.resolve(__dirname, './extension'),
       remotion: path.resolve(__dirname, './video-studio/node_modules/remotion'),
       '@remotion/google-fonts/Inter': path.resolve(

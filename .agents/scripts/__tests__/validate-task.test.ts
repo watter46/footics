@@ -6,6 +6,7 @@ import {
   extractDeletedTargetFiles,
   extractNegativeContracts,
   extractTaskCommitMessage,
+  isActiveTaskPath,
   validateTaskMarkdown,
 } from '../validate-task';
 
@@ -233,5 +234,14 @@ describe('validate-task.ts', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('isActiveTaskPath accepts only top-level tasks/TASK-*.md and excludes tasks/archive/', () => {
+    expect(isActiveTaskPath('tasks/TASK-245-foo.md')).toBe(true);
+    expect(isActiveTaskPath('tasks/archive/TASK-001-foo.md')).toBe(false);
+    expect(isActiveTaskPath('tasks/archive/sub/TASK-002.md')).toBe(false);
+    expect(isActiveTaskPath('tasks/README.md')).toBe(false);
+    expect(isActiveTaskPath('tasks\\TASK-245-foo.md')).toBe(true);
+    expect(isActiveTaskPath('tasks\\archive\\TASK-001.md')).toBe(false);
   });
 });
