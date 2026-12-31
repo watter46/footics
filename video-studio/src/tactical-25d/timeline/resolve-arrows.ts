@@ -132,11 +132,20 @@ export function resolveArrows25D(
     const isSync = Boolean(
       isLofted && a.arrowType === 'pass' && bSrc && bDst && bDist > 1e-3,
     );
+    const isPreMoveHide = ov?.hideOnMoveStart === true;
     const isSyncTx =
-      isSync && !isPaused && !isPreMove && nextSlideIndex === e.firstSlideIndex;
+      isSync &&
+      !isPreMoveHide &&
+      !isPaused &&
+      !isPreMove &&
+      nextSlideIndex === e.firstSlideIndex;
     const startSec =
       ov?.startSec ??
-      (isSyncTx ? e.startSec : e.startSec + (a.effect?.delay ?? 0.15));
+      (isSync && !isPreMoveHide && e.preMoveSec > 0
+        ? e.startSec + e.preMoveSec
+        : isSyncTx
+          ? e.startSec
+          : e.startSec + (a.effect?.delay ?? 0.15));
     const opacity = computeFadeAlpha(
       timeSec,
       startSec,
@@ -146,7 +155,13 @@ export function resolveArrows25D(
     );
     if (opacity <= 0) continue;
 
-    const dur = ov?.drawDurationSec ?? Math.min(0.65, e.transitionSec * 0.65);
+    const dur =
+      isPreMoveHide && e.preMoveSec > 0
+        ? Math.min(
+            e.preMoveSec * 0.9,
+            ov?.drawDurationSec ?? e.preMoveSec * 0.65,
+          )
+        : (ov?.drawDurationSec ?? Math.min(0.65, e.transitionSec * 0.65));
     const progress = easeOutCubic(dur > 0 ? (timeSec - startSec) / dur : 1);
     const pts = resolvePts(a, ar, players);
     if (pts.length < 2) continue;
@@ -222,6 +237,8 @@ export function resolveArrows25D(
       aspectRatio: ar,
       camera,
       layout,
+      hideOnMoveStart: isPreMoveHide,
+      ballSizeScale: 1,
     });
     if (lofted) loftedArrows.push(lofted);
   }

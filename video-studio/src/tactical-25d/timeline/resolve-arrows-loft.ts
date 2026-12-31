@@ -25,6 +25,16 @@ import {
 } from './timeline-spans';
 import type { ResolvedLoftedArrow25D } from './timeline-types';
 
+export const BALL_CENTER_Y_RATIO = 0.6;
+
+export function computeBallCenterOffsetY(
+  depthScale: number,
+  sizeScale: number,
+  uiScale: number,
+): number {
+  return 8.0 * depthScale * sizeScale * uiScale * BALL_CENTER_Y_RATIO;
+}
+
 export function computeLoftHeightPx(
   progress: number,
   distPitch: number,
@@ -67,12 +77,14 @@ const projLoft = (
   dist: number,
   cam: Camera25DState,
   lay: PitchLayout25D,
+  ballSizeScale: number,
 ) => {
   const p = projectPitchToScreen(pt, cam, lay);
   return {
     x: p.sx,
     y:
       p.sy -
+      computeBallCenterOffsetY(p.depthScale, ballSizeScale, lay.uiScale) -
       computeLoftHeightPx(t, dist, p.depthScale, lay.uiScale).loftHeightPx,
   };
 };
@@ -85,10 +97,18 @@ function buildSyncPts(
   ar: AspectRatio,
   cam: Camera25DState,
   lay: PitchLayout25D,
+  ballSizeScale: number,
 ) {
   if (endT <= 1e-6) {
     return [
-      projLoft(evaluateBallPitchPointAt(src, dst, 0, ar), 0, dist, cam, lay),
+      projLoft(
+        evaluateBallPitchPointAt(src, dst, 0, ar),
+        0,
+        dist,
+        cam,
+        lay,
+        ballSizeScale,
+      ),
     ];
   }
   return Array.from({ length: 25 }, (_, i) => {
@@ -99,6 +119,7 @@ function buildSyncPts(
       dist,
       cam,
       lay,
+      ballSizeScale,
     );
   });
 }
@@ -112,6 +133,7 @@ function buildArrowLoftPts(
   prog: number,
   cam: Camera25DState,
   lay: PitchLayout25D,
+  ballSizeScale: number,
 ) {
   const poly = parseSvgPolyline(
     buildArrowPath25D({
@@ -148,12 +170,13 @@ function buildArrowLoftPts(
             dist,
             cam,
             lay,
+            ballSizeScale,
           ),
         );
       }
       break;
     }
-    out.push(projLoft(sampled[i], u, dist, cam, lay));
+    out.push(projLoft(sampled[i], u, dist, cam, lay, ballSizeScale));
   }
   return out;
 }
@@ -178,6 +201,8 @@ export interface BuildLoftedArrowParams {
   readonly aspectRatio: AspectRatio;
   readonly camera: Camera25DState;
   readonly layout: PitchLayout25D;
+  readonly hideOnMoveStart?: boolean;
+  readonly ballSizeScale?: number;
 }
 
 export function buildLoftedArrow25D(
@@ -203,24 +228,41 @@ export function buildLoftedArrow25D(
     aspectRatio: ar,
     camera,
     layout,
+    hideOnMoveStart,
+    ballSizeScale = 1,
   } = params;
 
   let cpProg = Math.max(0, Math.min(1, progress));
   let endT = cpProg;
   if (isSync && bSrc && bDst) {
-    if (isSyncTx) {
+    if (hideOnMoveStart === true) {
+      cpProg = Math.max(0, Math.min(1, progress));
+      endT = cpProg;
+    } else if (isSyncTx) {
       cpProg = Math.max(0, Math.min(1, easedProgress));
       endT = cpProg;
     } else if (isPaused || timeSec >= settleSec) {
       cpProg = 1;
       endT = bDist > 4 ? Math.max(0.92, 1 - 1.5 / bDist) : 1;
+    } else {
+      return null;
     }
   }
 
   const sPts =
     isSync && bSrc && bDst
-      ? buildSyncPts(bSrc, bDst, bDist, endT, ar, camera, layout)
-      : buildArrowLoftPts(a, pts, cp, sStart, sEnd, cpProg, camera, layout);
+      ? buildSyncPts(bSrc, bDst, bDist, endT, ar, camera, layout, ballSizeScale)
+      : buildArrowLoftPts(
+          a,
+          pts,
+          cp,
+          sStart,
+          sEnd,
+          cpProg,
+          camera,
+          layout,
+          ballSizeScale,
+        );
   if (sPts.length < 1) return null;
 
   const head = sPts[sPts.length - 1];

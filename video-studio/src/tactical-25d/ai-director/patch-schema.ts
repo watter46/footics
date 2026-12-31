@@ -98,6 +98,8 @@ export const Ai25DArrowPatchSchema = z
     flowDash: z.boolean().optional(),
     flowDashSpeedPxPerSec: z.number().finite().positive().max(400).optional(),
     hideOnMoveStart: z.boolean().optional(),
+    drawInPreMove: z.boolean().optional(),
+    drawDurationMs: z.number().finite().positive().max(10000).optional(),
   })
   .strict();
 export type Ai25DArrowPatch = Readonly<z.infer<typeof Ai25DArrowPatchSchema>>;

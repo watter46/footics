@@ -7,6 +7,7 @@ import {
 import type { PitchPlayer } from '@/lib/types/tactical/domain-entities';
 import type { DomainTacticalPhase } from '@/lib/types/tactical/domain-hierarchy';
 import { projectPitchToScreen, screenNormToPitchLocal } from '../projection';
+import { computeBallCenterOffsetY } from '../timeline/resolve-arrows-loft';
 import {
   computeFlowDashOffset,
   computeFocusBadgeOpacity,
@@ -918,7 +919,14 @@ describe('evaluate25DFrame', () => {
       frame.camera,
       frame.layout,
     );
-    expect(Math.abs(lofted.headY - groundProj.sy)).toBeLessThan(1);
+    const expectedHeadY =
+      groundProj.sy -
+      computeBallCenterOffsetY(
+        groundProj.depthScale,
+        frame.ball?.sizeScale ?? 1,
+        frame.layout.uiScale,
+      );
+    expect(Math.abs(lofted.headY - expectedHeadY)).toBeLessThan(1);
   });
 
   it('keeps ground pass arrows out of loftedArrows when neither arrow nor ball is lofted', () => {
@@ -1307,11 +1315,17 @@ describe('evaluate25DFrame', () => {
       expect(Math.abs(lofted!.headX - frame.ball!.screenX)).toBeLessThanOrEqual(
         0.5,
       );
-      expect(
-        Math.abs(
-          lofted!.headY - (frame.ball!.screenY - frame.ball!.loftHeightPx),
-        ),
-      ).toBeLessThanOrEqual(0.5);
+      const expectedBallCenterY =
+        frame.ball!.screenY -
+        computeBallCenterOffsetY(
+          frame.ball!.depthScale,
+          frame.ball!.sizeScale,
+          frame.layout.uiScale,
+        ) -
+        frame.ball!.loftHeightPx;
+      expect(Math.abs(lofted!.headY - expectedBallCenterY)).toBeLessThanOrEqual(
+        0.5,
+      );
     }
 
     // Paused after arrival (t = 1.8s)
@@ -2025,5 +2039,113 @@ describe('evaluate25DFrame', () => {
     const omittedH2 = omittedFrame.players.find((p) => p.id === 'h2');
     expect(omittedH1?.focusBadgeLabel).toBeDefined();
     expect(omittedH2?.focusBadgeLabel).toBeDefined();
+  });
+
+  it('draws lofted pass arrow during preMoveMs and clears it after move starts (v2.5 two-stage E2E)', () => {
+    const base = makeBasePhase();
+    const s1 = base.slides[0];
+    const s2 = base.slides[1];
+    const phase: DomainTacticalPhase = {
+      ...base,
+      slides: [
+        {
+          ...s1,
+          id: 's1',
+          pauseMs: toMilliseconds(500),
+          transitionDurationMs: toMilliseconds(0),
+          ball: {
+            ...s1.ball,
+            x: clampToScreenNorm(25),
+            y: clampToScreenNorm(65),
+            visible: true,
+          },
+          arrows: [],
+        },
+        {
+          ...s2,
+          id: 's2',
+          pauseMs: toMilliseconds(1000),
+          transitionDurationMs: toMilliseconds(1000),
+          preMoveMs: toMilliseconds(600),
+          easing: 'ease-in-out',
+          ball: {
+            ...s2.ball,
+            x: clampToScreenNorm(75),
+            y: clampToScreenNorm(35),
+            visible: true,
+            trajectory: {
+              type: 'arc_right',
+              curveOffset: 25,
+              lofted: true,
+            },
+          },
+          arrows: [
+            {
+              id: 'arr-v25-lofted',
+              annotationType: 'arrow',
+              arrowType: 'pass',
+              points: [
+                { x: clampToScreenNorm(25), y: clampToScreenNorm(65) },
+                { x: clampToScreenNorm(75), y: clampToScreenNorm(35) },
+              ],
+              color: '#facc15',
+              strokeWidth: 2,
+              curveType: 'straight',
+              dashArray: [],
+              startMarker: 'none',
+              endMarker: 'arrow',
+              lofted: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    const overlayOverrides = {
+      arrowTimings: {
+        'arr-v25-lofted': {
+          startSec: 0.5,
+          drawDurationSec: 0.39,
+          endSec: 1.28,
+          fadeInSec: 0.0975,
+          fadeOutSec: 0.18,
+          hideOnMoveStart: true,
+        },
+      },
+    };
+
+    // During preMove end (0.5s + 0.5s = 1.0s): arrow fully drawn before move starts at 1.1s
+    const preMoveEndFrame = evaluate25DFrame({
+      phase,
+      timeSec: 1.0,
+      totalSec: 3.1,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides,
+    });
+    const preMoveArrow = preMoveEndFrame.loftedArrows.find(
+      (a) => a.id === 'arr-v25-lofted',
+    );
+    expect(preMoveArrow).toBeDefined();
+    expect(preMoveArrow!.progress).toBe(1);
+
+    // 0.25s after move starts (1.1s + 0.25s = 1.35s): arrow gone, ball flying
+    const midMoveFrame = evaluate25DFrame({
+      phase,
+      timeSec: 1.35,
+      totalSec: 3.1,
+      width: 720,
+      height: 1280,
+      cameraPreset: 'static_tilt',
+      autoSlideLabelCard: false,
+      teamVisibility: 'both',
+      overlayOverrides,
+    });
+    expect(midMoveFrame.loftedArrows).toHaveLength(0);
+    expect(midMoveFrame.ball).not.toBeNull();
+    expect(midMoveFrame.ball!.loftHeightPx).toBeGreaterThan(0);
   });
 });

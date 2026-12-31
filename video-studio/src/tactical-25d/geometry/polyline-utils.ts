@@ -3,6 +3,13 @@ import type { PitchLocalPoint } from '../projection';
 export const CURVE_SAMPLE_SEGMENTS = 48;
 const DRIBBLE_AMPLITUDE = 1.1;
 const DRIBBLE_WAVELENGTH = 4.0;
+const DRIBBLE_START_TAPER_LEN = 1.8;
+const DRIBBLE_END_TAPER_LEN = 1.8;
+
+function smoothstep(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
 
 function formatNum(value: number): string {
   return value.toFixed(3);
@@ -179,6 +186,9 @@ export function applyDribbleWave(
   const total = computeTotalLength(points);
   if (total <= 1e-6) return [...points];
 
+  const startTaperLen = Math.min(DRIBBLE_START_TAPER_LEN, total * 0.25);
+  const endTaperLen = Math.min(DRIBBLE_END_TAPER_LEN, total * 0.3);
+
   const out: PitchLocalPoint[] = [];
   let acc = 0;
   for (let i = 0; i < points.length; i++) {
@@ -199,12 +209,15 @@ export function applyDribbleWave(
     }
     const nx = -ty / len;
     const ny = tx / len;
-    const u = acc / total;
-    const taper = Math.min(1, u / 0.12, (1 - u) / 0.12);
+    const startTaper =
+      startTaperLen > 1e-6 ? smoothstep(acc / startTaperLen) : 1;
+    const endTaper =
+      endTaperLen > 1e-6 ? smoothstep((total - acc) / endTaperLen) : 1;
+    const taper = startTaper * endTaper;
     const offset =
       Math.sin((acc / DRIBBLE_WAVELENGTH) * Math.PI * 2) *
       DRIBBLE_AMPLITUDE *
-      Math.max(0, taper);
+      taper;
     out.push({
       x: points[i].x + nx * offset,
       y: points[i].y + ny * offset,

@@ -181,8 +181,8 @@ export function buildArrowPath25D(params: {
   const finalPoints =
     style.styleKind === 'dribble' ? applyDribbleWave(trimmed) : trimmed;
 
-  const head = finalPoints[finalPoints.length - 1];
-  const prev = finalPoints[Math.max(0, finalPoints.length - 2)];
+  const head = trimmed[trimmed.length - 1];
+  const prev = trimmed[Math.max(0, trimmed.length - 2)];
   const dx = head.x - prev.x;
   const dy = head.y - prev.y;
   const headAngleDeg =

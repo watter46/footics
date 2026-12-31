@@ -227,4 +227,98 @@ describe('geometry & pin-validator', () => {
     const shortLen = polylineLength(parsePathPoints(shortArrow.d));
     expect(shortLen).toBeGreaterThanOrEqual(0.8);
   });
+
+  it('case 7 (dribble head angle): matches unwaved pass baseline within ±2° across progresses and ends at headX/headY', () => {
+    const routes: Array<{
+      curveType: 'straight' | 'curved';
+      points: Array<{ x: number; y: number }>;
+    }> = [
+      {
+        curveType: 'straight',
+        points: [
+          { x: 10, y: 80 },
+          { x: 70, y: 20 },
+        ],
+      },
+      {
+        curveType: 'curved',
+        points: [
+          { x: 10, y: 80 },
+          { x: 70, y: 20 },
+        ],
+      },
+    ];
+    const progresses = [0.25, 0.5, 0.75, 1.0];
+
+    for (const route of routes) {
+      for (const progress of progresses) {
+        const dribble = buildArrowPath25D({
+          points: route.points,
+          curveType: route.curveType,
+          arrowType: 'dribble',
+          progress,
+          shortenEndDist: 0,
+        });
+        const baseline = buildArrowPath25D({
+          points: route.points,
+          curveType: route.curveType,
+          arrowType: 'pass',
+          progress,
+          shortenEndDist: 0,
+        });
+
+        expect(
+          Math.abs(dribble.headAngleDeg - baseline.headAngleDeg),
+        ).toBeLessThanOrEqual(2);
+        const pts = parsePathPoints(dribble.d);
+        const last = pts[pts.length - 1];
+        expect(last.x).toBeCloseTo(dribble.headX, 2);
+        expect(last.y).toBeCloseTo(dribble.headY, 2);
+      }
+    }
+  });
+
+  it('case 8 (dribble phase stability): wave normal offset stays aligned in the shared prefix between progress 0.5 and 1.0', () => {
+    const points = [
+      { x: 10, y: 50 },
+      { x: 70, y: 50 },
+    ];
+    const half = buildArrowPath25D({
+      points,
+      curveType: 'straight',
+      arrowType: 'dribble',
+      progress: 0.5,
+      shortenEndDist: 0,
+    });
+    const full = buildArrowPath25D({
+      points,
+      curveType: 'straight',
+      arrowType: 'dribble',
+      progress: 1.0,
+      shortenEndDist: 0,
+    });
+
+    const halfPts = parsePathPoints(half.d);
+    const fullPts = parsePathPoints(full.d);
+
+    // Sample interior points well before the end taper of progress=0.5 (x in [14, 34])
+    const sampleXs = [15, 20, 25, 30];
+    const interpY = (
+      pts: ReadonlyArray<{ x: number; y: number }>,
+      x: number,
+    ) => {
+      for (let i = 1; i < pts.length; i++) {
+        if (pts[i - 1].x <= x && pts[i].x >= x) {
+          const span = pts[i].x - pts[i - 1].x;
+          const t = span > 1e-6 ? (x - pts[i - 1].x) / span : 0;
+          return pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t;
+        }
+      }
+      return Number.NaN;
+    };
+
+    for (const x of sampleXs) {
+      expect(interpY(halfPts, x)).toBeCloseTo(interpY(fullPts, x), 1);
+    }
+  });
 });

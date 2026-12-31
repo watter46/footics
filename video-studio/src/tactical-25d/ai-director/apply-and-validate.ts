@@ -139,7 +139,12 @@ export function applyAndValidateAi25DPatch(
   const hasAnyArrowTimingFlags = entries.some((e) =>
     e.arrows.some(
       (a) =>
-        a.drawWithMotion || a.hideAfterMove || a.flowDash || a.hideOnMoveStart,
+        a.drawWithMotion ||
+        a.hideAfterMove ||
+        a.flowDash ||
+        a.hideOnMoveStart ||
+        a.drawInPreMove !== undefined ||
+        a.drawDurationMs !== undefined,
     ),
   );
   if (hasAnyCallouts || shouldExpandBeatCamera || hasAnyArrowTimingFlags) {

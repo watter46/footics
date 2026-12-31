@@ -29,10 +29,6 @@ import type {
   Ai25DZonePatch,
 } from './patch-schema';
 
-const MAX_CALLOUTS_PER_ENTRY = 1;
-const MAX_ARROWS_PER_ENTRY = 3;
-const MAX_ZONES_PER_ENTRY = 2;
-
 export interface NormalizedEntry {
   readonly key: string;
   readonly sourceSlideIndex: number;
@@ -80,11 +76,9 @@ export function normalizeEntries(
     let prevSourceSlideIndex = -1;
     for (let i = 0; i < patch.beats.length; i++) {
       const beat = patch.beats[i];
-      if (seenBeatIds.has(beat.beatId)) {
+      if (seenBeatIds.has(beat.beatId))
         errors.push(`beats[${i}]: duplicate beatId "${beat.beatId}"`);
-      } else {
-        seenBeatIds.add(beat.beatId);
-      }
+      seenBeatIds.add(beat.beatId);
       if (i > 0 && beat.sourceSlideIndex < prevSourceSlideIndex) {
         errors.push(
           `beats[${i}]: sourceSlideIndex ${beat.sourceSlideIndex} must be >= previous ${prevSourceSlideIndex} (monotonic non-decreasing)`,
@@ -122,18 +116,14 @@ export function validateAndResolveEntries(
       );
       continue;
     }
-    if (entry.callouts.length > MAX_CALLOUTS_PER_ENTRY)
-      errors.push(
-        `${entry.key}: callouts count ${entry.callouts.length} exceeds max ${MAX_CALLOUTS_PER_ENTRY}`,
-      );
-    if (entry.arrows.length > MAX_ARROWS_PER_ENTRY)
-      errors.push(
-        `${entry.key}: arrows count ${entry.arrows.length} exceeds max ${MAX_ARROWS_PER_ENTRY}`,
-      );
-    if (entry.zones.length > MAX_ZONES_PER_ENTRY)
-      errors.push(
-        `${entry.key}: zones count ${entry.zones.length} exceeds max ${MAX_ZONES_PER_ENTRY}`,
-      );
+    for (const [k, n, max] of [
+      ['callouts', entry.callouts.length, 1],
+      ['arrows', entry.arrows.length, 3],
+      ['zones', entry.zones.length, 2],
+    ] as const) {
+      if (n > max)
+        errors.push(`${entry.key}: ${k} count ${n} exceeds max ${max}`);
+    }
     const validIds = slidePlayerIdsList[idx];
     const playerPositions = slidePlayerPositionsList[idx];
     const pushIfOutside = (label: string, x: number, y: number) => {
@@ -169,13 +159,12 @@ export function validateAndResolveEntries(
         errors.push(`${entry.key}.arrows[${arrow.id}]: ${resolved.error}`);
         continue;
       }
-      resolved.points.forEach((pt, pIdx) => {
+      for (let pIdx = 0; pIdx < resolved.points.length; pIdx++)
         pushIfOutside(
           `${entry.key}.arrows[${arrow.id}].points[${pIdx}]`,
-          pt.x,
-          pt.y,
+          resolved.points[pIdx].x,
+          resolved.points[pIdx].y,
         );
-      });
       resolvedByEntry[i].set(arrow.id, resolved.points);
     }
     for (const z of entry.zones) {
@@ -211,38 +200,56 @@ export function buildArrowTimings(
         !arrow.drawWithMotion &&
         !arrow.hideAfterMove &&
         !arrow.flowDash &&
-        !arrow.hideOnMoveStart
+        !arrow.hideOnMoveStart &&
+        arrow.drawInPreMove === undefined &&
+        arrow.drawDurationMs === undefined
       )
         continue;
       if (explicit?.[arrow.id] !== undefined) continue;
       if (!next) next = { ...existingTimings };
       const useHide = arrow.hideOnMoveStart === true && preMoveSec > 0;
-      const startSec = useHide
-        ? segStartSec
-        : arrow.drawWithMotion === true
-          ? moveStartSec
-          : segStartSec;
-      const endSec = useHide
-        ? Math.min(segEndSec, moveStartSec + 0.15)
-        : arrow.hideAfterMove === true
-          ? Math.min(segEndSec, moveEndSec + 0.3)
-          : segEndSec;
-      let drawDurationSec = useHide
-        ? Math.min(0.15, Math.max(0.05, preMoveSec * 0.3))
-        : arrow.drawWithMotion === true
-          ? moveSec > 0
-            ? moveSec
-            : 0.4
+      const usePreMoveDraw =
+        preMoveSec > 0 &&
+        (arrow.drawInPreMove === true ||
+          (arrow.kind === 'pass' && useHide && arrow.drawInPreMove !== false));
+      const isTwoStage = useHide && usePreMoveDraw;
+      const startSec =
+        !useHide && arrow.drawWithMotion === true ? moveStartSec : segStartSec;
+      const endSec = isTwoStage
+        ? Math.min(segEndSec, moveStartSec + 0.18)
+        : useHide
+          ? Math.min(segEndSec, moveStartSec + 0.15)
+          : arrow.hideAfterMove === true
+            ? Math.min(segEndSec, moveEndSec + 0.3)
+            : segEndSec;
+      const rawDrawSec =
+        arrow.drawDurationMs !== undefined
+          ? arrow.drawDurationMs / 1000
           : undefined;
-      if (arrow.flowDash === true && drawDurationSec === undefined)
-        drawDurationSec = 0.15;
+      const drawDurationSec = isTwoStage
+        ? Math.min(preMoveSec * 0.9, rawDrawSec ?? preMoveSec * 0.65)
+        : useHide
+          ? Math.min(0.15, Math.max(0.05, preMoveSec * 0.3))
+          : rawDrawSec !== undefined
+            ? arrow.drawInPreMove === true && preMoveSec > 0
+              ? Math.min(preMoveSec * 0.9, rawDrawSec)
+              : rawDrawSec
+            : arrow.drawWithMotion === true
+              ? moveSec > 0
+                ? moveSec
+                : 0.4
+              : arrow.flowDash === true
+                ? 0.15
+                : undefined;
+      const fadeInSec = isTwoStage
+        ? Math.min(0.12, Math.max(0.04, (drawDurationSec ?? 0) * 0.25))
+        : 0.15;
+      const fadeOutSec = isTwoStage ? 0.18 : 0.15;
       next[arrow.id] = {
         startSec,
         endSec,
         ...(drawDurationSec !== undefined ? { drawDurationSec } : {}),
-        ...(useHide
-          ? { fadeInSec: 0.15, fadeOutSec: 0.15, hideOnMoveStart: true }
-          : {}),
+        ...(useHide ? { fadeInSec, fadeOutSec, hideOnMoveStart: true } : {}),
         ...(arrow.flowDash === true ? { flowDash: true } : {}),
         ...(arrow.flowDash === true && arrow.flowDashSpeedPxPerSec !== undefined
           ? { flowDashSpeedPxPerSec: arrow.flowDashSpeedPxPerSec }

@@ -5,6 +5,7 @@ import {
   type FocusBadgeBox25D,
 } from '../focus-badge-layout';
 import type { Tactical25DPalette } from '../palette';
+import { computeBallCenterOffsetY } from '../timeline/resolve-arrows-loft';
 import type {
   ResolvedBall25D,
   ResolvedCallout25D,
@@ -88,7 +89,9 @@ export function renderBall25D(
   const r = 8.0 * ball.depthScale * ball.sizeScale * uiScale;
   const shadowScale = 1 - 0.35 * ball.loftNormalized;
   const shadowOpacity = 0.78 - 0.28 * ball.loftNormalized;
-  const ballCy = -r * 0.6 - ball.loftHeightPx;
+  const ballCy =
+    -computeBallCenterOffsetY(ball.depthScale, ball.sizeScale, uiScale) -
+    ball.loftHeightPx;
   const centerPentagon = makePentagonPoints(0, 0, r * 0.38);
   const outerAngles = Array.from(
     { length: 5 },
