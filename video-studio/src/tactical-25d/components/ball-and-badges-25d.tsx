@@ -185,7 +185,13 @@ export function renderFocusBadgesLayer(
     <g data-focus-badges-layer="true">
       {[...badgeLayouts.values()].map((box) => {
         const player = playersById.get(box.playerId);
-        const badgeOpacity = (player?.opacity ?? 1) * focusBadgeOpacity;
+        const badgeOpacity =
+          (player?.opacity ?? 1) *
+          focusBadgeOpacity *
+          (player?.focusBadgeOpacity ?? 1);
+        if (badgeOpacity <= 0.001) {
+          return null;
+        }
         const isAway = player?.team === 'away';
         const badgeStroke = isAway
           ? palette.focusBadgeAwayStroke

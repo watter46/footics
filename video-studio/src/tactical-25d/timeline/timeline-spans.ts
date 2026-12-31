@@ -45,6 +45,12 @@ export function computeFocusBadgeOpacity(
     }
     return Math.min(1, 0.3 + 0.7 * Math.min(1, elapsedPauseSec / 0.2));
   }
+  if (behavior === 'pre_move_only') {
+    if (!isPaused) {
+      return Math.max(0, 1 - Math.min(1, elapsedMoveSec / 0.15));
+    }
+    return 0;
+  }
   // hide_during_move
   if (!isPaused) {
     return Math.max(0, 1 - Math.min(1, elapsedMoveSec / 0.15));

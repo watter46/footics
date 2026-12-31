@@ -1436,8 +1436,8 @@ describe('applyAndValidateAi25DPatch', () => {
     const arrPreMove = payload.overlayOverrides?.arrowTimings?.['arr-premove'];
     expect(arrPreMove).toMatchObject({
       startSec: 0.5,
-      endSec: 1.25,
-      fadeOutSec: 0.15,
+      endSec: 1.28,
+      fadeOutSec: 0.18,
       flowDash: true,
       flowDashSpeedPxPerSec: 60,
       hideOnMoveStart: true,
@@ -1467,7 +1467,7 @@ describe('applyAndValidateAi25DPatch', () => {
     ).toBe(false);
   });
 
-  it('auto-adds 400ms ease-out camera transition on hold beat with significant camera delta', () => {
+  it('auto-adds 780ms ease-in-out camera transition on hold beat with large camera delta', () => {
     const base = createBasePayload('4:5', {
       scenes: [
         ...createBasePayload('4:5').scenes,
@@ -1501,11 +1501,11 @@ describe('applyAndValidateAi25DPatch', () => {
 
     expect(result.ok).toBe(true);
     const camera = result.payload?.overlayOverrides?.camera ?? [];
-    // beat 2a: 0..0.8s, beat 2b: 0.8..2.6s, auto transition: 0.8 + 0.4 = 1.2s
+    // beat 2a: 0..0.8s, beat 2b: 0.8..2.6s, auto transition: 0.8 + 0.78 = 1.58s
     expect(camera.some((kf) => Math.abs(kf.timeSec - 0.9) < 1e-6)).toBe(false);
-    const transKf = camera.find((kf) => Math.abs(kf.timeSec - 1.2) < 1e-6);
+    const transKf = camera.find((kf) => Math.abs(kf.timeSec - 1.58) < 1e-6);
     expect(transKf).toBeDefined();
-    expect(transKf?.easing).toBe('ease-out');
+    expect(transKf?.easing).toBe('ease-in-out');
     expect(transKf?.rotateX).toBe(0);
 
     const endKf = camera.find((kf) => Math.abs(kf.timeSec - 2.6) < 1e-6);
@@ -1515,7 +1515,7 @@ describe('applyAndValidateAi25DPatch', () => {
     expect(camera.some((kf) => Math.abs(kf.timeSec - 2.7) < 1e-6)).toBe(false);
   });
 
-  it('uses explicit cameraTransitionMs for hold beat ease-out transition', () => {
+  it('uses explicit cameraTransitionMs with default ease-in-out easing for hold beat transition', () => {
     const base = createBasePayload('4:5');
     const result = applyAndValidateAi25DPatch(base, {
       beats: [
@@ -1541,7 +1541,7 @@ describe('applyAndValidateAi25DPatch', () => {
     const camera = result.payload?.overlayOverrides?.camera ?? [];
     const transKf = camera.find((kf) => Math.abs(kf.timeSec - 1.05) < 1e-6);
     expect(transKf).toBeDefined();
-    expect(transKf?.easing).toBe('ease-out');
+    expect(transKf?.easing).toBe('ease-in-out');
   });
 
   it('suppresses auto hold camera transition when cameraTransitionMs is 0', () => {

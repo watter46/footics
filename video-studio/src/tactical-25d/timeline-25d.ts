@@ -17,6 +17,10 @@ import {
   sampleCamera25D,
   screenNormToPitchLocal,
 } from './projection';
+import {
+  computeArrowsEndFadeOpacity,
+  computePlayerBadgeBoundaryOpacityMap,
+} from './timeline/focus-badge-opacity';
 import { resolveArrows25D } from './timeline/resolve-arrows';
 import {
   resolveCalloutsAndBadgeSlots25D,
@@ -34,22 +38,6 @@ import {
   mergeAcrossConsecutiveSlides,
   resolveBeatProgress25D,
 } from './timeline/timeline-spans';
-import type {
-  Evaluate25DFrameParams,
-  Evaluated25DFrame,
-  FocusBadgeOpacityParams,
-  ResolvedAreaZone25D,
-  ResolvedArrow25D,
-  ResolvedBall25D,
-  ResolvedBeatProgress25D,
-  ResolvedBlockBox25D,
-  ResolvedCallout25D,
-  ResolvedLineGroup25D,
-  ResolvedLoftedArrow25D,
-  ResolvedManMark25D,
-  ResolvedMotionTrail25D,
-  ResolvedPlayerPin25D,
-} from './timeline/timeline-types';
 
 export type { ResolvedVideoBrandMark } from '../tactical-video-adapter';
 export type {
@@ -67,7 +55,13 @@ export type {
   ResolvedManMark25D,
   ResolvedMotionTrail25D,
   ResolvedPlayerPin25D,
-};
+} from './timeline/timeline-types';
+
+import type {
+  Evaluate25DFrameParams,
+  Evaluated25DFrame,
+} from './timeline/timeline-types';
+
 export {
   computeFlowDashOffset,
   computeFocusBadgeOpacity,
@@ -175,9 +169,12 @@ export function evaluate25DFrame(
     overlayOverrides,
   });
 
-  const activeSpan =
-    spans.find((s) => timeSec >= s.startSec && timeSec <= s.endSec) ??
-    spans[spans.length - 1];
+  const foundSpanIdx = spans.findIndex(
+    (s) => timeSec >= s.startSec && timeSec <= s.endSec,
+  );
+  const activeSpanIndex =
+    foundSpanIdx >= 0 ? foundSpanIdx : Math.max(0, spans.length - 1);
+  const activeSpan = spans[activeSpanIndex];
   const activeSlideId = activeSpan?.slide.id ?? timelineFrame.slide.id;
   const slideOverride = activeSlideId
     ? overlayOverrides?.slideOverrides?.[activeSlideId]
@@ -192,6 +189,10 @@ export function evaluate25DFrame(
     slideOverride?.focusBadgeBehavior ??
     overlayOverrides?.focusBadgeBehavior ??
     'always';
+  const focusBadgeEndWithArrows =
+    slideOverride?.focusBadgeEndWithArrows ??
+    overlayOverrides?.focusBadgeEndWithArrows ??
+    false;
   const isMoveBeat =
     (activeSpan?.slideIndex ?? 0) > 0 && (activeSpan?.transitionSec ?? 0) > 0;
   const elapsedMoveSec = Math.max(
@@ -206,7 +207,7 @@ export function evaluate25DFrame(
         (activeSpan?.transitionSec ?? 0)),
   );
   const focusBadgeOpacity =
-    timelineFrame.isPreMove === true
+    (timelineFrame.isPreMove === true
       ? 1
       : computeFocusBadgeOpacity({
           behavior: focusBadgeBehavior,
@@ -214,7 +215,16 @@ export function evaluate25DFrame(
           isPaused: timelineFrame.isPaused,
           elapsedMoveSec,
           elapsedPauseSec,
-        });
+        })) *
+    (focusBadgeEndWithArrows
+      ? computeArrowsEndFadeOpacity({ activeSpan, timeSec, overlayOverrides })
+      : 1);
+  const playerBadgeOpacityById = computePlayerBadgeBoundaryOpacityMap({
+    spans,
+    activeSpanIndex,
+    timeSec,
+    overlayOverrides,
+  });
 
   const { players, ball, motionTrails } = resolvePlayersAndBall25D({
     phase,
@@ -232,6 +242,7 @@ export function evaluate25DFrame(
     showFocusBadge,
     labeledPlayerIdSet,
     focusBadgeMode,
+    playerBadgeOpacityById,
   });
 
   const hasFocusBadges = players.some(

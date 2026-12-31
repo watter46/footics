@@ -80,6 +80,7 @@ export interface ResolvePlayersAndBallParams {
   readonly showFocusBadge: boolean;
   readonly labeledPlayerIdSet: ReadonlySet<string> | null;
   readonly focusBadgeMode: FocusBadgeMode;
+  readonly playerBadgeOpacityById?: ReadonlyMap<string, number>;
 }
 
 export function resolvePlayersAndBall25D(params: ResolvePlayersAndBallParams): {
@@ -103,6 +104,7 @@ export function resolvePlayersAndBall25D(params: ResolvePlayersAndBallParams): {
     showFocusBadge,
     labeledPlayerIdSet,
     focusBadgeMode,
+    playerBadgeOpacityById,
   } = params;
   const activeSlideId = activeSpan?.slide.id ?? timelineFrame.slide.id;
   const slideOverride = activeSlideId
@@ -162,6 +164,9 @@ export function resolvePlayersAndBall25D(params: ResolvePlayersAndBallParams): {
       const focusBadgeLabel = shouldShowLabel
         ? resolveFocusBadgeLabel(p, focusBadgeMode)
         : undefined;
+      const focusBadgeOpacity = shouldShowLabel
+        ? playerBadgeOpacityById?.get(p.id)
+        : undefined;
       return {
         id: p.id,
         team: p.team,
@@ -175,6 +180,7 @@ export function resolvePlayersAndBall25D(params: ResolvePlayersAndBallParams): {
         depthScale: proj.depthScale,
         highlightRing,
         focusBadgeLabel,
+        ...(focusBadgeOpacity !== undefined ? { focusBadgeOpacity } : {}),
         opacity,
       };
     })

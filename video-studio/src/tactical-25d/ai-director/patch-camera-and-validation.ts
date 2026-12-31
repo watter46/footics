@@ -37,6 +37,7 @@ export interface OverlayOverrideEntryLike {
   readonly showFocusBadge?: boolean;
   readonly focusBadgeMode?: FocusBadgeMode;
   readonly focusBadgeBehavior?: FocusBadgeBehavior;
+  readonly focusBadgeEndWithArrows?: boolean;
   readonly dimOthersOpacity?: number;
   readonly motionTrail?: MotionTrailMode;
   readonly motionTrailFadeAfterMove?: boolean;
@@ -51,10 +52,10 @@ export interface BuildOverlayOverridesParams {
   readonly isBeatsMode: boolean;
 }
 
-const DEFAULT_HOLD_CAMERA_TRANSITION_MS = 400;
 const PATCH_GLOBAL_KEYS = [
   'focusBadgeMode',
   'focusBadgeBehavior',
+  'focusBadgeEndWithArrows',
   'dimOthersOpacity',
   'showProgressBar',
   'motionTrail',
@@ -64,6 +65,7 @@ const SLIDE_OVERRIDE_KEYS = [
   'showFocusBadge',
   'focusBadgeMode',
   'focusBadgeBehavior',
+  'focusBadgeEndWithArrows',
   'dimOthersOpacity',
   'motionTrail',
   'motionTrailFadeAfterMove',
@@ -101,6 +103,16 @@ export function hasSignificantCameraDelta(
     Math.abs((next?.yaw ?? 0) - (prev?.yaw ?? 0)) >= 3 ||
     Math.hypot(nextFocus.x - prevFocus.x, nextFocus.y - prevFocus.y) >= 2
   );
+}
+
+export function resolveHoldCameraTransitionMs(
+  prev: BeatCamera | undefined,
+  next: BeatCamera | undefined,
+): number {
+  if (!hasSignificantCameraDelta(prev, next)) return 0;
+  const tiltDelta = Math.abs((next?.tilt ?? 43) - (prev?.tilt ?? 43));
+  const zoomDelta = Math.abs((next?.zoom ?? 1.0) - (prev?.zoom ?? 1.0));
+  return tiltDelta >= 25 || zoomDelta >= 0.3 ? 780 : 480;
 }
 
 export function buildBeatCameraKeyframes(
@@ -147,15 +159,17 @@ export function buildBeatCameraKeyframes(
     } else if (beat.mode === 'hold' && i > 0 && moveEndSec <= startSec + 1e-6) {
       const resolvedTransitionMs =
         beat.cameraTransitionMs ??
-        (hasSignificantCameraDelta(prevEndCamera, beat.camera)
-          ? DEFAULT_HOLD_CAMERA_TRANSITION_MS
-          : 0);
+        resolveHoldCameraTransitionMs(prevEndCamera, beat.camera);
       const camTransEndSec = Math.min(
         endSec,
         startSec + resolvedTransitionMs / 1000,
       );
       if (resolvedTransitionMs > 0 && camTransEndSec > startSec + 1e-6) {
-        pushKf(camTransEndSec, beat.camera, 'ease-out');
+        pushKf(
+          camTransEndSec,
+          beat.camera,
+          beat.cameraTransitionEasing ?? 'ease-in-out',
+        );
         holdStartSec = camTransEndSec;
       } else {
         holdStartSec = resolvedTransitionMs > 0 ? startSec : moveEndSec;
@@ -193,32 +207,18 @@ export function buildBeatCameraKeyframes(
 }
 
 export function formatNormalizeError(err: unknown): string[] {
-  if (
-    err &&
-    typeof err === 'object' &&
-    'issues' in err &&
-    Array.isArray((err as { issues?: unknown }).issues)
-  ) {
-    const issues = (
-      err as {
-        issues: ReadonlyArray<{ path?: readonly unknown[]; message?: unknown }>;
-      }
-    ).issues;
-    if (issues.length > 0) {
-      return issues.map((issue) => {
-        const pathStr = Array.isArray(issue.path)
-          ? issue.path.map(String).join('.') || 'root'
-          : 'root';
-        const message =
-          typeof issue.message === 'string'
-            ? issue.message
-            : 'Invalid normalized payload';
-        return `normalize:${pathStr}: ${message}`;
+  if (err && typeof err === 'object' && 'issues' in err) {
+    const raw = (err as { issues?: unknown }).issues;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw.map((i: { path?: readonly unknown[]; message?: unknown }) => {
+        const p = Array.isArray(i.path) ? i.path.map(String).join('.') : '';
+        const msg =
+          typeof i.message === 'string' ? i.message : 'Invalid payload';
+        return `normalize:${p || 'root'}: ${msg}`;
       });
     }
   }
-  if (err instanceof Error) return [`normalize: ${err.message}`];
-  return [`normalize: ${String(err)}`];
+  return [`normalize: ${err instanceof Error ? err.message : String(err)}`];
 }
 
 const CANVAS_DIMS: Record<AspectRatio, { width: number; height: number }> = {

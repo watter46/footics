@@ -196,7 +196,7 @@ export function resolveCalloutScreenPosition(
   const minY = Math.min(0.5, halfHRatio + 0.05);
   const maxY = Math.max(0.5, 1 - halfHRatio - 0.08);
 
-  let screenX = callout.screenX ?? (tx < 0.45 ? 0.28 : tx > 0.55 ? 0.72 : 0.5);
+  let screenX = callout.screenX ?? 0.5;
   let screenY = callout.screenY ?? (ty < 0.35 ? 0.78 : 0.18);
 
   const overlapsTarget =
@@ -214,5 +214,43 @@ export function resolveCalloutScreenPosition(
   return {
     screenX: clamp(screenX, minX, maxX),
     screenY: clamp(screenY, minY, maxY),
+  };
+}
+
+export function validateCalloutManMarkTargets(
+  entryKey: string,
+  callouts: readonly Ai25DCalloutPatch[],
+  arrows: readonly Ai25DArrowPatch[],
+  errors: string[],
+): void {
+  const arrowById = new Map(arrows.map((a) => [a.id, a]));
+  for (const c of callouts) {
+    if (!c.targetManMarkArrowId) continue;
+    const arrow = arrowById.get(c.targetManMarkArrowId);
+    if (!arrow) {
+      errors.push(
+        `${entryKey}.callouts[${c.id}]: unknown targetManMarkArrowId "${c.targetManMarkArrowId}"`,
+      );
+    } else if (arrow.kind !== 'man_mark') {
+      errors.push(
+        `${entryKey}.callouts[${c.id}]: targetManMarkArrowId "${c.targetManMarkArrowId}" must reference kind "man_mark" (got "${arrow.kind}")`,
+      );
+    }
+  }
+}
+
+export function resolveCalloutWithManMarkTarget(
+  callout: Ai25DCalloutPatch,
+  resolvedArrows: ReadonlyMap<string, readonly PitchLocalPoint[]>,
+): Ai25DCalloutPatch {
+  if (!callout.targetManMarkArrowId) return callout;
+  const pts = resolvedArrows.get(callout.targetManMarkArrowId);
+  if (!pts || pts.length < 2) return callout;
+  const p0 = pts[0];
+  const p1 = pts[pts.length - 1];
+  return {
+    ...callout,
+    targetManMarkArrowId: undefined,
+    targetPitch: { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 },
   };
 }

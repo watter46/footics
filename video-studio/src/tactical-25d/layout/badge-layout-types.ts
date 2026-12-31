@@ -127,13 +127,13 @@ export interface SlotSpec {
 
 export const SLOT_SPECS: readonly SlotSpec[] = [
   { slot: 'top', bias: 0 },
-  { slot: 'top_left', bias: 10 },
-  { slot: 'top_right', bias: 10 },
-  { slot: 'left', bias: 20 },
-  { slot: 'right', bias: 20 },
-  { slot: 'bottom', bias: 30 },
-  { slot: 'bottom_left', bias: 30 },
-  { slot: 'bottom_right', bias: 30 },
+  { slot: 'bottom', bias: 8 },
+  { slot: 'top_left', bias: 16 },
+  { slot: 'top_right', bias: 16 },
+  { slot: 'bottom_left', bias: 22 },
+  { slot: 'bottom_right', bias: 22 },
+  { slot: 'left', bias: 28 },
+  { slot: 'right', bias: 28 },
 ];
 
 export function getPinMetrics(

@@ -41,7 +41,7 @@ describe('patch-camera-and-validation', () => {
   });
 
   describe('buildBeatCameraKeyframes', () => {
-    it('emits an ease-out keyframe for camera changes between hold beats', () => {
+    it('emits an adaptive ease-in-out keyframe for camera changes between hold beats', () => {
       const layout = resolvePitchLayout25D(1920, 1080, '16:9');
       const keyframes = buildBeatCameraKeyframes({
         beats: [
@@ -109,9 +109,9 @@ describe('patch-camera-and-validation', () => {
         layout,
       });
 
-      const easeOutKf = keyframes.find((kf) => kf.easing === 'ease-out');
-      expect(easeOutKf).toBeDefined();
-      expect(easeOutKf?.timeSec).toBeCloseTo(2.4, 5);
+      const easeInOutKf = keyframes.find((kf) => kf.easing === 'ease-in-out');
+      expect(easeInOutKf).toBeDefined();
+      expect(easeInOutKf?.timeSec).toBeCloseTo(2.78, 5);
     });
   });
 

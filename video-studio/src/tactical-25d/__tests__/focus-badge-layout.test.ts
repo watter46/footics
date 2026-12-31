@@ -45,6 +45,28 @@ describe('resolveFocusBadgeLayouts', () => {
     expect(box?.bottom).toBeLessThan(player.screenY);
   });
 
+  it('prefers bottom slot over top_left and left when top is obstructed', () => {
+    const player = makePlayer({
+      id: 'p1',
+      screenX: 600,
+      screenY: 500,
+      focusLabel: '8',
+    });
+    const topCenterY = 500 - 42 * 0.95 - 2 - 8 - 13;
+
+    const layouts = resolveFocusBadgeLayouts([player], 1, {
+      ...CANVAS,
+      ball: {
+        screenX: 600,
+        screenY: topCenterY,
+        depthScale: 1,
+        sizeScale: 1,
+        loftHeightPx: 0,
+      },
+    });
+    expect(layouts.get('p1')?.slot).toBe('bottom');
+  });
+
   it('avoids back player pin body when two focus players are vertically aligned', () => {
     const backPlayer = makePlayer({
       id: 'back',

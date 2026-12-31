@@ -1,7 +1,4 @@
-/**
- * Helpers for normalizing, validating, and resolving beat/slide entries
- * and arrow timing overrides from an AI-generated 2.5D patch.
- */
+/** Helpers for normalizing, validating, and resolving beat/slide entries and arrow timings. */
 
 import type { resolveEffectiveSlideSegments } from '@/lib/tactical/engine/slide-timing';
 import type {
@@ -22,6 +19,7 @@ import {
   convertArrowPatch,
   convertZonePatch,
 } from './patch-entity-converters';
+import { validateCalloutManMarkTargets } from './patch-position-resolver';
 import type {
   Ai25DArrowPatch,
   Ai25DCalloutPatch,
@@ -44,6 +42,7 @@ export interface NormalizedEntry {
   readonly showFocusBadge?: boolean;
   readonly focusBadgeMode?: FocusBadgeMode;
   readonly focusBadgeBehavior?: FocusBadgeBehavior;
+  readonly focusBadgeEndWithArrows?: boolean;
   readonly dimOthersOpacity?: number;
   readonly motionTrail?: MotionTrailMode;
   readonly motionTrailFadeAfterMove?: boolean;
@@ -91,10 +90,9 @@ export function normalizeEntries(
     }
     return entries;
   }
-  for (const s of patch.slides ?? []) {
-    entries.push(toNormalizedEntry(`slide[${s.slideIndex}]`, s.slideIndex, s));
-  }
-  return entries;
+  return (patch.slides ?? []).map((s) =>
+    toNormalizedEntry(`slide[${s.slideIndex}]`, s.slideIndex, s),
+  );
 }
 
 export function validateAndResolveEntries(
@@ -151,6 +149,12 @@ export function validateAndResolveEntries(
           c.targetPitch.y,
         );
     }
+    validateCalloutManMarkTargets(
+      entry.key,
+      entry.callouts,
+      entry.arrows,
+      errors,
+    );
     for (const arrow of entry.arrows) {
       checkId(arrow.sourcePlayerId, `.arrows[${arrow.id}]`, 'sourcePlayerId');
       checkId(arrow.targetPlayerId, `.arrows[${arrow.id}]`, 'targetPlayerId');
@@ -189,71 +193,61 @@ export function buildArrowTimings(
     const entry = entries[i];
     const seg = segBySlideIndex.get(isBeatsMode ? i : entry.sourceSlideIndex);
     if (!seg) continue;
-    const segStartSec = seg.startTimeMs / 1000;
-    const preMoveSec = seg.playerPreMoveMs / 1000;
-    const moveSec = seg.playerMoveMs / 1000;
-    const moveStartSec = segStartSec + preMoveSec;
-    const moveEndSec = moveStartSec + moveSec;
-    const segEndSec = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
+    const s0 = seg.startTimeMs / 1000;
+    const pm = seg.playerPreMoveMs / 1000;
+    const mv = seg.playerMoveMs / 1000;
+    const moveStart = s0 + pm;
+    const segEnd = (seg.startTimeMs + seg.effectiveDurationMs) / 1000;
     for (const arrow of entry.arrows) {
-      if (
-        !arrow.drawWithMotion &&
-        !arrow.hideAfterMove &&
-        !arrow.flowDash &&
-        !arrow.hideOnMoveStart &&
-        arrow.drawInPreMove === undefined &&
-        arrow.drawDurationMs === undefined
-      )
-        continue;
-      if (explicit?.[arrow.id] !== undefined) continue;
+      const hasFlag =
+        arrow.drawWithMotion ||
+        arrow.hideAfterMove ||
+        arrow.flowDash ||
+        arrow.hideOnMoveStart ||
+        arrow.drawInPreMove !== undefined ||
+        arrow.drawDurationMs !== undefined;
+      if (!hasFlag || explicit?.[arrow.id] !== undefined) continue;
       if (!next) next = { ...existingTimings };
-      const useHide = arrow.hideOnMoveStart === true && preMoveSec > 0;
-      const usePreMoveDraw =
-        preMoveSec > 0 &&
+      const useHide = arrow.hideOnMoveStart === true && pm > 0;
+      const isTwoStage =
+        useHide &&
         (arrow.drawInPreMove === true ||
-          (arrow.kind === 'pass' && useHide && arrow.drawInPreMove !== false));
-      const isTwoStage = useHide && usePreMoveDraw;
-      const startSec =
-        !useHide && arrow.drawWithMotion === true ? moveStartSec : segStartSec;
-      const endSec = isTwoStage
-        ? Math.min(segEndSec, moveStartSec + 0.18)
-        : useHide
-          ? Math.min(segEndSec, moveStartSec + 0.15)
-          : arrow.hideAfterMove === true
-            ? Math.min(segEndSec, moveEndSec + 0.3)
-            : segEndSec;
-      const rawDrawSec =
-        arrow.drawDurationMs !== undefined
-          ? arrow.drawDurationMs / 1000
-          : undefined;
-      const drawDurationSec = isTwoStage
-        ? Math.min(preMoveSec * 0.9, rawDrawSec ?? preMoveSec * 0.65)
-        : useHide
-          ? Math.min(0.15, Math.max(0.05, preMoveSec * 0.3))
-          : rawDrawSec !== undefined
-            ? arrow.drawInPreMove === true && preMoveSec > 0
-              ? Math.min(preMoveSec * 0.9, rawDrawSec)
-              : rawDrawSec
-            : arrow.drawWithMotion === true
-              ? moveSec > 0
-                ? moveSec
-                : 0.4
-              : arrow.flowDash === true
-                ? 0.15
-                : undefined;
+          (arrow.kind === 'pass' && arrow.drawInPreMove !== false));
+      const startSec = !useHide && arrow.drawWithMotion ? moveStart : s0;
+      const endSec = useHide
+        ? Math.min(segEnd, moveStart + (isTwoStage ? 0.18 : 0.15))
+        : arrow.hideAfterMove
+          ? Math.min(segEnd, moveStart + mv + 0.3)
+          : segEnd;
+      const raw = arrow.drawDurationMs
+        ? arrow.drawDurationMs / 1000
+        : undefined;
+      let drawDurationSec: number | undefined;
+      if (isTwoStage) drawDurationSec = Math.min(pm * 0.9, raw ?? pm * 0.65);
+      else if (useHide)
+        drawDurationSec = Math.min(0.15, Math.max(0.05, pm * 0.3));
+      else if (raw !== undefined)
+        drawDurationSec =
+          arrow.drawInPreMove && pm > 0 ? Math.min(pm * 0.9, raw) : raw;
+      else if (arrow.drawWithMotion) drawDurationSec = mv || 0.4;
+      else if (arrow.flowDash) drawDurationSec = 0.15;
       const fadeInSec = isTwoStage
         ? Math.min(0.12, Math.max(0.04, (drawDurationSec ?? 0) * 0.25))
         : 0.15;
-      const fadeOutSec = isTwoStage ? 0.18 : 0.15;
       next[arrow.id] = {
         startSec,
         endSec,
-        ...(drawDurationSec !== undefined ? { drawDurationSec } : {}),
-        ...(useHide ? { fadeInSec, fadeOutSec, hideOnMoveStart: true } : {}),
-        ...(arrow.flowDash === true ? { flowDash: true } : {}),
-        ...(arrow.flowDash === true && arrow.flowDashSpeedPxPerSec !== undefined
-          ? { flowDashSpeedPxPerSec: arrow.flowDashSpeedPxPerSec }
-          : {}),
+        ...(drawDurationSec !== undefined && { drawDurationSec }),
+        ...(useHide && {
+          fadeInSec,
+          fadeOutSec: isTwoStage ? 0.18 : 0.15,
+          hideOnMoveStart: true,
+        }),
+        ...(arrow.flowDash && { flowDash: true }),
+        ...(arrow.flowDash &&
+          arrow.flowDashSpeedPxPerSec !== undefined && {
+            flowDashSpeedPxPerSec: arrow.flowDashSpeedPxPerSec,
+          }),
       };
     }
   }
@@ -271,28 +265,32 @@ export function applyEntryPatchesToScenes(
     const entry = entries[i];
     const targetIdx = isBeatsMode ? i : entry.sourceSlideIndex;
     const scene = nextScenes[targetIdx];
-    const arrowPointsMap = resolvedByEntry[i];
-    const addedArrows = entry.arrows.map((a) =>
-      convertArrowPatch(a, arrowPointsMap.get(a.id) ?? [], aspectRatio, scene),
-    );
-    const addedZones = entry.zones.map((z) => convertZonePatch(z, aspectRatio));
     const connectMap = new Map<string, string[]>();
     for (const line of entry.connectLines) {
       const list = connectMap.get(line.fromPlayerId) ?? [];
       list.push(line.toPlayerId);
       connectMap.set(line.fromPlayerId, list);
     }
-    const existingArrows = Array.isArray(scene.arrows) ? scene.arrows : [];
-    const existingZones = Array.isArray(scene.zones) ? scene.zones : [];
-    nextScenes[targetIdx] = {
-      ...scene,
-      players: applyPlayerPatches(
-        scene.players,
-        new Set(entry.focusPlayerIds),
-        connectMap,
+    const arrows = [
+      ...(Array.isArray(scene.arrows) ? scene.arrows : []),
+      ...entry.arrows.map((a) =>
+        convertArrowPatch(
+          a,
+          resolvedByEntry[i].get(a.id) ?? [],
+          aspectRatio,
+          scene,
+        ),
       ),
-      arrows: [...existingArrows, ...addedArrows],
-      zones: [...existingZones, ...addedZones],
-    };
+    ];
+    const zones = [
+      ...(Array.isArray(scene.zones) ? scene.zones : []),
+      ...entry.zones.map((z) => convertZonePatch(z, aspectRatio)),
+    ];
+    const players = applyPlayerPatches(
+      scene.players,
+      new Set(entry.focusPlayerIds),
+      connectMap,
+    );
+    nextScenes[targetIdx] = { ...scene, players, arrows, zones };
   }
 }

@@ -30,6 +30,7 @@ import {
   resolveCanvasDims,
 } from './patch-camera-and-validation';
 import { convertCalloutPatch } from './patch-entity-converters';
+import { resolveCalloutWithManMarkTarget } from './patch-position-resolver';
 import { type Ai25DPatch, Ai25DPatchSchema } from './patch-schema';
 import {
   applyEntryPatchesToScenes,
@@ -223,8 +224,12 @@ export function applyAndValidateAi25DPatch(
               ? seg.startTimeMs + seg.playerMoveMs + seg.playerPauseMs * 0.5
               : seg.startTimeMs + seg.effectiveDurationMs * 0.5
             : totalMs * 0.5) / 1000;
-        const addedCallouts = entry.callouts.map((c) =>
-          convertCalloutPatch(
+        const addedCallouts = entry.callouts.map((rawCallout) => {
+          const c = resolveCalloutWithManMarkTarget(
+            rawCallout,
+            resolvedByEntry[i],
+          );
+          return convertCalloutPatch(
             c,
             aspectRatio,
             provPhase
@@ -242,8 +247,8 @@ export function applyAndValidateAi25DPatch(
                   cameraOverrides: nextOverlayOverrides?.camera,
                 })
               : { screenX: c.screenX ?? 0.5, screenY: c.screenY ?? 0.18 },
-          ),
-        );
+          );
+        });
         nextScenes[targetIdx] = {
           ...scene,
           callouts: [

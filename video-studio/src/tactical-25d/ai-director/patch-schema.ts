@@ -42,10 +42,15 @@ export const Ai25DCalloutPatchSchema = z
     screenX: z.number().min(0.05).max(0.95).optional(),
     screenY: z.number().min(0.08).max(0.85).optional(),
     targetPlayerId: z.string().min(1).optional(),
+    targetManMarkArrowId: z.string().min(1).optional(),
     targetPitch: PitchLocalPointSchema.optional(),
     targetRing: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine((data) => !(data.targetManMarkArrowId && data.targetPlayerId), {
+    message:
+      'Callout cannot specify both "targetPlayerId" and "targetManMarkArrowId".',
+  });
 export type Ai25DCalloutPatch = Readonly<
   z.infer<typeof Ai25DCalloutPatchSchema>
 >;
@@ -140,6 +145,7 @@ export const Ai25DSlidePatchSchema = z
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
+    focusBadgeEndWithArrows: z.boolean().optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     motionTrail: MotionTrailModeSchema.optional(),
     motionTrailFadeAfterMove: z.boolean().optional(),
@@ -165,10 +171,12 @@ export const Ai25DBeatPatchSchema = z
     showFocusBadge: z.boolean().optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
+    focusBadgeEndWithArrows: z.boolean().optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     motionTrail: MotionTrailModeSchema.optional(),
     motionTrailFadeAfterMove: z.boolean().optional(),
     cameraTransitionMs: z.number().finite().min(0).max(5000).optional(),
+    cameraTransitionEasing: z.enum(['ease-out', 'ease-in-out']).optional(),
     labeledPlayerIds: z.array(z.string().min(1)).optional(),
   })
   .strict();
@@ -181,6 +189,7 @@ export const Ai25DPatchSchema = z
     brand: VideoBrandMarkSchema.optional(),
     focusBadgeMode: FocusBadgeModeSchema.optional(),
     focusBadgeBehavior: FocusBadgeBehaviorSchema.optional(),
+    focusBadgeEndWithArrows: z.boolean().optional(),
     dimOthersOpacity: z.number().finite().min(0.15).max(1.0).optional(),
     motionTrail: MotionTrailModeSchema.optional(),
     motionTrailFadeAfterMove: z.boolean().optional(),

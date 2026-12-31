@@ -121,6 +121,7 @@ export interface ResolvedPlayerPin25D {
   readonly depthScale: number;
   readonly highlightRing: boolean;
   readonly focusBadgeLabel?: string;
+  readonly focusBadgeOpacity?: number;
   readonly opacity: number;
 }
 

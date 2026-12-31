@@ -271,6 +271,37 @@ describe('resolveCalloutScreenPosition', () => {
     expect(pos.screenX - halfWRatio).toBeGreaterThanOrEqual(0.03);
     expect(pos.screenX + halfWRatio).toBeLessThanOrEqual(0.97);
   });
+
+  it('centers callouts horizontally (screenX === 0.5) regardless of left or right target', () => {
+    const baseScenes = [makeSlide('s0')];
+    const payload = makePayload(baseScenes);
+    const phase = sharePayloadToNormalizedProject(payload).project.phases[0];
+    const positions = new Map([
+      ['pLeft', { x: 15, y: 60 }],
+      ['pRight', { x: 85, y: 60 }],
+    ]);
+
+    for (const targetPlayerId of ['pLeft', 'pRight']) {
+      const pos = resolveCalloutScreenPosition({
+        callout: {
+          id: `c-${targetPlayerId}`,
+          lines: ['Centered label'],
+          phase: 'structure',
+          targetPlayerId,
+        },
+        playerPositions: positions,
+        aspectRatio: '16:9',
+        phase,
+        timeSec: 0,
+        totalSec: 2,
+        width: 1920,
+        height: 1080,
+        cameraPreset: 'static_tilt',
+      });
+      expect(pos.screenX).toBe(0.5);
+      expect(pos.screenY).toBe(0.18);
+    }
+  });
 });
 
 describe('expandBeatsToScenes & computeBeatPreviewFrames', () => {
