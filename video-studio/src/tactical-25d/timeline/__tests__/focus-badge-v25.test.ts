@@ -6,6 +6,8 @@ import type {
   Tactical25DOverlayOverrides,
 } from '@/lib/types/tactical/domain-hierarchy';
 import { evaluate25DFrame } from '../../timeline-25d';
+import { resolveSpanLabeledPlayerIds } from '../focus-badge-opacity';
+import type { SlideSpan } from '../timeline-types';
 
 type TestSlide = DomainTacticalPhase['slides'][number];
 type TestSlideInput = Partial<TestSlide> & {
@@ -236,5 +238,210 @@ describe('v2.5 focus badge boundary fades, pre_move_only, arrows end fade, and s
     const slot1 = beat1.preferredBadgeSlots.get('p1');
     expect(slot0).toBeDefined();
     expect(slot1).toBe(slot0);
+  });
+
+  it('case 6 (real-board 22 players with focus.enabled toggling): fades in newly focused and fades out leaving focused player', () => {
+    const buildRoster = (focusedIds: ReadonlySet<string>): PitchPlayer[] => {
+      const players: PitchPlayer[] = [];
+      for (let i = 1; i <= 11; i++) {
+        const id = `p${i}`;
+        players.push(
+          makePlayer(id, `Home${i}`, 0.1 + i * 0.06, 0.35, focusedIds.has(id)),
+        );
+      }
+      for (let i = 1; i <= 11; i++) {
+        const id = `a${i}`;
+        players.push({
+          ...makePlayer(
+            id,
+            `Away${i}`,
+            0.1 + i * 0.06,
+            0.65,
+            focusedIds.has(id),
+          ),
+          team: 'away',
+        } as unknown as PitchPlayer);
+      }
+      return players;
+    };
+
+    const s0 = makeSlide('s0', buildRoster(new Set(['p1'])), {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s1 = makeSlide('s1', buildRoster(new Set(['p1', 'p2'])), {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s2 = makeSlide('s2', buildRoster(new Set(['p2'])), {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const phase = makePhase([s0, s1, s2]);
+
+    const beat1Start = evalFrame(phase, 1 + 1 / 60, 3);
+    const p1Start = beat1Start.players.find((p) => p.id === 'p1');
+    const p2Start = beat1Start.players.find((p) => p.id === 'p2');
+    const p3Start = beat1Start.players.find((p) => p.id === 'p3');
+    expect(p2Start?.focusBadgeOpacity ?? 1).toBeLessThan(0.25);
+    expect(p1Start?.focusBadgeOpacity).toBe(1);
+    expect(p3Start?.focusBadgeOpacity).toBeUndefined();
+    expect(p3Start?.focusBadgeLabel).toBeUndefined();
+
+    const beat1Mid = evalFrame(phase, 1.5, 3);
+    expect(beat1Mid.players.find((p) => p.id === 'p2')?.focusBadgeOpacity).toBe(
+      1,
+    );
+
+    const beat1End = evalFrame(phase, 1.92, 3);
+    const p1End = beat1End.players.find((p) => p.id === 'p1');
+    const p2End = beat1End.players.find((p) => p.id === 'p2');
+    expect(p1End?.focusBadgeOpacity ?? 0).toBeGreaterThan(0);
+    expect(p1End?.focusBadgeOpacity ?? 1).toBeLessThan(1);
+    expect(p2End?.focusBadgeOpacity).toBe(1);
+  });
+
+  it('case 7 (slideOverrides[slide.id] labeledPlayerIds / empty array / showFocusBadge: false)', () => {
+    const players = [
+      makePlayer('p1', 'Saka', 0.3, 0.5, true),
+      makePlayer('p2', 'Odegaard', 0.5, 0.5, true),
+      makePlayer('p3', 'Rice', 0.7, 0.5, true),
+    ];
+    const s0 = makeSlide('s0', players, {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s1 = makeSlide('s1', players, {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s2 = makeSlide('s2', players, {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s3 = makeSlide('s3', players, {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s4 = makeSlide('s4', players, {
+      transitionDurationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const phase = makePhase([s0, s1, s2, s3, s4]);
+    const overrides: Tactical25DOverlayOverrides = {
+      slideOverrides: {
+        s0: { labeledPlayerIds: ['p1'] },
+        s1: { labeledPlayerIds: ['p1', 'p2'] },
+        s2: { labeledPlayerIds: ['p2'] },
+        s3: { showFocusBadge: false },
+        s4: { labeledPlayerIds: [] },
+      },
+    };
+
+    const s1Start = evalFrame(phase, 1 + 1 / 60, 5, overrides);
+    expect(
+      s1Start.players.find((p) => p.id === 'p2')?.focusBadgeOpacity ?? 1,
+    ).toBeLessThan(0.25);
+    expect(s1Start.players.find((p) => p.id === 'p1')?.focusBadgeOpacity).toBe(
+      1,
+    );
+
+    const s1End = evalFrame(phase, 1.92, 5, overrides);
+    const p1S1End = s1End.players.find((p) => p.id === 'p1');
+    expect(p1S1End?.focusBadgeOpacity ?? 0).toBeGreaterThan(0);
+    expect(p1S1End?.focusBadgeOpacity ?? 1).toBeLessThan(1);
+    expect(s1End.players.find((p) => p.id === 'p2')?.focusBadgeOpacity).toBe(1);
+
+    const s2End = evalFrame(phase, 2.92, 5, overrides);
+    const p2S2End = s2End.players.find((p) => p.id === 'p2');
+    expect(p2S2End?.focusBadgeOpacity ?? 0).toBeGreaterThan(0);
+    expect(p2S2End?.focusBadgeOpacity ?? 1).toBeLessThan(1);
+
+    const s3Span: SlideSpan = {
+      slide: s3,
+      slideIndex: 3,
+      startSec: 3,
+      endSec: 4,
+      preMoveSec: 0,
+      transitionSec: 0,
+    };
+    const s4Span: SlideSpan = {
+      slide: s4,
+      slideIndex: 4,
+      startSec: 4,
+      endSec: 5,
+      preMoveSec: 0,
+      transitionSec: 0,
+    };
+    expect(resolveSpanLabeledPlayerIds(s3Span, overrides).size).toBe(0);
+    expect(resolveSpanLabeledPlayerIds(s4Span, overrides).size).toBe(0);
+
+    const s3Frame = evalFrame(phase, 3.5, 5, overrides);
+    const s4Frame = evalFrame(phase, 4.5, 5, overrides);
+    expect(s3Frame.players.every((p) => p.focusBadgeLabel === undefined)).toBe(
+      true,
+    );
+    expect(s4Frame.players.every((p) => p.focusBadgeLabel === undefined)).toBe(
+      true,
+    );
+  });
+
+  it('case 8 (targetRing callout highlight & pitch/labelable parity)', () => {
+    const p1Unfocused = makePlayer('p1', 'Saka', 0.4, 0.5, false);
+    const benchPlayer = {
+      ...makePlayer('benchPlayer', 'Sub', 0.2, 0.2, true),
+      area: 'bench',
+    } as unknown as PitchPlayer;
+    const shirtOnly = {
+      ...makePlayer('shirtOnly', '', 0.6, 0.5, true),
+      shirtNo: '7',
+    } as unknown as PitchPlayer;
+    const nameless = {
+      ...makePlayer('nameless', '   ', 0.8, 0.5, true),
+      shirtNo: '',
+    } as unknown as PitchPlayer;
+
+    const s0 = makeSlide('s0', [p1Unfocused], {
+      durationMs: toMilliseconds(0),
+      pauseMs: toMilliseconds(1000),
+    });
+    const s1 = makeSlide(
+      's1',
+      [p1Unfocused, benchPlayer, shirtOnly, nameless],
+      {
+        durationMs: toMilliseconds(0),
+        pauseMs: toMilliseconds(1000),
+        callouts: [
+          {
+            id: 'c1',
+            targetRing: true,
+            targetPlayerId: 'p1',
+            lines: ['Watch Saka'],
+            phase: 'structure',
+            screenX: 0.4,
+            screenY: 0.5,
+          } as unknown as NonNullable<TestSlide['callouts']>[number],
+        ],
+      },
+    );
+    const phase = makePhase([s0, s1]);
+
+    const s1Start = evalFrame(phase, 1 + 1 / 60, 2);
+    const p1Start = s1Start.players.find((p) => p.id === 'p1');
+    expect(p1Start?.focusBadgeOpacity ?? 1).toBeLessThan(0.25);
+
+    const s1Span: SlideSpan = {
+      slide: s1,
+      slideIndex: 1,
+      startSec: 1,
+      endSec: 2,
+      preMoveSec: 0,
+      transitionSec: 0,
+    };
+    const labeled = resolveSpanLabeledPlayerIds(s1Span, null);
+    expect(labeled.has('p1')).toBe(true);
+    expect(labeled.has('shirtOnly')).toBe(true);
+    expect(labeled.has('benchPlayer')).toBe(false);
+    expect(labeled.has('nameless')).toBe(false);
   });
 });

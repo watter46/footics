@@ -4,7 +4,11 @@
  * Pure TypeScript module with zero React/DOM/Remotion dependencies.
  */
 
-import type { Tactical25DOverlayOverrides } from '@/lib/types/tactical/domain-hierarchy';
+import type {
+  FocusBadgeMode,
+  Tactical25DOverlayOverrides,
+} from '@/lib/types/tactical/domain-hierarchy';
+import { resolveFocusBadgeLabel } from './resolve-players-and-ball';
 import { isManMarkArrow } from './resolve-zones-and-marks';
 import type { SlideSpan } from './timeline-types';
 
@@ -19,17 +23,32 @@ export function resolveSpanLabeledPlayerIds(
   const ids = new Set<string>();
   if (!span) return ids;
 
-  const slideOverride = overlayOverrides?.slideOverrides?.[span.slideIndex];
-  const explicitIds = slideOverride?.labeledPlayerIds;
-  if (explicitIds && explicitIds.length > 0) {
-    for (const id of explicitIds) {
-      ids.add(id);
+  const slideOverride = overlayOverrides?.slideOverrides?.[span.slide.id];
+  if (slideOverride?.showFocusBadge === false) return ids;
+
+  const labeledPlayerIdSet = Array.isArray(slideOverride?.labeledPlayerIds)
+    ? new Set(slideOverride.labeledPlayerIds)
+    : null;
+
+  const ringTargetPlayerIds = new Set<string>();
+  for (const callout of span.slide.callouts ?? []) {
+    if (callout.targetRing && callout.targetPlayerId) {
+      ringTargetPlayerIds.add(callout.targetPlayerId);
     }
-    return ids;
   }
 
+  const focusBadgeMode: FocusBadgeMode =
+    slideOverride?.focusBadgeMode ?? overlayOverrides?.focusBadgeMode ?? 'name';
+
   for (const player of span.slide.players) {
-    if (player.area === 'pitch' && player.name) {
+    if (player.area !== 'pitch') continue;
+    const isHighlighted =
+      player.focus?.enabled === true || ringTargetPlayerIds.has(player.id);
+    if (!isHighlighted) continue;
+    if (labeledPlayerIdSet !== null && !labeledPlayerIdSet.has(player.id)) {
+      continue;
+    }
+    if (resolveFocusBadgeLabel(player, focusBadgeMode) !== undefined) {
       ids.add(player.id);
     }
   }
